@@ -131,6 +131,14 @@ crons = ["*/10 * * * *", "0 * * * *", "0 3 * * *"]
 
 Es genérico y asíncrono. No usa `eval`, no tiene dependencias y todo va envuelto en `try/catch`.
 
+Se instala con la etiqueta que da **Ajustes → Instalación**: `<script src="https://argoz.TU-SUBDOMINIO.workers.dev/argoz.js" data-site="mi-sitio" async></script>`.
+
+| Atributo o parámetro | Efecto |
+|---|---|
+| `data-site` | Identificador del sitio; se crea solo la primera vez |
+| `data-consent="wait"` | Espera el consentimiento antes de enviar nada (sección 5.7) |
+| `?argoz_debug=1` | En el sitio, abre el panel de depuración con lo que detecta y lo que envía |
+
 ### 5.1 Observación
 
 - **Acciones:** `click` y `submit` delegados en `document` (captura, pasivos). No engancha elementos uno a uno y funciona con SPAs.
@@ -273,6 +281,7 @@ Interfaz `AIProvider` con dos implementaciones; el cron elige la activa.
 
 **A. Sign in with ChatGPT (principal)**
 - Autorización desde el dashboard. Scopes: identidad, `offline_access` y `resource.invoke` con `chatgpt.tokens.use.direct`.
+- Conexión: **Ajustes → ChatGPT → Conectar** abre el inicio de sesión. La pestaña termina en `http://127.0.0.1:1455/auth/callback?...` y no carga, es lo esperado: esa dirección se copia en el dashboard y se pulsa **Completar**.
 - Llamadas a la Responses API con el token como bearer, `store: false` y `stream: true`.
 - Tokens **cifrados** en D1 con una clave guardada como secreto.
 - El refresh token se renueva con cada uso (dura unos 30 días según la documentación actual), así que el cron horario lo refresca antes de que caduque.
