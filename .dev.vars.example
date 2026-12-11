@@ -1,0 +1,5 @@
+# Copia este archivo a .dev.vars para probar en local (npm run dev).
+# Al desplegar con el botón "Deploy to Cloudflare", Cloudflare te pide estos valores como secretos.
+
+# Clave para entrar al dashboard. Usa una larga y difícil de adivinar.
+ADMIN_TOKEN=cambia-esta-clave

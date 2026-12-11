@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argoz · demo</title>
+<style>body{font:15px system-ui;max-width:680px;margin:16px auto;padding:0 12px}button,input,textarea{font:inherit;padding:8px;margin:4px 0}#dl{background:#111;color:#8f8;padding:10px;font:12px monospace;white-space:pre-wrap;min-height:60px}.modal{border:2px solid #333;padding:12px;margin:8px 0}nav a{margin-right:12px}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Zapatillas Runner","offers":{"@type":"Offer","price":"89.90","priceCurrency":"EUR"}}</script>
+<script>window.dataLayer=[];var _p=dataLayer.push;dataLayer.push=function(o){document.getElementById('dl').textContent+=JSON.stringify(o)+'\n';return _p.apply(this,arguments)}</script>
+<script src="/argoz.js" data-site="demo"></script></head><body>
+<nav><a href="/dashboard.html" target="_blank">Dashboard</a> <a href="/?argoz_debug=1">Modo debug</a></nav>
+<h1>Zapatillas Runner</h1><p class="price">Precio: 89,90 €</p>
+<button id="b1">Añadir al carrito</button>
+<p><a href="tel:+34600111222">Llámanos</a> · <a href="/catalogo.pdf">Descargar catálogo</a></p>
+<form id="contacto"><input name="email" type="email" placeholder="Tu email"><br><textarea name="message" placeholder="Mensaje"></textarea><br><button type="submit">Enviar</button></form>
+<h3>dataLayer (lo que recibiría GTM)</h3><div id="dl"></div>
+<p><small>Flujo de prueba: interactúa → abre <b>?argoz_debug=1</b> (envía cada 4 s) → Dashboard: Clasificar → Aprobar → recarga y repite.</small></p>
+<script>
+b1.onclick=function(){var d=document.createElement('div');d.className='modal';d.setAttribute('role','dialog');d.textContent='Producto añadido al carrito';document.getElementById('dl').before(d)};
+contacto.onsubmit=function(e){e.preventDefault();fetch('/api/ping',{method:'POST'});var d=document.createElement('p');d.textContent='¡Gracias! Te escribiremos pronto.';contacto.after(d)};
+</script></body></html>

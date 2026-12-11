@@ -1,0 +1,35 @@
+{
+  "name": "argoz",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:prod": "wrangler deploy -c wrangler.prod.toml",
+    "doctor": "node scripts/doctor.mjs",
+    "demo:snapshot": "node scripts/demo-snapshot.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "description": "Autotagging con IA para GA4 y GTM: observa tu sitio, propone los eventos y los envía al dataLayer.",
+  "license": "MIT",
+  "cloudflare": {
+    "label": "Argoz",
+    "products": [
+      "Workers",
+      "D1",
+      "KV"
+    ],
+    "categories": [
+      "analytics",
+      "ai"
+    ],
+    "bindings": {
+      "ADMIN_TOKEN": {
+        "description": "Clave para entrar al dashboard de Argoz. Usa una larga y difícil de adivinar; te la pedirá al abrirlo."
+      }
+    }
+  }
+}
