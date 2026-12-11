@@ -23,7 +23,7 @@
 Necesitas una cuenta de Cloudflare (sirve la gratis), una cuenta de ChatGPT y, para instalar desde la terminal, Node.js 20 o superior.
 
 ```bash
-git clone https://github.com/TU-USUARIO/gtm-auto-event-tracking.git
+git clone https://github.com/williamslml/gtm-auto-event-tracking.git
 cd gtm-auto-event-tracking
 npm ci
 npx wrangler login
@@ -34,7 +34,7 @@ npm run doctor -- https://argoz.TU-SUBDOMINIO.workers.dev   # comprueba la insta
 
 Sin terminal, pulsa el botón: Cloudflare copia el proyecto a tu GitHub, crea la base y el almacenamiento y te pide el `ADMIN_TOKEN`.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/TU-USUARIO/gtm-auto-event-tracking)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/williamslml/gtm-auto-event-tracking)
 
 Al terminar, abre la dirección de tu Worker, entra con tu `ADMIN_TOKEN`, pulsa **Conectar** en **Ajustes → ChatGPT** y pon en tu sitio el script de **Ajustes → Instalación**. Al conectar, la pestaña de ChatGPT acaba en `http://127.0.0.1:1455/auth/callback?...` y no carga, es lo esperado: copia esa dirección en el dashboard y pulsa **Completar**.
 
