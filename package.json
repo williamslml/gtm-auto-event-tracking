@@ -1,5 +1,5 @@
 {
-  "name": "argoz",
+  "name": "gtm-auto-event-tracking",
   "version": "0.1.0",
   "type": "module",
   "private": true,
@@ -31,5 +31,17 @@
         "description": "Clave para entrar al dashboard de Argoz. Usa una larga y difícil de adivinar; te la pedirá al abrirlo."
       }
     }
-  }
+  },
+  "keywords": [
+    "google-tag-manager",
+    "gtm",
+    "ga4",
+    "google-analytics",
+    "event-tracking",
+    "auto-event-tracking",
+    "datalayer",
+    "ai",
+    "chatgpt",
+    "cloudflare-workers"
+  ]
 }

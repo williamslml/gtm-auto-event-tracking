@@ -1,5 +1,16 @@
 # Copia este archivo a .dev.vars para probar en local (npm run dev).
-# Al desplegar con el botón "Deploy to Cloudflare", Cloudflare te pide estos valores como secretos.
+# Al desplegar con el botón "Deploy to Cloudflare", Cloudflare te pide como secretos los valores sin comentar (solo ADMIN_TOKEN).
 
 # Clave para entrar al dashboard. Usa una larga y difícil de adivinar.
 ADMIN_TOKEN=cambia-esta-clave
+
+# Opcional. Clave para cifrar los tokens de ChatGPT (32 bytes en base64). Si falta, se deriva de ADMIN_TOKEN.
+# TOKEN_KEY=
+
+# Opcional. IA de respaldo con API key, si no conectas ChatGPT: clave, dirección compatible con chat/completions y modelo.
+# LLM_KEY=
+# LLM_URL=
+# LLM_MODEL=
+
+# Opcional, solo para pruebas en local: 1 usa reglas simples en lugar de la IA.
+# AI_MOCK=

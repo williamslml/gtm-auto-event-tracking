@@ -192,7 +192,7 @@ El script trabaja sobre el HTML renderizado, así que no depende del lenguaje de
 - **Clases CSS con hash:** las recetas prefieren anclas estables (`id`, `data-*`, `aria-*`, rol, texto) y llevan selectores de respaldo (sección 9).
 - **Inventario de datos expuestos:** una vez por página se envían solo **claves y tipos** de JSON-LD, meta tags y variables globales no estándar. Así la IA descubre dónde está el precio o el ID de producto de Shopify, WooCommerce, Wix o un desarrollo a medida, sin reglas por plataforma.
 - **Eventos que el sitio ya emite:** se observan los `dataLayer.push` ajenos (nombre y claves, sin valores) para inferir el envoltorio, evitar duplicados y usarlos como fuente (sección 10.5).
-- **Consentimiento:** se lee el estado de Consent Mode que ya circula por el `dataLayer`. Con `data-consent="wait"` el script espera esa señal.
+- **Consentimiento:** se lee el estado de Consent Mode que ya circula por el `dataLayer`. Con `data-consent="wait"` el script espera esa señal, o la de OneTrust o Cookiebot; un banner propio la da al aceptar con `window.dispatchEvent(new Event('argoz:consent'))`.
 - **Idioma:** la interpretación la hace la IA, por lo que funciona en cualquier idioma.
 
 ### 5.8 Envío por lotes y saturación
@@ -551,7 +551,16 @@ Cada cambio de receta, nombre o plantilla reescribe una sola clave de KV por sit
 
 ## 12. Configuración en GTM
 
-Como el trigger depende de la clave `event` y no del nombre del evento, **no hace falta crear un trigger por cada evento nuevo**.
+Como el trigger depende de la clave `event` y no del nombre del evento, **no hace falta crear un trigger por cada evento nuevo**. Cada evento llega con una de estas dos formas:
+
+```js
+{ event: 'atm_event', event_name: 'generate_lead', event_data: { … } }
+{ event: 'atm_ecommerce', event_name: 'purchase', ecommerce: { … } }
+```
+
+**Ajustes → Exportar** en el dashboard descarga un contenedor con una etiqueta de GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar. Si el sitio ya envía un evento igual (mismo nombre y parámetros), Argoz no lo duplica y lo marca en el dashboard (sección 10.5).
+
+Para configurarlo a mano:
 
 1. **Triggers:** dos eventos personalizados, uno para `atm_event` y otro para `atm_ecommerce`.
 2. **Variables de capa de datos:**
@@ -619,6 +628,16 @@ Medidas:
 - Cachear `/recipes` en el borde.
 - Deduplicar y muestrear en el navegador, y aprovechar la saturación.
 - Si se supera el plan gratuito, el plan de pago base sube los límites sin cambiar el diseño.
+
+Para quien instala Argoz, el plan gratuito alcanza para sitios pequeños y medianos. Lo que más pesa:
+
+| Recurso | Límite gratis | Uso de Argoz |
+|---|---|---|
+| Peticiones al Worker | 100.000 al día | Unas pocas por visita (script, recetas y envío de señales) |
+| Escrituras en KV | 1.000 al día | Caché de recetas (una vez por hora por sitio) y capturas de elementos nuevos |
+| Base D1 | 5 GB · 100.000 escrituras al día | Elementos, recetas y estadísticas |
+
+Para sitios con mucho tráfico, el plan Workers Paid (5 USD al mes) quita estos límites. El análisis usa el plan de ChatGPT de quien instala: si llega al límite de uso, Argoz hace una pausa de una hora y sigue.
 
 ---
 

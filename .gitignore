@@ -2,7 +2,12 @@ node_modules/
 .wrangler/
 .dev.vars
 wrangler.prod.toml
-.claude/
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
+.env
+.DS_Store
+Thumbs.db
 test-site/
 test-pagos/
 argoz/
