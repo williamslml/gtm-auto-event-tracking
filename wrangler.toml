@@ -1,0 +1,23 @@
+# Argoz · configuración del Worker.
+# No lleva ids: al desplegar, Cloudflare crea la base D1 y el KV en tu cuenta (o reutiliza los que ya tenga el Worker).
+name = "argoz"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/index.html"]   # "/" lleva al dashboard; la demo (public/index.html) solo se sirve en local
+
+[[d1_databases]]
+binding = "DB"
+database_name = "argoz"
+
+[[kv_namespaces]]
+binding = "CACHE"
+
+[vars]
+MODEL_FAMILY = "luna"   # solo modelos de ChatGPT cuyo nombre contenga "luna"
+
+[triggers]
+crons = ["*/10 * * * *", "0 3 * * *"]   # cada 10 min: clasificar y reparar · 03:00: purga

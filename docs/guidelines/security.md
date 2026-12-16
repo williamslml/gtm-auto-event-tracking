@@ -1,0 +1,38 @@
+# Seguridad
+
+Las reglas de seguridad de este proyecto.
+
+## Secretos
+
+- Nunca en el código ni en el repositorio: se leen de variables de entorno ([.dev.vars.example](../../.dev.vars.example) en local; `npx wrangler secret put <NOMBRE>` en Cloudflare).
+- Un secreto que llegó a un commit se da por expuesto y se cambia ([rotate-secrets](../runbooks/rotate-secrets.md)).
+
+## Entradas
+
+<!-- Cómo se valida toda entrada externa (peticiones, archivos, variables) y con qué librería. -->
+- Sin librería: cada ruta valida a mano lo que recibe. Las huellas con `/^[a-z0-9]{1,16}$/`, los sitios con `/^[\w-]{1,64}$/`, las imágenes solo JPEG y de unos 600 KB como mucho.
+- El JSON mal formado no rompe nada: se descarta y la ruta responde con su error (o `204` en `/collect`).
+- El catálogo propio de cada sitio se valida con `validateCustom` antes de guardarse.
+
+## Acceso
+
+<!-- Cómo se autentica y cómo se comprueban los permisos. -->
+- La API del dashboard (`/api/*`, salvo `/api/ping`) exige la cabecera `x-admin-token` igual a `ADMIN_TOKEN`. Sin `ADMIN_TOKEN` configurado, solo responde en local.
+- `/collect`, `/recipes` y `/capture` son públicas porque las llama el script del sitio. `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora.
+- Recomendado: proteger el dashboard además con Cloudflare Access (Zero Trust → Access → Applications).
+
+## Dependencias
+
+- Las actualizaciones de dependencias se revisan con regularidad (en GitHub las propone Dependabot); las de seguridad se aplican primero.
+- Una dependencia nueva se justifica en la solicitud de cambios.
+
+## Datos
+
+<!-- Qué datos personales o sensibles maneja el proyecto, dónde se guardan y cómo se protegen. Si maneja datos personales o pagos, añade el modelo de amenazas: qué se protege, de quién y cómo. -->
+- **Qué se protege:** los textos de las páginas de los sitios, los valores vistos de cada parámetro y la sesión de ChatGPT de quien instala Argoz.
+- **De quién:** de cualquiera que conozca la dirección del Worker, y de que datos personales de los visitantes lleguen a la IA o a GA4.
+- **Cómo:**
+  - El script no lee lo escrito en formularios y oculta correos, teléfonos, nombres y direcciones antes de enviar nada.
+  - Del `dataLayer` del sitio solo se guardan nombres de eventos y de parámetros, nunca sus valores.
+  - Los tokens de ChatGPT se guardan cifrados con AES-GCM (clave `TOKEN_KEY` o derivada de `ADMIN_TOKEN`).
+  - Todo queda en la cuenta de Cloudflare de quien lo instala.
