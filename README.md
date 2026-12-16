@@ -36,7 +36,7 @@ Sin terminal, usa el botón: Cloudflare copia el proyecto a tu GitHub y te pide 
 
 Después, entra al dashboard con tu `ADMIN_TOKEN`, conecta ChatGPT en **Ajustes → ChatGPT** ([cómo](docs/specs/argoz/spec.md#66-proveedor-de-ia)) y pon en tu sitio el script de **Ajustes → Instalación**.
 
-Para actualizar, pulsa **Sync fork** en tu copia de GitHub o ejecuta `git pull` y `npx wrangler deploy`.
+Para actualizar, trae los cambios con `git pull https://github.com/williamslml/gtm-auto-event-tracking main` y súbelos a tu copia: Cloudflare vuelve a desplegar solo si usaste el botón; si no, ejecuta también `npx wrangler deploy`. El botón crea un repositorio nuevo, no un fork, así que **Sync fork** no aparece.
 
 ## Uso
 
@@ -53,7 +53,7 @@ Las opciones del script, la configuración en GTM y los límites del plan gratis
 
 ## Seguridad
 
-Argoz se instala en tu propia cuenta de Cloudflare y usa tu cuenta de ChatGPT. Los datos de tu sitio, tu base y tu sesión de ChatGPT quedan en tu cuenta: no pasan por ningún servidor de terceros.
+Argoz se instala en tu propia cuenta de Cloudflare y usa tu cuenta de ChatGPT. Los datos de tu sitio, tu base y tu sesión de ChatGPT quedan en tu cuenta, salvo los textos de las páginas, que se envían a ChatGPT sin datos personales para analizarlos.
 
 | Dato | Lugar |
 |---|---|
