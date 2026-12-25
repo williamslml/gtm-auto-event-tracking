@@ -9,6 +9,8 @@ const API = 'https://api.openai.com/v1';
 const REDIRECT = 'http://127.0.0.1:1455/auth/callback';
 const SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 const PLAN_SCOPE = 'chatgpt.tokens.use.direct';
+export const AI_MS = 90e3;   // tiempo máximo de una respuesta de la IA (incluye leer el stream)
+const limit = (ms = 20e3) => AbortSignal.timeout(ms);
 // Errores de renovación definitivos: hay que volver a conectar.
 const DEAD = ['invalid_grant', 'invalid_refresh_token', 'token_expired', 'refresh_token_expired', 'refresh_token_invalidated', 'refresh_token_reused'];
 
@@ -71,7 +73,7 @@ export async function finish(env, pasted) {
   if (q.get('state') !== p.state) throw new Error('El parámetro state no coincide: vuelve a empezar');
   const code = q.get('code'), client = q.get('client_id') || await get(env, 'cg:client');
   if (!code || !client) throw new Error('Falta el código o el client_id en la dirección pegada');
-  const r = await fetch(TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  const r = await fetch(TOKEN, { method: 'POST', signal: limit(), headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, client_id: client, code_verifier: p.verifier, resource: API }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Canje del código rechazado: ' + (j.error || r.status) + (j.error_description ? ' (' + j.error_description + ')' : ''));
@@ -106,7 +108,7 @@ async function refresh(env, t) {
     throw new Error('Renovación en curso');
   }
   try {
-    const r = await fetch(TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    const r = await fetch(TOKEN, { method: 'POST', signal: limit(), headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'refresh_token', client_id: await get(env, 'cg:client'), refresh_token: t.refresh_token, resource: API }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -130,7 +132,7 @@ export async function keepAlive(env) {
 }
 
 async function pickModel(env, t) {
-  const r = await fetch(API + '/models', { headers: { authorization: 'Bearer ' + t.access_token } });
+  const r = await fetch(API + '/models', { signal: limit(), headers: { authorization: 'Bearer ' + t.access_token } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json(), all = (j.models || j.data || []).filter(m => !m.visibility || m.visibility === 'list').map(m => ({ slug: m.slug || m.id, name: m.display_name || m.slug || m.id }));
   // MODEL_FAMILY (wrangler.toml) limita los modelos permitidos, p. ej. "luna". Si ninguno coincide, se usan todos.
@@ -158,7 +160,7 @@ export async function status(env) {
 
 export async function disconnect(env) {
   const t = await loadTok(env).catch(() => null), client = await get(env, 'cg:client');
-  if (t?.refresh_token && client) await fetch(REVOKE, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  if (t?.refresh_token && client) await fetch(REVOKE, { method: 'POST', signal: limit(), headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ token: t.refresh_token, token_type_hint: 'refresh_token', client_id: client }) }).catch(() => {});
   for (const k of ['cg:tokens', 'cg:pending', 'cg:error', 'cg:paused', 'cg:models', 'cg:model']) await del(env, k);
   return status(env);   // se conservan cg:client y cg:host para volver a conectar con el mismo registro
@@ -178,8 +180,8 @@ export async function askChatGPT(env, system, user) {
   const model = await get(env, 'cg:model');
   if (!model) throw new Error('No hay modelo elegido');
   const body = JSON.stringify({ model, instructions: system, input: [{ role: 'user', content: JSON.stringify(user) }], store: false, stream: true });
-  let r = await fetch(API + '/responses', { method: 'POST', headers: { authorization: 'Bearer ' + t.access_token, 'content-type': 'application/json' }, body });
-  if (r.status === 401) { t = await refresh(env, t); r = await fetch(API + '/responses', { method: 'POST', headers: { authorization: 'Bearer ' + t.access_token, 'content-type': 'application/json' }, body }); }
+  let r = await fetch(API + '/responses', { method: 'POST', signal: limit(AI_MS), headers: { authorization: 'Bearer ' + t.access_token, 'content-type': 'application/json' }, body });
+  if (r.status === 401) { t = await refresh(env, t); r = await fetch(API + '/responses', { method: 'POST', signal: limit(AI_MS), headers: { authorization: 'Bearer ' + t.access_token, 'content-type': 'application/json' }, body }); }
   if (!r.ok) {
     const j = await r.json().catch(() => ({})), code = j.error?.code || j.detail || String(r.status);
     if (r.status === 429) await put(env, 'cg:paused', String(Date.now() + 60 * 60e3));   // límite del plan: pausa 1 h
@@ -189,9 +191,12 @@ export async function askChatGPT(env, system, user) {
   }
   const text = await readStream(r);
   await del(env, 'cg:error');
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('El modelo no devolvió JSON');
-  return JSON.parse(m[0]);
+  return modelJson(text);
+}
+
+// JSON que escribe el modelo. Si no sirve, el error lleva bad: falla ese elemento, no el proveedor.
+export function modelJson(text) {
+  try { return JSON.parse(String(text).match(/\{[\s\S]*\}/)[0]); } catch { throw Object.assign(new Error('El modelo no devolvió JSON'), { bad: true }); }
 }
 
 // Lee el stream SSE: solo response.completed cuenta como éxito.

@@ -3,3 +3,18 @@
 Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+
+### Added
+- Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.
+
+### Fixed
+- Privacidad: ya no salen valores de `localStorage`, `sessionStorage` ni de mensajes de iframes, ni datos personales en rutas, peticiones, filas u objetos leídos del sitio.
+- Valores: los textos con varios números ("3 x $10.000") dan el precio correcto, los identificadores largos no se confunden con teléfonos y las cookies con `=` se leen completas.
+- Conversiones: se confirman aunque la petición lleve un id, un doble clic cuenta una vez y las vistas no se repiten si la URL no cambia.
+- Contenido que se pinta tarde, listados tardíos, formularios dentro de Shadow DOM y páginas abiertas antes de aceptar el consentimiento también se miden.
+- Envíos de más de 64 KB o con la red caída: se dividen y se reintentan.
+- Recetas mal formadas, el script instalado dos veces o un `dataLayer` recortado ya no causan errores ni duplicados.
+- `/collect` no descarta el paquete por un elemento mal formado, y los sitios nuevos solo se crean con un id y una señal válidos.
+- La configuración no se pierde al guardar a la vez desde el dashboard, el cron y la IA.
+- El cron no se detiene por un sitio con error, no crea recetas duplicadas y la IA tiene un tiempo máximo.
+- La auto-reparación ya no hereda la receta de una acción contraria o de un formulario distinto.

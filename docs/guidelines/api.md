@@ -13,7 +13,9 @@ Las reglas de la API de este proyecto. El contrato está en `docs/api/openapi.js
 
 <!-- El formato de un error, con un ejemplo. Recomendado: RFC 9457 (application/problem+json). -->
 - JSON con un mensaje y su código: `{ "error": "unauthorized" }` con `401`, `{ "error": "estado o huella inválidos" }` con `400`, `{ "error": "ADMIN_TOKEN no configurado" }` con `503`.
-- `/collect` responde siempre `204`, para no afectar al sitio.
+- Un cuerpo ilegible o con tipos incorrectos responde `400`; un fallo interno, `500` con `{ "error": "error interno" }`.
+- `PUT /api/config` cambia solo las claves que recibe; las demás quedan como estaban.
+- `/collect` responde siempre `204`, para no afectar al sitio. Lo que descarta queda en los registros ([observability](observability.md)).
 
 ## Versiones
 

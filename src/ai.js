@@ -1,6 +1,6 @@
 // Proveedor de IA, auto-reparación y clasificación por lotes.
-import { flag, anyPath } from './pages.js';
-import { askChatGPT, ready as chatgptReady } from './chatgpt.js';
+import { flag, anyPath, readJson, trace } from './pages.js';
+import { askChatGPT, ready as chatgptReady, modelJson, AI_MS } from './chatgpt.js';
 import { catalogFor, catalogPrompt, enforce, STD_EVENTS, ITEM_FIELDS as GA4_ITEMS, SECTIONS } from './catalog.js';
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 const SENS = /"source":"(storage|cookie|message)"/;
@@ -55,13 +55,13 @@ Many sites ignore good practices: URLs, titles and ids are often meaningless or 
 
 export async function ask(env, system, user) {
   const r = await fetch(env.LLM_URL || 'https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
+    method: 'POST', signal: AbortSignal.timeout(AI_MS),
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.LLM_KEY },
     body: JSON.stringify({ model: env.LLM_MODEL || 'gpt-4o-mini', response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(user) }] })
   });
   if (!r.ok) throw new Error('LLM ' + r.status);
-  return JSON.parse((await r.json()).choices[0].message.content);
+  return modelJson((await r.json()).choices[0].message.content);
 }
 
 // SOLO PARA PRUEBAS sin LLM (AI_MOCK=1): reglas simples. Sustituye por un LLM real.
@@ -186,7 +186,7 @@ function problems(r, ctx, out0) {
   // Almacenamiento/cookies: último recurso (exigen aprobación manual). Si el valor existe en memoria del embudo o en la página, se usa eso.
   const memParams = new Set((ctx?.__known || []).flatMap(k => k.params));
   walkParams(p, (k, v) => { if (!['storage', 'cookie'].includes(v?.source)) return;
-    if (/d{3,}/.test(v.key || v.name || '')) out.push(`param "${k}" reads storage key "${v.key || v.name}", which contains an id of ONE visit; never hard-code ids in keys`);
+    if (/\d{3,}/.test(v.key || v.name || '')) out.push(`param "${k}" reads storage key "${v.key || v.name}", which contains an id of ONE visit; never hard-code ids in keys`);
     else if (memParams.has(k)) out.push(`param "${k}" is already captured by an earlier event (input.site_events): read it with {"source":"memory","param":"${k}"} instead of storage (storage needs manual approval)`); });
   for (const [k, v] of Object.entries(p)) if (v?.source === 'rows' && k !== 'items') out.push(`param "${k}" uses rows (a list of ALL rows) for a single value; read the chosen value instead (element, item, page, or memory of an earlier event such as select_* — see input.site_events)`);
   if (ctx?.rows && REQ[r.event] && p.items?.source === 'array' && JSON.stringify(p.items).includes('"page"')) out.push('the page has repeated rows (element.rows): build items with {"source":"rows","of":{...}} so every line is captured, not a fixed array');
@@ -239,7 +239,13 @@ function cleanParams(p, currency, seen = []) {
   if (currency && (out.currency || 'value' in out || 'items' in out || 'price' in out)) out.currency = { source: 'const', value: currency };
   return out;
 }
-const saveSiteCfg = (db, id, cfg) => db.prepare('update sites set config=? where id=?').bind(JSON.stringify(cfg), id).run();
+// Guarda solo las claves indicadas sobre la configuración actual: lo que alguien cambie mientras tanto en el dashboard no se pisa.
+export const saveKeys = (db, id, patch) => {
+  const e = Object.entries(patch).filter(([, v]) => v !== undefined);
+  return e.length ? db.prepare(`update sites set config=json_set(config,${e.map(([k]) => `'$.${k}',json(?)`).join(',')}) where id=?`).bind(...e.map(([, v]) => JSON.stringify(v)), id).run() : null;
+};
+// La moneda se fija una sola vez: si ya hay una guardada, manda esa.
+const saveCurrency = (db, id, cur) => db.prepare("update sites set config=json_set(config,'$.currency',?) where id=? and json_extract(config,'$.currency') is null").bind(cur, id).run();
 
 // ---- Aprender de lo aprobado ----
 // Firma de una situación (sin valores concretos): tipo de elemento, palabras del texto, tipos de página, campos,
@@ -263,7 +269,7 @@ const jacc = (a, b) => { let i = 0; a.forEach(x => b.has(x) && i++); return i / 
 // Solo recetas aprobadas a mano (curaduría humana). Las masivas o automáticas no enseñan, para no propagar errores.
 async function loadExamples(db) {
   const rows = (await db.prepare("select e.site, e.fp, e.ctx, e.outcome, r.event, r.kind, r.params, r.confirm from elements e join recipes r on r.id=e.recipe_id where e.status in ('approved','healed') and r.approved_how='manual' order by r.updated_at desc limit 300").all()).results;
-  return rows.map(x => { const ctx = JSON.parse(x.ctx || '{}'), out = x.outcome ? JSON.parse(x.outcome) : null; return { ...x, ctx, out, t: exTok(ctx, out) }; });
+  return rows.map(x => { const ctx = readJson(x.ctx, {}), out = readJson(x.outcome); return { ...x, ctx, out, t: exTok(ctx, out) }; });
 }
 function similarExamples(all, ctx, out, site, fp) {
   const t = exTok(ctx, out);
@@ -317,6 +323,9 @@ async function dedupe(db, site, isRoute, ctx, out, ev, rid, cat) {
 }
 
 const tok = c => c.tag === 'route' ? routeTok(c) : new Set([c.tag, c.role, c.type, ...(c.text || '').toLowerCase().split(/\W+/), c.href || '', ...(c.fields || '').split(',')].filter(Boolean));
+// Heredar una receta exige que sea lo mismo con más o menos palabras. Si cada lado tiene algo que el otro no (Activar/Desactivar, otro
+// destino, /exito y /error) o los formularios piden campos distintos (acceso/registro), es otra cosa y la decide la IA.
+const heir = (a, t, ctx) => ctx.tag === 'form' ? a.t.size === t.size && [...t].every(x => a.t.has(x)) : [...t].every(x => a.t.has(x)) || [...a.t].every(x => t.has(x));
 const jac = (a, b) => { let i = 0; a.forEach(x => b.has(x) && i++); return i / (a.size + b.size - i || 1); };
 
 // Huella igual a la del script (djb2 con xor), para calcular la huella de una página plantilla.
@@ -326,7 +335,7 @@ const logc = (db, site, fp, event, action, detail) => db.prepare('insert into ch
 // Plantillas de URL (punto 2): páginas hermanas (/productos/a, /productos/b) del mismo tipo de página → /productos/:item.
 // Una sola página plantilla con la receta del mejor representante; las sueltas quedan fusionadas (no se muestran ni se clasifican).
 async function learnTemplates(env, site, cfg) {
-  const db = env.DB, rows = (await db.prepare("select fp, ctx, status, recipe_id, section, alias_of, count from elements where site=? and kind='route' and status!=?").bind(site.id, 'merged').all()).results.map(r => ({ ...r, c: JSON.parse(r.ctx) }));
+  const db = env.DB, rows = (await db.prepare("select fp, ctx, status, recipe_id, section, alias_of, count from elements where site=? and kind='route' and status!=?").bind(site.id, 'merged').all()).results.map(r => ({ ...r, c: readJson(r.ctx, {}) }));
   const groups = {}, tpls = new Set(cfg.templates || []);
   for (const r of rows) { const p = r.c.path || ''; if (p.endsWith(':item') || r.c.step) continue; const i = p.lastIndexOf('/'); if (i <= 0 || i === p.length - 1) continue; (groups[p.slice(0, i + 1)] = groups[p.slice(0, i + 1)] || []).push(r); }
   let added = 0;
@@ -340,18 +349,29 @@ async function learnTemplates(env, site, cfg) {
     await db.batch([
       db.prepare("insert into elements(site,fp,kind,ctx,count,paths,status,recipe_id,section,first_seen,last_seen) values(?,?,'route',?,?,?,?,?,?,?,?) on conflict(site,fp) do nothing")
         .bind(site.id, tfp, JSON.stringify({ ...best.c, path: tp, example: best.c.path }), list.reduce((a, r) => a + (r.count || 1), 0), JSON.stringify([tp]), best.status === 'merged' ? 'pending' : best.status, best.recipe_id || null, best.section || null, Date.now(), Date.now()),
-      db.prepare(`update elements set status='merged', alias_of=? where site=? and fp in (${list.map(() => '?').join(',')})`).bind(tfp, site.id, ...list.map(r => r.fp))]);
+      db.prepare(`update elements set status='merged', alias_of=? where site=? and fp in (select value from json_each(?))`).bind(tfp, site.id, JSON.stringify(list.map(r => r.fp)))]);   // un solo parámetro: D1 admite 100 por consulta
     if (!tpls.has(pre)) { tpls.add(pre); added++; }
     await logc(db, site.id, tfp, null, 'plantilla de página', tp + ' agrupa ' + list.length + ' páginas');
   }
-  if (added) { cfg.templates = [...tpls]; await saveSiteCfg(db, site.id, cfg); await env.CACHE.delete('r:' + site.id); }
+  if (added) { cfg.templates = [...tpls]; await saveKeys(db, site.id, { templates: cfg.templates }); await env.CACHE.delete('r:' + site.id); }
 }
 
+// Una sola pasada a la vez por sitio (cron y botón Clasificar). El bloqueo caduca solo si el proceso muere y se renueva en cada elemento.
+const LOCK_MS = 5 * 60e3;
 export async function classify(env, site, limit = 10) {
+  const db = env.DB, k = 'lock:classify:' + site.id, id = crypto.randomUUID(), val = () => (Date.now() + LOCK_MS) + '|' + id;
+  const got = await db.prepare('insert into ai_state(k,v) values(?,?) on conflict(k) do update set v=excluded.v where cast(ai_state.v as integer)<?').bind(k, val(), Date.now()).run();
+  if (!got.meta.changes) return 0;
+  try { return await pass(env, site, limit, () => db.prepare("update ai_state set v=? where k=? and v like ?").bind(val(), k, '%|' + id).run()); }
+  finally { await db.prepare('delete from ai_state where k=? and v like ?').bind(k, '%|' + id).run(); }
+}
+
+async function pass(env, site, limit, beat) {
   const cfg = site.config, db = env.DB, now = Date.now();
-  await learnTemplates(env, site, cfg).catch(() => {});
-  const pg = cfg.pages || [], P = r => JSON.parse(r.paths || '[]');
+  await learnTemplates(env, site, cfg).catch(e => trace('plantillas', site.id, e));
+  const pg = cfg.pages || [], P = r => readJson(r.paths, []);
   const rows = (await db.prepare("select * from elements where site=? and status='pending' order by count desc limit 60").bind(site.id).all()).results
+    .filter(r => readJson(r.ctx))                                                    // un contexto dañado no bloquea la cola
     .filter(r => !P(r).length || !P(r).every(x => flag(pg, x, 'ignore')))           // páginas ignoradas no se clasifican
     .sort((a, b) => anyPath(pg, P(b), 'priority') - anyPath(pg, P(a), 'priority'))  // páginas prioritarias primero
     .slice(0, limit);
@@ -359,32 +379,34 @@ export async function classify(env, site, limit = 10) {
   // Referencias para la similitud. Las páginas también se comparan con páginas propuestas o ignoradas de la misma plantilla,
   // para no llamar a la IA una vez por cada producto o artículo.
   const appr = (await db.prepare("select fp,ctx,recipe_id,status,kind,section,misses,present_ever from elements where site=? and ((status in ('approved','healed') and recipe_id is not null) or (kind='route' and (status='ignored' or (status='proposed' and recipe_id is not null))))").bind(site.id).all()).results
-    .map(r => ({ ...r, t: tok(JSON.parse(r.ctx)) }));
-  let n = 0, cg = null, examples = null;
+    .filter(r => readJson(r.ctx)).map(r => ({ ...r, t: tok(JSON.parse(r.ctx)) }));
+  let n = 0, cg = null, examples = null, bad = null;
   const names = (await db.prepare('select distinct event from recipes where site=?').bind(site.id).all()).results.map(r => r.event);
   const cat = catalogFor(cfg);   // catálogo efectivo: GA4 estándar + propio del sitio
-  for (const row of rows) {
-    const ctx = JSON.parse(row.ctx), out = row.outcome ? JSON.parse(row.outcome) : null, t = tok(ctx);
+  const setError = m => db.prepare("insert or replace into ai_state(k,v) values('error',?)").bind(m).run();
+  for (const row of rows) try {
+    await beat();
+    const ctx = JSON.parse(row.ctx), out = readJson(row.outcome), t = tok(ctx);
     // 1) Auto-reparación por similitud
     let best = null, score = 0;
     const isRoute = ctx.tag === 'route';
-    for (const a of appr) { if ((a.kind === 'route') !== isRoute) continue; const s = jac(t, a.t); if (s > score) { score = s; best = a; } }
+    for (const a of appr) { if ((a.kind === 'route') !== isRoute || !heir(a, t, ctx)) continue; const s = jac(t, a.t); if (s > score) { score = s; best = a; } }
     if (best && score >= 0.75) {
       // Misma plantilla de página → mismo tipo de página (section).
-      if (best.status === 'ignored') { await db.prepare("update elements set status='ignored',alias_of=?,section=coalesce(?,section) where site=? and fp=?").bind(best.fp, best.section || null, site.id, row.fp).run(); n++; continue; }
+      if (best.status === 'ignored') { await db.prepare("update elements set status='ignored',alias_of=?,section=coalesce(?,section) where site=? and fp=? and status='pending'").bind(best.fp, best.section || null, site.id, row.fp).run(); n++; continue; }
       // Misma receta → lo que llega a GA4 no cambia: si el original estaba activo, el reencontrado queda activo solo (recuperación).
       const st = ['approved', 'healed'].includes(best.status) ? 'healed' : 'proposed';
+      const upd = await db.prepare("update elements set recipe_id=?,alias_of=?,status=?,section=coalesce(?,section) where site=? and fp=? and status='pending'").bind(best.recipe_id, best.fp, st, best.section || null, site.id, row.fp).run();
+      if (!upd.meta.changes) continue;   // alguien decidió sobre este elemento mientras tanto: el original no se toca
       if (st === 'healed') await logc(db, site.id, row.fp, null, 'reparado', 'se volvió a encontrar el elemento (similitud ' + Math.round(score * 100) + ' %)');
       if (st === 'healed' && best.present_ever && best.misses >= 3) await db.prepare("update elements set status='merged', alias_of=? where site=? and fp=?").bind(row.fp, site.id, best.fp).run();
-      await db.batch([
-        db.prepare("update elements set recipe_id=?,alias_of=?,status=?,section=coalesce(?,section) where site=? and fp=?").bind(best.recipe_id, best.fp, st, best.section || null, site.id, row.fp),
-        db.prepare('insert into heal_log(site,old_fp,new_fp,score,at) values(?,?,?,?,?)').bind(site.id, best.fp, row.fp, score, now)]);
+      await db.prepare('insert into heal_log(site,old_fp,new_fp,score,at) values(?,?,?,?,?)').bind(site.id, best.fp, row.fp, score, now).run();
       n++; continue;
     }
     // 2) Clasificación con IA
     let r;
     // Moneda del sitio: la de su JSON-LD/meta si existe; si no, la primera que se fijó. Una sola para todo el sitio.
-    if (!cfg.currency && /^[A-Z]{3}$/.test(ctx.currency || '')) { cfg.currency = ctx.currency; await saveSiteCfg(db, site.id, cfg); }
+    if (!cfg.currency && /^[A-Z]{3}$/.test(ctx.currency || '')) { cfg.currency = ctx.currency; await saveCurrency(db, site.id, cfg.currency); }
     // Contexto del sitio: eventos que ya existen (con sus parámetros, para poder leerlos de la memoria del embudo)
     // y relación acción ↔ página: qué acciones llevan a esta página, o a qué página lleva esta acción y cómo quedó clasificada.
     const known = (await db.prepare("select r.event, r.params, max(case when e.status in ('approved','healed') then 1 else 0 end) ok from recipes r join elements e on e.recipe_id=r.id where r.site=? and e.status in ('approved','healed','proposed') group by r.event limit 40").bind(site.id).all()).results
@@ -398,12 +420,16 @@ export async function classify(env, site, limit = 10) {
     const exs = similarExamples(examples, ctx, out, site.id, row.fp);
     let alt = null;
     try {
-      const outs = row.outcomes ? JSON.parse(row.outcomes) : (out ? [out] : []);
-      const input = { element: ctx, outcome_after_action: out, outcomes_seen: outs.length > 1 ? outs : undefined, relation, site_events: known, approved_examples: exs.length ? exs : undefined, paths: JSON.parse(row.paths || '[]'), site: { currency: cfg.currency || null } };
+      const outs = readJson(row.outcomes, out ? [out] : []);
+      const input = { element: ctx, outcome_after_action: out, outcomes_seen: outs.length > 1 ? outs : undefined, relation, site_events: known, approved_examples: exs.length ? exs : undefined, paths: P(row), site: { currency: cfg.currency || null } };
       if (cg === null) cg = await chatgptReady(env);   // conectado y sin pausa por límite del plan
       // Fuera del catálogo = ignorar (la IA no puede inventar eventos).
-      const inCat = x => (x && x.event && x.event !== 'ignore' && !cat.events[x.event]) ? { ...x, event: 'ignore', reason: 'fuera del catálogo: ' + x.event } : x;
-      const callAI = async x => inCat(await (cg ? askChatGPT(env, SYSTEM(cat), x) : env.LLM_KEY ? ask(env, SYSTEM(cat), x) : null));
+      const inCat = x => (x.event !== 'ignore' && !cat.events[x.event]) ? { ...x, event: 'ignore', reason: 'fuera del catálogo: ' + x.event } : x;
+      const callAI = async x => {
+        const a = await (cg ? askChatGPT(env, SYSTEM(cat), x) : ask(env, SYSTEM(cat), x));
+        if (!a || typeof a.event !== 'string' || !a.event) throw Object.assign(new Error('La IA respondió sin evento'), { bad: true });
+        return inCat(a);
+      };
       if (cg || env.LLM_KEY) {
         // Doble pasada en paralelo: si las dos respuestas no coinciden, la propuesta queda marcada para revisión manual.
         const second = cfg.double_check === false ? null : callAI(input).catch(() => null);
@@ -424,28 +450,29 @@ export async function classify(env, site, limit = 10) {
         }
       }
       else if (env.AI_MOCK) r = mock(ctx, out);
-      else { await db.prepare("insert or replace into ai_state(k,v) values('error',?)").bind('Sin proveedor de IA: conecta ChatGPT desde el dashboard').run(); return n; }
+      else { await setError('Sin proveedor de IA: conecta ChatGPT desde el dashboard'); break; }
       await db.prepare("delete from ai_state where k='error'").run();
     } catch (e) {
-      await db.prepare("insert or replace into ai_state(k,v) values('error',?)").bind(String(e.message)).run();
-      return n; // se reintenta en la siguiente pasada; el ítem sigue pending
+      if (e.bad) { bad = String(e.message); continue; }   // respuesta inservible: ese elemento sigue pending y la cola avanza
+      await setError(String(e.message));
+      break;   // fallo del proveedor: se reintenta en la siguiente pasada; lo que falta sigue pending
     }
     const sec = isRoute ? (SECTIONS.includes(r?.section) ? r.section : (ctx.path === '/' ? 'home' : 'otra')) : null;   // tipo de página para section
     if (sec) await db.prepare('update elements set section=? where site=? and fp=?').bind(sec, site.id, row.fp).run();
     if (!r || (r.event !== 'ignore' && !cat.events[r.event])) r = { event: 'ignore' };   // cualquier vía (incl. modo de prueba): solo catálogo
     if (r.event === 'ignore') {
-      await db.prepare("update elements set status='ignored' where site=? and fp=?").bind(site.id, row.fp).run();
+      await db.prepare("update elements set status='ignored' where site=? and fp=? and status='pending'").bind(site.id, row.fp).run();
       if (isRoute) appr.push({ fp: row.fp, status: 'ignored', kind: 'route', t, section: sec });
       n++; continue;
     }
     // Solo lo que el catálogo permite para ese evento (parámetros, valores, campos GA4 de items).
     const ev = r.event, def = cat.events[ev];
     const clean = enforce(ev, cleanParams(fixParams(shapeItems(ev, normParams(r.params)), ctx), cfg.currency, seenTexts(ctx, out)), cat);
-    if (!cfg.currency && clean.currency?.source === 'const' && /^[A-Z]{3}$/.test(clean.currency.value)) { cfg.currency = clean.currency.value; await saveSiteCfg(db, site.id, cfg); }
+    if (!cfg.currency && clean.currency?.source === 'const' && /^[A-Z]{3}$/.test(clean.currency.value)) { cfg.currency = clean.currency.value; await saveCurrency(db, site.id, cfg.currency); }
     const params = JSON.stringify(clean), sens = SENS.test(params) ? 1 : 0, conf = +r.confidence || 0;
     // Conversión: la define el catálogo (purchase, generate_lead, sign_up y las conversiones propias), no la IA.
     r.conversion = def.conversion === true;
-    const outsAll = row.outcomes ? JSON.parse(row.outcomes) : [out];
+    const outsAll = readJson(row.outcomes, [out]);
     // De todos los resultados vistos, el que tuvo una petición de escritura con 2xx (el éxito, o un "200 con error" que el texto distingue).
     const confirm = confirmFor(r.conversion === true, isRoute, outsAll.find(o => (o?.net || []).some(n => n.s >= 200 && n.s < 300 && ['POST', 'PUT', 'PATCH', '?'].includes(n.m))) || out, r.success_text);
     const why = (r.reason || '') + (exs.length ? ` (con ${exs.length} ejemplo${exs.length > 1 ? 's' : ''} aprobado${exs.length > 1 ? 's' : ''} de otros sitios)` : '');
@@ -457,7 +484,7 @@ export async function classify(env, site, limit = 10) {
       .filter(m => JSON.stringify(Object.keys(JSON.parse(m.params || '{}')).sort()) === keys);
     const same = !alt && !sens && !incomplete0 && mains.find(m => m.params === params);
     if (same) {   // igual al que ya tenemos: no se crea nada, el elemento queda como una ubicación más del evento existente
-      await db.prepare('update elements set recipe_id=?,status=? where site=? and fp=?').bind(same.id, same.on1 ? 'approved' : 'proposed', site.id, row.fp).run();
+      await db.prepare("update elements set recipe_id=?,status=? where site=? and fp=? and status='pending'").bind(same.id, same.on1 ? 'approved' : 'proposed', site.id, row.fp).run();
       await logc(db, site.id, row.fp, ev, 'ubicación nueva', 'misma receta que el evento existente');
       n++; continue;
     }
@@ -470,15 +497,16 @@ export async function classify(env, site, limit = 10) {
     const incomplete = (def.req || []).some(f => !clean[f] && !(later && f !== 'transaction_id'));
     const auto = feeds || (cfg.auto_approve && conf >= cfg.auto_threshold && !sens && !alt && !r.conversion && !incomplete);
     if (auto) await db.prepare('update recipes set approved_how=? where id=?').bind(feeds ? 'variant' : 'auto', rid).run();
+    // Si mientras la IA respondía alguien decidió sobre este elemento, manda esa decisión.
+    const status = auto ? 'approved' : incomplete ? 'ignored' : 'proposed';   // incompleto tras el reintento (falta un obligatorio GA4): no se propone, queda descartado (se puede restaurar)
+    if (!(await db.prepare("update elements set recipe_id=?,status=? where site=? and fp=? and status='pending'").bind(rid, status, site.id, row.fp).run()).meta.changes) { await db.prepare('delete from recipes where id=?').bind(rid).run(); continue; }
     if (feeds || auto || incomplete) await logc(db, site.id, row.fp, ev, feeds ? 'variante activada' : auto ? 'aprobado automáticamente' : 'descartado: incompleto', feeds ? 'mismos parámetros que el evento activo, leídos de otra forma' : null);
-    // Incompleto tras el reintento (falta un obligatorio GA4): no se propone, queda descartado (se puede restaurar).
-    const status = auto ? 'approved' : incomplete ? 'ignored' : 'proposed';
-    await db.prepare('update elements set recipe_id=?,status=? where site=? and fp=?').bind(rid, status, site.id, row.fp).run();
     if (isRoute) appr.push({ fp: row.fp, recipe_id: rid, status, kind: 'route', t, section: sec });
     await dedupe(db, site.id, isRoute, ctx, out, ev, rid, cat);
     if (!names.includes(ev)) names.push(ev);
     n++;
-  }
+  } catch (e) { trace('clasificar', site.id, e); }   // un elemento que falla sigue pending y no detiene a los demás
+  if (bad) await setError(bad);
   if (n) await env.CACHE.delete('r:' + site.id);
   return n;
 }

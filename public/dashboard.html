@@ -1035,9 +1035,9 @@ function rSettings() {
         <label for="thr" class="muted">Seguridad mínima${tip('Confianza de la IA en su propuesta. A mayor valor, menos eventos se aprueban solos.')}</label><select id="thr" class="input" onchange="saveAuto()" ${CFG.auto_approve ? '' : 'disabled'}>${[80, 85, 90, 95].map(v => `<option value="${v}" ${v === Math.round((CFG.auto_threshold || .9) * 100) ? 'selected' : ''}>${v}%</option>`).join('')}</select></div></div></div>
   </div>`;
 }
-async function saveCfgPatch(patch, msg) { CFG = { ...CFG, ...patch }; await F(A('config'), { method: 'PUT', body: JSON.stringify(CFG) }); toast(msg || 'Ajuste guardado'); rSettings(); }
+async function saveCfgPatch(patch, msg) { CFG = { ...CFG, ...patch }; await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) }); toast(msg || 'Ajuste guardado'); rSettings(); }
 function setTest(o, on) { const l = new Set(CFG.test_origins || []); on ? l.add(o) : l.delete(o); saveCfgPatch({ test_origins: [...l] }, on ? 'Marcado como dominio de pruebas' : 'Ya no es dominio de pruebas'); }
-async function saveAuto() { CFG = { ...CFG, auto_approve: $('auto').checked, auto_threshold: +$('thr').value / 100 }; await F(A('config'), { method: 'PUT', body: JSON.stringify(CFG) }); toast(CFG.auto_approve ? 'Aprobación automática activada' : 'Aprobación automática desactivada'); rSettings(); }
+async function saveAuto() { const patch = { auto_approve: $('auto').checked, auto_threshold: +$('thr').value / 100 }; CFG = { ...CFG, ...patch }; await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) }); toast(CFG.auto_approve ? 'Aprobación automática activada' : 'Aprobación automática desactivada'); rSettings(); }
 function copySnip() { navigator.clipboard.writeText(document.querySelector('.code code').textContent); toast('Script copiado'); }
 
 // ===== Exportar a Google Tag Manager =====

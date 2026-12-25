@@ -24,7 +24,7 @@ erDiagram
 | Paso | Orden de las acciones dentro de una sesión | `steps` |
 | Cambio | Historial del plan de medición | `changes` |
 | Reparación | Huella anterior, nueva y similitud | `heal_log` |
-| Estado interno | Clave y valor: sesión de ChatGPT, inventarios de páginas | `ai_state` |
+| Estado interno | Clave y valor: sesión de ChatGPT, inventarios de páginas, bloqueo de clasificación por sitio | `ai_state` |
 
 ## Reglas
 
