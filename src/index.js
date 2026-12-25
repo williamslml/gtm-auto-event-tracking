@@ -1,4 +1,4 @@
-import { classify, saveKeys } from './ai.js';
+import { classify, saveKeys, SENS } from './ai.js';
 import * as chatgpt from './chatgpt.js';
 import { match, flag, anyPath, readJson, trace } from './pages.js';
 import { ensureSchema } from './schema.js';
@@ -32,13 +32,18 @@ async function getSite(env, id, create = true) {
 }
 // Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
 const strs = x => Array.isArray(x) && x.every(y => typeof y === 'string'), bool = x => typeof x === 'boolean', text = x => typeof x === 'string' && x.length <= 40, whole = x => Number.isInteger(x) && x >= 0;
+const ORIGIN = /^https?:\/\/[\w.-]+(:\d+)?$/;
 const CONFIG = {
   template: t => isObj(t) && isObj(t.custom) && Object.values(t).every(isObj), clear_after: strs, prefix: text, suffix: text, case: x => ['snake', 'camel', 'kebab'].includes(x),
   names: x => isObj(x) && Object.values(x).every(y => typeof y === 'string'), source: x => x === null || text(x), pages: x => Array.isArray(x) && x.every(r => isObj(r) && typeof r.pattern === 'string'),
   origins: strs, test_origins: strs, templates: strs, auto_approve: bool, dedupe_site: bool, consent_strict: bool, double_check: bool,
   auto_threshold: x => Number.isFinite(x) && x >= 0 && x <= 1, saturation_samples: whole, max_event_names: whole,
+  duplicate_policy: x => ['skip', 'adopt', 'replace'].includes(x), allowed_frame_origins: x => strs(x) && x.length <= 20 && x.every(o => ORIGIN.test(o)),
   currency: x => x === null || /^[A-Z]{3}$/.test(x), catalog: x => !validateCustom(x).length
 };
+
+// Qué hacer con un evento que el sitio ya envía. dedupe_site es el ajuste anterior: apagado equivale a replace.
+const policy = cfg => cfg.duplicate_policy || (cfg.dedupe_site === false ? 'replace' : 'skip');
 
 function outName(cfg, e) {
   if (cfg.names && cfg.names[e]) return cfg.names[e];
@@ -62,7 +67,7 @@ async function recipesPayload(env, site, preview = false) {
   }
   // Tipo de página de cada ruta conocida (parámetro section): huella de ruta → home, listado, producto…
   const sections = Object.fromEntries((await env.DB.prepare("select fp, section from elements where site=? and kind='route' and section is not null").bind(site.id).all()).results.map(r => [r.fp, r.section]));
-  const body = JSON.stringify({ recipes, saturated, config: { template: cfg.template, clear_after: cfg.clear_after, source: cfg.source, templates: cfg.templates || [], consent: cfg.consent_strict ? 'strict' : undefined, dedupe_site: cfg.dedupe_site === false ? false : undefined, ignore: (cfg.pages || []).filter(r => r.ignore).map(r => r.pattern), sections } });
+  const body = JSON.stringify({ recipes, saturated, config: { template: cfg.template, clear_after: cfg.clear_after, source: cfg.source, templates: cfg.templates || [], consent: cfg.consent_strict ? 'strict' : undefined, dedupe_site: policy(cfg) === 'replace' ? false : undefined, duplicate_policy: policy(cfg) === 'adopt' ? 'adopt' : undefined, allowed_frame_origins: cfg.allowed_frame_origins?.length ? cfg.allowed_frame_origins : undefined, ignore: (cfg.pages || []).filter(r => r.ignore).map(r => r.pattern), sections } });
   if (!preview) await env.CACHE.put(key, body, { expirationTtl: 3600 });   // 1 h: se borra al cambiar algo; ahorra escrituras de KV (plan gratis: 1.000/día)
   return body;
 }
@@ -99,10 +104,20 @@ async function save(db, st, site) {
   }
 }
 
+// Dominio marcado como de pruebas en el dashboard.
+const isTest = (cfg, org) => (cfg.test_origins || []).some(x => { try { return new RegExp('^' + x.split('*').map(y => y.replace(/[.+?^${}()|[\]\\]/g, c => '\\' + c)).join('.*') + '$', 'i').test(org); } catch (e) { return false; } });
+
+// Cuerpo de una ruta pública. Si es demasiado grande se descarta sin guardarlo en memoria, pero se lee: cortar a medias tira la conexión.
+async function readBody(req) {
+  const big = new Error('paquete demasiado grande');
+  if (+req.headers.get('content-length') > MAX_BODY) { await req.body?.pipeTo(new WritableStream()); throw big; }
+  const text = await req.text(); if (text.length > MAX_BODY) throw big;
+  return text;
+}
+
 async function collect(req, env) {
   try {
-    if (+req.headers.get('content-length') > MAX_BODY) throw new Error('paquete demasiado grande');
-    const text = await req.text(); if (text.length > MAX_BODY) throw new Error('paquete demasiado grande');
+    const text = await readBody(req);
     const d = JSON.parse(text); if (!isObj(d)) throw new Error('paquete sin formato');
     const items = arr(d.items).map(it => isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx)) ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) } : null);
     const good = items.filter(Boolean), fires = isObj(d.fires) ? d.fires : {}, unresolved = isObj(d.unresolved) ? d.unresolved : {}, vals = isObj(d.vals) ? d.vals : {};
@@ -117,8 +132,7 @@ async function collect(req, env) {
       const om = readJson((await db.prepare('select v from ai_state where k=?').bind('origins:' + s.id).first())?.v, {}), prev = typeof om[org] === 'object' ? om[org] : { n: 0 };
       om[org] = { t: now, n: (prev.n || 0) + 1 };
       st.push(db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind('origins:' + s.id, JSON.stringify(Object.fromEntries(Object.entries(om).sort((a, b) => ((b[1].n || 0) - (a[1].n || 0))).slice(0, 10)))));
-      const glob = x => new RegExp('^' + x.split('*').map(y => y.replace(/[.+?^${}()|[\]\\]/g, c => '\\' + c)).join('.*') + '$', 'i');
-      if ((s.config.test_origins || []).some(x => { try { return glob(x).test(org); } catch (e) { return false; } })) { await db.batch(st); return new Response(null, { status: 204, headers: H }); }
+      if (isTest(s.config, org)) { await db.batch(st); return new Response(null, { status: 204, headers: H }); }
     }
     // Eventos que el sitio ya envía por su cuenta (solo nombres), para avisar de duplicados.
     if (Array.isArray(d.dl) && d.dl.length) {
@@ -159,6 +173,23 @@ async function collect(req, env) {
     if (isObj(d.inv)) st.push(db.prepare("insert or replace into ai_state(k,v) values(?,?)").bind('inv:' + s.id, JSON.stringify(d.inv)));
     await save(db, st, s.id);
   } catch (e) { trace('collect', null, e); }   // siempre 204
+  return new Response(null, { status: 204, headers: H });
+}
+
+// Aviso del script: una receta activa ya no lee un dato obligatorio. Se guarda uno por elemento, con las sesiones que lo vieron y su
+// contexto actual. Es pública: nunca cambia la receta, solo hace que la IA proponga otra (src/ai.js, repair).
+async function report(req, env) {
+  try {
+    const text = await readBody(req);
+    const d = JSON.parse(text), missing = isObj(d) ? arr(d.missing).filter(x => typeof x === 'string' && /^\w{1,40}$/.test(x)).slice(0, 10) : [];
+    if (!isObj(d) || !FP.test(d.fp) || !missing.length) throw new Error('aviso sin formato');
+    const s = await getSite(env, d.site, false), org = req.headers.get('origin'); if (!s) throw new Error('sitio desconocido');
+    if (org && (s.config.origins?.length && !s.config.origins.includes(org) || isTest(s.config, org))) return new Response(null, { status: 204, headers: H });
+    const ctx = cleanCtx(d.ctx), sid = String(d.sid || 'x').slice(0, 40), v = JSON.stringify({ n: 1, sid, t: Date.now(), missing, ctx });
+    await env.DB.prepare(`insert into ai_state(k,v) select ?,? from elements where site=? and fp=? and status in ('approved','healed') and recipe_id is not null
+      on conflict(k) do update set v=json_set(excluded.v,'$.n',json_extract(ai_state.v,'$.n')+(json_extract(ai_state.v,'$.sid')<>json_extract(excluded.v,'$.sid')),'$.asked',json_extract(ai_state.v,'$.asked'),'$.ctx',json(coalesce(json_extract(excluded.v,'$.ctx'),json_extract(ai_state.v,'$.ctx'),'null')))`)
+      .bind('report:' + s.id + ':' + d.fp, v, s.id, d.fp).run();
+  } catch (e) { trace('report', null, e); }   // siempre 204
   return new Response(null, { status: 204, headers: H });
 }
 
@@ -224,7 +255,7 @@ async function api(req, env, url) {
     const el = FP.test(body.fp || '') && await db.prepare('select recipe_id from elements where site=? and fp=?').bind(siteId, body.fp).first();
     if (!el?.recipe_id) return J({ error: 'huella inválida' }, 400);
     const r = await db.prepare('select review from recipes where id=?').bind(el.recipe_id).first();
-    if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); await db.prepare('update recipes set event=?, params=?, review=null where id=?').bind(a.event, JSON.stringify(a.params || {}), el.recipe_id).run(); }
+    if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); const ps = JSON.stringify(a.params || {}); await db.prepare('update recipes set event=?, params=?, sensitive=?, review=null where id=?').bind(a.event, ps, SENS.test(ps) ? 1 : 0, el.recipe_id).run(); }
     else await db.prepare('update recipes set review=null where id=?').bind(el.recipe_id).run();
     await logc(body.fp, 'duda resuelta', body.use === 'alternative' ? 'alternativa' : 'actual');
     await bust(); return J({ ok: 1 });
@@ -337,6 +368,7 @@ async function api(req, env, url) {
 async function handle(req, env, url) {
   await ensureSchema(env.DB);
   if (url.pathname === '/collect') return collect(req, env);
+  if (url.pathname === '/report' && req.method === 'POST') return report(req, env);
   if (url.pathname === '/capture' && req.method === 'POST') return captureIn(req, env);
   if (url.pathname === '/recipes') {
     // Pública: un sitio que aún no existe recibe la configuración por defecto, sin crearlo ni gastar escrituras de KV.
@@ -355,13 +387,14 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
     try { return await handle(req, env, url); }
-    catch (e) { trace(url.pathname, null, e); return url.pathname === '/collect' ? new Response(null, { status: 204, headers: H }) : J({ error: 'error interno' }, 500); }
+    catch (e) { trace(url.pathname, null, e); return ['/collect', '/report'].includes(url.pathname) ? new Response(null, { status: 204, headers: H }) : J({ error: 'error interno' }, 500); }
   },
   async scheduled(event, env) {
     await ensureSchema(env.DB);
     if (event.cron === '0 3 * * *') { // purga
       await env.DB.batch([env.DB.prepare('delete from steps where t<?').bind(Date.now() - 30 * 864e5),
         env.DB.prepare('delete from stats where day<?').bind(new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10)),   // solo lo necesario para la salud
+        env.DB.prepare("delete from ai_state where substr(k,1,7)='report:' and json_extract(v,'$.t')<?").bind(Date.now() - 30 * 864e5),
         env.DB.prepare('delete from changes where t<?').bind(Date.now() - 365 * 864e5),
         env.DB.prepare("delete from elements where status in ('rejected','ignored') and last_seen<?").bind(Date.now() - 90 * 864e5)]);
       return;

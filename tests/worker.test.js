@@ -222,3 +222,27 @@ describe('base de datos', () => {
     } finally { await w.stop(); }
   });
 });
+
+describe('/report y orígenes', () => {
+  const x = make(), send = (w, p, headers = {}) => w.fetch('/report', { method: 'POST', headers: { 'content-type': 'text/plain', ...headers }, body: typeof p === 'string' ? p : JSON.stringify({ site: 'demo', sid: 's1', missing: ['value'], ...p }) });
+  const saved = async w => (await w.all("select k, v from ai_state where k like 'report:%'")).map(r => ({ k: r.k, ...JSON.parse(r.v) }));
+  test('cuenta sesiones, guarda el último contexto y no toca la receta', async () => {
+    const { w } = x; await w.approved('a', button('Agregar'), { event: 'add_to_cart', kind: 'ecommerce', params: { value: { source: 'const', value: 1 } } }); const before = await w.recipes();
+    for (const sid of ['s1', 's1', 's2']) assert.equal((await send(w, { fp: 'a', sid, ctx: button('Agregar ' + sid) })).status, 204);
+    await send(w, { fp: 'a', sid: 's3' }); const [r] = await saved(w); assert.equal(r.k, 'report:demo:a'); assert.equal(r.n, 3); assert.equal(r.ctx.text, 'Agregar s2'); assert.deepEqual(await w.recipes(), before);
+  });
+  test('ignora lo mal formado, los sitios y elementos desconocidos y los dominios de pruebas', async () => {
+    const { w } = x; await w.collect({ items: [{ fp: 'p', ctx: button('Pendiente') }] }); await w.api('config', { method: 'PUT', body: { test_origins: ['https://prueba.test'] } }); const n = (await saved(w)).length;
+    for (const b of ['{', 'null', { fp: 'a', missing: [] }, { fp: 'A!' }, { fp: 'p' }, { fp: 'zz' }, { fp: 'a', site: 'nuevo' }]) assert.equal((await send(w, b)).status, 204);
+    const t = (await saved(w))[0].n; await send(w, { fp: 'a', sid: 'x9' }, { origin: 'https://prueba.test' }); assert.equal((await saved(w)).length, n); assert.equal((await saved(w))[0].n, t); assert.equal(await w.one("select id from sites where id='nuevo'"), null);
+  });
+  test('la purga borra los avisos de más de 30 días', async () => { const { w } = x; await w.db.prepare("update ai_state set v=json_set(v,'$.t',1) where k='report:demo:a'").run(); await w.cron('0 3 * * *'); assert.deepEqual(await saved(w), []); });
+  test('política de duplicados y orígenes: se validan y llegan al script; el ajuste anterior sigue valiendo', async () => {
+    const { w } = x, put = body => w.api('config', { method: 'PUT', body }), cfg = async () => (await w.recipes()).config;
+    for (const b of [{ duplicate_policy: 'otra' }, { allowed_frame_origins: ['*'] }, { allowed_frame_origins: ['https://a.test/ruta'] }, { allowed_frame_origins: 'https://a.test' }]) assert.equal((await put(b)).status, 400);
+    let c = await cfg(); assert.ok(!('duplicate_policy' in c) && !('dedupe_site' in c) && !('allowed_frame_origins' in c));
+    await put({ dedupe_site: false }); assert.equal((await cfg()).dedupe_site, false);
+    await put({ duplicate_policy: 'adopt', allowed_frame_origins: ['https://pagos.test'] }); c = await cfg(); assert.equal(c.duplicate_policy, 'adopt'); assert.ok(!('dedupe_site' in c)); assert.deepEqual(c.allowed_frame_origins, ['https://pagos.test']);
+    await put({ duplicate_policy: 'replace' }); assert.equal((await cfg()).dedupe_site, false);
+  });
+});

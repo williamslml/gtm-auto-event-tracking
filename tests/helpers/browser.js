@@ -29,12 +29,13 @@ const read = req => new Promise(r => { let b = ''; req.on('data', d => b += d).o
 
 // pages: { '/ruta': html }. api: { 'POST /ruta': (req, res, body) => … }. attrs: atributos del <script>. backend: sustituye al simulado.
 export async function site({ pages = {}, api = {}, recipes = {}, config = {}, attrs = '', context = {}, init, headers = {}, scripts = 1, backend = {}, saturated = [] } = {}) {
-  const browser = await launch(), s = { sent: [], errors: [], recipes: { ...recipes }, config: { ...CONFIG, ...config }, hits: { recipes: 0, collect: 0 }, backend };
+  const browser = await launch(), s = { sent: [], reports: [], errors: [], recipes: { ...recipes }, config: { ...CONFIG, ...config }, hits: { recipes: 0, collect: 0 }, backend };
   const back = await listen(async (req, res) => {
     const p = req.url.split('?')[0]; res.setHeader('access-control-allow-origin', '*'); res.setHeader('access-control-allow-headers', '*');
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
     if (p === '/argoz.js' || p === '/argoz-debug.js') return res.setHeader('content-type', 'text/javascript').end(await file(p.slice(1)));
     if (p === '/recipes') { s.hits.recipes++; if (s.backend.recipes) return s.backend.recipes(req, res); return res.setHeader('content-type', 'application/json').end(JSON.stringify({ recipes: s.recipes, saturated, config: s.config })); }
+    if (p === '/report') { const b = await read(req); if (s.backend.report && s.backend.report(req, res, b)) return; s.reports.push(JSON.parse(b)); return res.writeHead(204).end(); }
     if (p === '/collect') { const b = await read(req); s.hits.collect++; if (s.backend.collect && s.backend.collect(req, res, b)) return; s.sent.push(JSON.parse(b)); return res.writeHead(204).end(); }
     res.writeHead(404).end();
   });

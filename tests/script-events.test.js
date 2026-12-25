@@ -225,3 +225,70 @@ describe('cambios del sitio', P, () => {
   test('elemento eliminado: no se envía nada', after('<p>Nada</p>'));
   test('presencia: informa qué elementos siguen y cuáles faltan', run({ pages: { '/': page('<button id="b">Comprar</button><button id="c">Cotizar</button>') } }, async s => { const b = await s.learn('/', '#b', { ...rec, path: '/' }); s.recipes.noexiste = { ...rec, act: 1, path: '/' }; await s.go('/', { wait: 3500 }); await s.flush(); assert.deepEqual(s.sent.flatMap(p => p.pres || []), [{ path: '/', seen: [b], miss: ['noexiste'] }]); }));
 });
+
+describe('consentimiento del gestor del sitio con wait', P, () => {
+  const shop = { '/': page(product) }, attrs = 'data-consent="wait"', names = async s => (await s.events()).filter(e => e !== 'consent');
+  const start = async s => { s.route('/', ecommerce('view_item')); await s.go(); assert.deepEqual(await names(s), []); };
+  const consent = (s, v, m = 'update') => s.page.evaluate(([v, m]) => { function gtag() { dataLayer.push(arguments); } gtag('consent', m, { analytics_storage: v }); }, [v, m]);
+  test('Consent Mode: denegado sigue esperando; concedido procesa la página una vez', run({ pages: shop, attrs }, async s => {
+    await start(s); await consent(s, 'denied', 'default'); await ms(s, 900); assert.deepEqual(await names(s), []); await s.flush(); assert.deepEqual(s.sent, []);
+    await consent(s, 'granted'); await ms(s, 1100); await s.page.evaluate(() => dispatchEvent(new Event('argoz:consent'))); await ms(s, 500); assert.deepEqual(await names(s), ['view_item']);
+  }));
+  const cmps = { OneTrust: [() => { window.OnetrustActiveGroups = ',C0001,'; }, () => { window.OnetrustActiveGroups = ',C0001,C0002,'; }], Cookiebot: [() => { window.Cookiebot = { consent: { statistics: false } }; }, () => { window.Cookiebot.consent.statistics = true; }] };
+  for (const [name, [no, yes]] of Object.entries(cmps)) test(name + ': solo empieza al aceptar la analítica', run({ pages: shop, attrs }, async s => {
+    await start(s); await s.page.evaluate(no); await ms(s, 900); assert.deepEqual(await names(s), []); await s.page.evaluate(yes); await ms(s, 1100); assert.deepEqual(await names(s), ['view_item']);
+  }));
+  test('si ya había aceptado antes, la página cuenta desde el principio', run({ pages: shop, attrs, init: () => { window.OnetrustActiveGroups = ',C0001,C0002,'; } }, async s => { s.route('/', ecommerce('view_item')); await s.go('/', { wait: 1200 }); assert.deepEqual(await names(s), ['view_item']); }));
+});
+
+describe('políticas de duplicados', P, () => {
+  // El sitio envía su add_to_cart, con más datos que el de Argoz, "ms" milisegundos después del clic.
+  const own = ms => "<script>document.getElementById('add').addEventListener('click',function(){setTimeout(function(){dataLayer.push({event:'add_to_cart',ecommerce:{currency:'CLP',value:24990,coupon:'X',email:'a@b.co',items:[{item_id:'SKU1',item_name:'Mat Pro',price:'24990',quantity:2}]}})}," + ms + ")})</script>";
+  const go = (policy, delay, f, extra = {}) => run({ pages: { '/': page(product + (delay == null ? '' : own(delay))), '/checkout': page('<h1>Pago</h1>') }, config: policy }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); s.route('/checkout', { event: 'begin_checkout', kind: 'ecommerce' }); await s.go(); await f(s); });
+  const count = async s => (await s.dl()).filter(x => x.event === 'atm_ecommerce').length;
+  for (const d of [0, 700]) test('adopt: manda el del sitio aunque llegue ' + d + ' ms después y con otros parámetros', go({ duplicate_policy: 'adopt' }, d, async s => { await s.page.click('#add'); await ms(s, 2300); assert.equal(await count(s), 0); }));
+  test('adopt: los datos del sitio completan el checkout, sin datos personales', go({ duplicate_policy: 'adopt' }, 0, async s => {
+    await s.page.click('#add'); await ms(s, 100); await s.go('/checkout', { wait: 7500 });
+    assert.deepEqual((await s.dl()).filter(x => x.event), [ecom('begin_checkout', { items: [{ item_id: 'SKU1', item_name: 'Mat Pro', price: 24990, quantity: 2 }], currency: 'CLP', value: 49980 })[0]]);
+    assert.ok(!(await s.page.evaluate(() => JSON.stringify(localStorage))).includes('a@b.co'));
+  }));
+  test('adopt: si el sitio no lo envía, Argoz sí, también al salir de la página', go({ duplicate_policy: 'adopt' }, null, async s => {
+    await s.page.click('#add'); assert.equal(await count(s), 0); await ms(s, 1700); assert.deepEqual((await s.dl()).filter(x => x.event), [add()[0]]);
+    await s.page.evaluate(() => { window.addEventListener('pagehide', () => sessionStorage.setItem('fin', dataLayer.filter(x => x.event).length)); }); await s.page.click('#add'); await s.page.goto(s.url + '/checkout'); assert.equal(await s.page.evaluate(() => sessionStorage.fin), '2');
+  }));
+  test('replace: Argoz envía siempre el suyo', go({ dedupe_site: false }, 0, async s => { await s.page.click('#add'); await ms(s, 300); assert.equal(await count(s), 1); }));
+});
+
+describe('mensajes e iframes de orígenes permitidos', P, () => {
+  const total = { event: 'button_click', params: { total: { source: 'message', path: 'data.total' } } };
+  // Página principal en un origen y el contenido del iframe en otro.
+  const pair = (o, f) => async () => {
+    const child = await site({ pages: { '/': page(o.child) }, ...o.childSite }), parent = await site({ pages: { '/': page('<h1>Pago</h1><button id="b">Ver</button><iframe src="' + child.url + '/" width="300" height="200"></iframe>') } });
+    try { const list = o.list ? o.list(parent, child) : [parent.url, child.url]; parent.config.allowed_frame_origins = list; child.config.allowed_frame_origins = o.childList ? o.childList(parent, child) : list; await f(parent, child, parent.page); assert.deepEqual(parent.errors.filter(e => !/Failed to load resource/.test(e)), []); }
+    finally { await parent.stop(); await child.stop(); }
+  };
+  const sender = "<script>parent.postMessage({data:{total:5000,email:'a@b.co'}},'*')</script>", click1 = { event: 'button_click', params: { option: el } };
+  const read = async (p, params) => { await p.learn('/', '#b', { event: 'button_click', params }); await p.go(); await p.page.click('#b'); return p.dl(); };
+  test('lee el valor de un mensaje de un origen permitido', pair({ child: sender }, async p => assert.deepEqual(await read(p, total.params), evt('button_click', { total: 5000 }))));
+  test('ignora los mensajes de un origen no permitido', pair({ child: sender, list: () => ['https://otro.test'] }, async p => assert.deepEqual(await read(p, total.params), evt('button_click'))));
+  test('nunca lee una clave sensible', pair({ child: sender }, async p => assert.deepEqual(await read(p, { total: { source: 'message', path: 'data.email' } }), evt('button_click'))));
+
+  const inner = '<button id="pay">Pagar</button>';
+  const use = async (p, c) => { await c.learn('/', '#pay', click1); await p.go('/', { wait: 1800 }); await p.page.frameLocator('iframe').locator('#pay').click(); await ms(p, 500); };
+  const inside = p => p.page.frames()[1].evaluate(() => dataLayer.length);
+  test('un iframe propio entrega sus eventos a la página y comparte su sesión', pair({ child: inner }, async (p, c) => {
+    await use(p, c); assert.deepEqual(await p.dl(), evt('button_click', { option: 'Pagar' })); assert.equal(await inside(p), 0);
+    await p.page.click('#b'); await p.flush(); await p.page.frames()[1].evaluate(() => window.argozFlush()); await ms(p, 300); assert.equal(c.sent.at(-1).sid, p.sent.at(-1).sid); const steps = p.sent.flatMap(x => x.steps), paid = c.sent.at(-1).steps.at(-1).n; assert.ok(steps[0].n < paid && paid < steps.at(-1).n);
+  }));
+  test('la página no acepta eventos de un iframe que no está en su lista', pair({ child: inner, list: p => [p.url], childList: (p, c) => [p.url, c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
+  test('el iframe no entrega nada a una página que no está en su lista', pair({ child: inner, childList: (p, c) => [c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
+  test('un mensaje que imita a Argoz desde un origen no permitido no llega al dataLayer', pair({ child: "<script>parent.postMessage({__argoz:'demo',t:'push',ev:'purchase',obj:{event:'falso'},data:{}},'*')</script>", list: () => ['https://otro.test'] }, async p => { await p.go(); assert.deepEqual(await p.dl(), []); }));
+});
+
+describe('aviso de receta que ya no resuelve', P, () => {
+  test('avisa una vez por sesión, con el dato que falta y el contexto actual sin datos personales', run({ pages: { '/': page(product.replace('$24.990', 'Escribe a ana@tienda.cl')) } }, async s => {
+    const fp = await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await s.page.click('#add'); await s.go(); await s.page.click('#add'); await ms(s, 300);
+    assert.equal(s.reports.length, 1); const r = s.reports[0]; assert.equal(r.fp, fp); assert.deepEqual(r.missing, ['value']); assert.equal(r.ctx.tag, 'button'); assert.ok(r.ctx.view.length); assert.ok(!JSON.stringify(r).includes('ana@'));
+  }));
+  test('una receta que funciona no avisa', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await ms(s, 300); assert.deepEqual(s.reports, []); }));
+});

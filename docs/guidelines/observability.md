@@ -5,7 +5,7 @@ Cómo se sabe qué está pasando en producción y quién se entera cuando algo f
 ## Registros
 
 <!-- La librería de logs, el formato (preferible JSON estructurado), los niveles y cuándo usar cada uno. Nunca se registran secretos ni datos personales. -->
-- `trace` (`src/pages.js`) escribe con `console.error` un JSON de una línea: `{ "at": "collect", "site": "demo", "error": "…" }`. Se usa cuando un fallo no se le muestra a nadie: paquetes o elementos descartados en `/collect`, un sitio que falla en el cron, el aprendizaje de plantillas y los errores internos de una ruta.
+- `trace` (`src/pages.js`) escribe con `console.error` un JSON de una línea: `{ "at": "collect", "site": "demo", "error": "…" }`. Se usa cuando un fallo no se le muestra a nadie: paquetes o elementos descartados en `/collect` y `/report`, un sitio que falla en el cron, el aprendizaje de plantillas y los errores internos de una ruta.
 - Nunca incluye lo recibido ni secretos: solo dónde ocurrió, el sitio y el mensaje.
 - Se ven en vivo con `npx wrangler tail`.
 
@@ -22,6 +22,7 @@ Cómo se sabe qué está pasando en producción y quién se entera cuando algo f
 | Alerta | Condición | Aviso |
 |---|---|---|
 | Evento que no se envía | Más del 50 % de los intentos sin enviar por falta de datos | Dashboard |
+| Receta que dejó de leer un dato | Tres sesiones sin un dato obligatorio | Dashboard ("Por decidir", con la receta nueva) |
 | Elemento desaparecido | La página se visita pero el elemento ya no aparece | Dashboard |
 | Script sin cargar | Sin señal del sitio en 24 horas | Dashboard (Ajustes, "Última señal") |
 

@@ -593,7 +593,7 @@ function groups() {
   }
   return [...m.values()];
 }
-const inTab = (g, f) => f === 'review' ? g.prop.length + g.ana.length > 0 : f === 'active' ? g.on.length > 0 : f === 'discarded' ? g.off.length > 0 && !g.on.length && !g.prop.length : true;
+const inTab = (g, f) => f === 'review' ? g.prop.length + g.ana.length > 0 || g.on.some(doubt) : f === 'active' ? g.on.length > 0 : f === 'discarded' ? g.off.length > 0 && !g.on.length && !g.prop.length : true;
 const visible = () => groups().filter(g => inTab(g, filter)).sort((a, b) => (!!a.ana.length && !a.prop.length) - (!!b.ana.length && !b.prop.length) || b.v.length - a.v.length);
 // Obligatorios de GA4 que faltan (los de pasos anteriores del embudo se completan en el navegador con la memoria).
 function gapsOf(i) {
@@ -643,6 +643,7 @@ function rEvents() {
 // Marca principal de cada fila (solo la más importante).
 // El sitio ya envía un evento con este nombre (comparación sin mayúsculas).
 // El sitio ya envía un evento con este nombre. Misma estructura (mismos parámetros) = Duplicado; otros parámetros = Similar.
+const dupPolicy = () => CFG.duplicate_policy || (CFG.dedupe_site === false ? 'replace' : 'skip');
 const siteHas = g => {
   if (!g.rep.event) return null;
   const name = String(nm(g.rep)).toLowerCase(), keys = Object.keys(g.rep.params || {}).filter(k => k !== 'source').sort().join(',');
@@ -650,7 +651,9 @@ const siteHas = g => {
   if (!L.length) return null;
   return L.some(x => x.k && x.k.join(',') === keys) ? { kind: 'dup', n: L[0].n } : { kind: 'name', n: L[0].n };
 };
-const dupBadge = d => d.kind === 'dup'
+const dupBadge = d => dupPolicy() === 'replace'
+  ? `<span class="badge ${d.kind === 'dup' ? 'red' : 'amber'}" data-tip="${esc('El sitio también envía “' + d.n + '” y Argoz lo envía igualmente. Desactiva el del sitio para no contarlo dos veces.')}">${d.kind === 'dup' ? 'Duplicado' : 'Similar'}</span>`
+  : d.kind === 'dup'
   ? `<span class="badge red" data-tip="${esc('El sitio ya envía “' + d.n + '” con los mismos parámetros. Argoz no lo duplica en la página, pero conviene descartarlo aquí.')}">Duplicado</span>`
   : `<span class="badge amber" data-tip="${esc('El sitio envía “' + d.n + '” con otros parámetros. Revisa si es el mismo evento antes de aprobarlo.')}">Similar</span>`;
 // Una etiqueta por fila, por prioridad: primero problemas (rojo), luego lo que requiere tu acción (ámbar), luego informativo (gris).
@@ -659,6 +662,7 @@ function gFlag(g) {
   if (g.prop.some(incomplete)) return '<span class="badge red" data-tip="Falta un parámetro obligatorio: no se enviará">Incompleto</span>';
   if (d && d.kind === 'dup') return dupBadge(d);
   if (filter === 'active' && h && h.state === 'caido') return `<span class="badge red" data-tip="${esc(h.reason)}">${HS.caido[0]}</span>`;
+  if (g.on.some(doubt)) return '<span class="badge amber" data-tip="La receta activa dejó de leer un dato: elige si usas la nueva">Por decidir</span>';
   if (g.prop.some(doubt)) return '<span class="badge amber" data-tip="La IA propuso dos eventos distintos para esta acción: elige cuál usar">Por decidir</span>';
   if (d && g.prop.length) return dupBadge(d);
   if (filter === 'active' && h && h.state === 'problemas') return `<span class="badge amber" data-tip="${esc(h.reason)}">${HS.problemas[0]}</span>`;
@@ -729,13 +733,13 @@ function rDetail() {
   else if (g.prop.length) acts = (ready.length ? `<button class="btn primary" onclick="gAct('${K}','approve')">${ready.length < g.prop.length || g.on.length ? 'Aprobar ' + (ready.length === 1 ? 'ubicación' : ready.length + ' ubicaciones') : 'Aprobar'}</button>` : `<span data-tip="Resuelve las dudas o lo que falta antes de aprobar"><button class="btn primary" disabled>Aprobar</button></span>`) + `<button class="btn" onclick="gAct('${K}','reject')">Descartar</button>`;
   else if (g.on.length) acts = `<button class="btn" onclick="gAct('${K}','off')">Desactivar</button>`;
   else if (g.off.length) acts = `<button class="btn" onclick="gAct('${K}','restore')">Restaurar</button>`;
-  const ask = (() => { const v = g.prop.find(doubt); if (!v) return ''; const fp = esc(v.fp), same = v.review.event === v.event;
-    const opt = (use, ev, p, primary) => `<button class="btn ${primary ? 'primary' : ''}" onclick="choose('${fp}','${use}')" data-tip="${esc(sends(p, true))}">${same ? (use === 'current' ? 'Opción A' : 'Opción B') + ' · ' + esc(sends(p, true)) : 'Usar <span class="evn">' + esc(ev) + '</span>'}</button>`;
-    return callout('action', 'Decisión', plain(v.review.reason) || 'La IA propuso dos eventos distintos para esta acción. Elige cuál usar.', opt('current', v.event, v.params, true) + (v.review.event !== 'ignore' ? opt('alternative', v.review.event, v.review.params, false) : `<button class="btn" onclick="act('${fp}','ignored')">No medir</button>`)); })();
+  const ask = (() => { const v = g.prop.find(doubt) || g.on.find(doubt); if (!v) return ''; const fp = esc(v.fp), same = v.review.event === v.event;
+    const opt = (use, ev, p, primary) => `<button class="btn ${primary ? 'primary' : ''}" onclick="choose('${fp}','${use}')" data-tip="${esc(sends(p, true))}">${isOn(v) ? (use === 'current' ? 'Mantener la actual' : 'Usar la nueva') : same ? (use === 'current' ? 'Opción A' : 'Opción B') + ' · ' + esc(sends(p, true)) : 'Usar <span class="evn">' + esc(ev) + '</span>'}</button>`;
+    return callout('action', 'Decisión', plain(v.review.reason) || 'La IA propuso dos eventos distintos para esta acción. Elige cuál usar.', opt('current', v.event, v.params, !isOn(v)) + (v.review.event !== 'ignore' ? opt('alternative', v.review.event, v.review.params, isOn(v)) : `<button class="btn" onclick="act('${fp}','ignored')">No medir</button>`)); })();
   const st = g.on.length ? ['Activo', 'green'] : g.prop.length ? ['Pendiente', 'amber'] : g.off.length ? ['Descartado', ''] : ['En análisis', ''];
   const h = gHealth(g);
   const vrow = v => { const s = ST[v.status] || [v.status, ''], hv = isOn(v) ? healthOf(v) : null;
-    const flag = doubt(v) ? '<span class="badge amber" data-tip="La IA propuso dos eventos distintos para esta acción: elige cuál usar">Por decidir</span>' : incomplete(v) ? '<span class="badge red">Incompleto</span>' : hv && hv.state !== 'ok' ? `<span class="badge ${HS[hv.state][1]}" data-tip="${esc(hv.reason)}">${HS[hv.state][0]}</span>` : '';
+    const flag = doubt(v) ? `<span class="badge amber" data-tip="${isOn(v) ? 'La receta activa dejó de leer un dato: elige si usas la nueva' : 'La IA propuso dos eventos distintos para esta acción: elige cuál usar'}">Por decidir</span>` : incomplete(v) ? '<span class="badge red">Incompleto</span>' : hv && hv.state !== 'ok' ? `<span class="badge ${HS[hv.state][1]}" data-tip="${esc(hv.reason)}">${HS[hv.state][0]}</span>` : '';
     const small = v.status === 'proposed' && !doubt(v) && !incomplete(v) && g.v.length > 1 ? `<button class="btn sm" onclick="act('${esc(v.fp)}','approved')">Aprobar</button><button class="btn sm ghost" onclick="act('${esc(v.fp)}','rejected')">Descartar</button>` : isOn(v) && g.v.length > 1 ? `<button class="btn sm ghost" onclick="act('${esc(v.fp)}','rejected')">Desactivar</button>` : isOff(v) && g.v.length > 1 ? `<button class="btn sm ghost" onclick="act('${esc(v.fp)}','pending')">Restaurar</button>` : '';
     return `<div class="loc">${CAPS.has(v.fp) ? `<img class="cap" data-cap="${esc(v.fp)}" alt="Captura de ${esc(elLabel(v) || 'la página')}">` : ''}<div class="loc-m"><div class="loc-t"><span class="dot ${s[1]}"></span><span class="mono">${esc((v.ctx || {}).path || '/')}</span>${flag}</div><div class="loc-s">${esc(elLabel(v) || 'Vista de la página')} · ${esc(s[0])}</div></div><div class="loc-a">${small}${viewBtn(v, true)}</div></div>`; };
   d.innerHTML = `<div class="d-top"><button class="back" onclick="closeDetail()">← Eventos</button><div class="d-head"><div class="d-title"><h2 class="${i.event ? 'evn' : ''}">${esc(title(i))}</h2>${i.reason ? tip('Motivo: ' + plain(i.reason)) : ''}</div><span class="grow"></span><div class="acts">${acts}</div></div>
@@ -1024,8 +1028,14 @@ function rSettings() {
     <div class="card"><div class="card-h"><h3>Exportar${tip('Descarga un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar.')}</h3></div><div class="card-b">
       <div class="set-row"><label for="ga4" class="muted">ID de GA4</label><input id="ga4" class="input" placeholder="G-XXXXXXXXXX" value="${esc(localStorage.getItem('argoz_ga4_' + site) || '')}" style="width:200px"><button class="btn primary" onclick="exportGTM()">Descargar archivo</button></div></div></div>
 
-    <div class="card"><div class="card-h"><h3>Duplicados${tip('Si el sitio ya envía el mismo evento con los mismos parámetros en ese momento, Argoz no envía el suyo. Así GA4 no lo cuenta dos veces.')}</h3></div><div class="card-b">
-      <div class="set-row"><label class="sw"><input type="checkbox" ${CFG.dedupe_site === false ? '' : 'checked'} onchange="saveCfgPatch({dedupe_site:this.checked},this.checked?'No se duplicarán eventos del sitio':'Argoz enviará sus eventos aunque el sitio ya los envíe')"><span></span></label><span class="grow">Evitar duplicar eventos que el sitio ya envía</span></div></div></div>
+    <div class="card"><div class="card-h"><h3>Duplicados${tip('Qué hace Argoz cuando el sitio ya envía el mismo evento por su cuenta.')}</h3></div><div class="card-b">
+      <div class="set-row"><label for="dup" class="grow">Si el sitio ya envía el evento</label><select id="dup" class="input" onchange="saveCfgPatch({duplicate_policy:this.value})">${[['skip', 'No repetirlo'], ['adopt', 'Usar el del sitio'], ['replace', 'Enviar el de Argoz']].map(([k, l]) => `<option value="${k}" ${k === dupPolicy() ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">${{ skip: 'Argoz no envía el suyo si el del sitio acaba de salir con los mismos parámetros.', adopt: 'Argoz no envía el suyo aunque cambien los parámetros, y usa los datos del sitio para completar los pasos siguientes.', replace: 'Argoz siempre envía el suyo. Desactiva el del sitio para no contarlo dos veces.' }[dupPolicy()]}</p></div></div>
+
+    <div class="card"><div class="card-h"><h3>Iframes${tip('Dominios de iframes en los que confías. Argoz puede leer datos de sus mensajes (siempre con aprobación manual) y, si el iframe también tiene el script, recibir sus eventos. En ese caso añade además el dominio de la página principal.')}</h3></div><div class="card-b">
+      <label for="frames" class="lbl">Dominios permitidos, uno por línea</label>
+      <textarea id="frames" class="input" rows="3" style="width:100%;height:84px;min-height:0;padding:8px 10px" placeholder="https://pagos.ejemplo.com">${esc((CFG.allowed_frame_origins || []).join('\n'))}</textarea>
+      <div class="set-row" style="margin-top:10px"><button class="btn" onclick="saveFrames()">Guardar</button></div></div></div>
 
     <div class="card"><div class="card-h"><h3>Consentimiento${tip('Argoz respeta el consentimiento de cookies del sitio (Consent Mode de Google, OneTrust, Cookiebot). Sin consentimiento de analítica no guarda la memoria del embudo ni envía ejemplos de valores; los eventos al dataLayer siguen, y GTM aplica el consentimiento a sus etiquetas.')}</h3></div><div class="card-b">
       <div class="set-row"><label class="sw"><input type="checkbox" id="cstrict" ${CFG.consent_strict ? 'checked' : ''} onchange="saveCfgPatch({consent_strict:this.checked},this.checked?'Consentimiento estricto activado':'Consentimiento estricto desactivado')"><span></span></label><span class="grow">Exigir consentimiento explícito${tip('Si el sitio no usa un gestor de consentimiento reconocible, se asume que no hay consentimiento.')}</span></div></div></div>
@@ -1036,6 +1046,11 @@ function rSettings() {
   </div>`;
 }
 async function saveCfgPatch(patch, msg) { CFG = { ...CFG, ...patch }; await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) }); toast(msg || 'Ajuste guardado'); rSettings(); }
+function saveFrames() {
+  const l = $('frames').value.split(/\s+/).filter(Boolean).map(x => { try { return new URL(x).origin; } catch (e) { return x; } }), bad = l.find(x => !/^https?:\/\/[\w.-]+(:\d+)?$/.test(x));
+  if (bad) return toast('No es un dominio válido: ' + bad);
+  saveCfgPatch({ allowed_frame_origins: [...new Set(l)] }, 'Dominios guardados');
+}
 function setTest(o, on) { const l = new Set(CFG.test_origins || []); on ? l.add(o) : l.delete(o); saveCfgPatch({ test_origins: [...l] }, on ? 'Marcado como dominio de pruebas' : 'Ya no es dominio de pruebas'); }
 async function saveAuto() { const patch = { auto_approve: $('auto').checked, auto_threshold: +$('thr').value / 100 }; CFG = { ...CFG, ...patch }; await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) }); toast(CFG.auto_approve ? 'Aprobación automática activada' : 'Aprobación automática desactivada'); rSettings(); }
 function copySnip() { navigator.clipboard.writeText(document.querySelector('.code code').textContent); toast('Script copiado'); }

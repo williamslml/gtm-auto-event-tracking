@@ -19,7 +19,8 @@ Las reglas de seguridad de este proyecto.
 
 <!-- Cómo se autentica y cómo se comprueban los permisos. -->
 - La API del dashboard (`/api/*`, salvo `/api/ping`) exige la cabecera `x-admin-token` igual a `ADMIN_TOKEN`. Sin `ADMIN_TOKEN` configurado, solo responde en local.
-- `/collect`, `/recipes` y `/capture` son públicas porque las llama el script del sitio. `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora.
+- `/collect`, `/recipes`, `/report` y `/capture` son públicas porque las llama el script del sitio. `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora. `/report` nunca cambia una receta activa: hace que la IA proponga otra, como mucho una vez por semana y elemento, y decide una persona.
+- Iframes: solo se leen valores de mensajes, y solo se aceptan eventos, de los dominios de `allowed_frame_origins`. Página e iframe comprueban cada uno el dominio del otro. Un dominio de la lista puede escribir en el `dataLayer`: añade solo los propios o de plena confianza.
 - Recomendado: proteger el dashboard además con Cloudflare Access (Zero Trust → Access → Applications).
 
 ## Dependencias
@@ -34,7 +35,7 @@ Las reglas de seguridad de este proyecto.
 - **De quién:** de cualquiera que conozca la dirección del Worker, y de que datos personales de los visitantes lleguen a la IA o a GA4.
 - **Cómo:**
   - El script no lee lo escrito en formularios y oculta correos, teléfonos, documentos, nombres y direcciones antes de enviar nada.
-  - Del almacenamiento del navegador y de los mensajes de iframes solo viajan claves y tipos (y el nombre del evento, en los mensajes).
+  - Al servidor, del almacenamiento del navegador y de los mensajes de iframes solo viajan claves y tipos (y el nombre del evento, en los mensajes).
   - Un `transaction_id` o `item_id` largo se conserva. Si la página lo muestra como teléfono, o viene escrito como tal, no se envía. Un teléfono sin ninguna pista en la página no se distingue de un id.
   - Del `dataLayer` del sitio solo se guardan nombres de eventos y de parámetros, nunca sus valores.
   - Los tokens de ChatGPT se guardan cifrados con AES-GCM (clave `TOKEN_KEY` o derivada de `ADMIN_TOKEN`).
