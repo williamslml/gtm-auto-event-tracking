@@ -36,7 +36,7 @@ window.ArgozDemo = (function () {
       const n = {}; s.elements.forEach(x => n[x.status] = (n[x.status] || 0) + 1);
       return res({ install: { last: Date.now() - 2 * 6e4, origin: 'https://www.ejemplo.com' }, origins: [{ origin: 'https://www.ejemplo.com', last: Date.now() - 2 * 6e4 }, { origin: 'https://staging.example-shop.dev', last: Date.now() - 864e5 }], site_events: [{ n: 'purchase', k: ['currency', 'items', 'transaction_id', 'value'] }, { n: 'view_item', k: ['item_id'] }],   /* purchase: Duplicado · view_item: Similar */ elements: Object.entries(n).map(([status, k]) => ({ status, n: k })), error: null, ai: 'chatgpt (demo)' });
     }
-    if (p === '/api/config') { if (m === 'PUT') { s.config = b; return res({ ok: 1 }); } return res(s.config); }
+    if (p === '/api/config') { if (m === 'PUT') { s.config = { ...s.config, ...b }; return res({ ok: 1 }); } return res(s.config); }
     if (p === '/api/catalog') {
       if (m === 'PUT') { if (!b || typeof b !== 'object') return res({ error: 'JSON inválido' }, 400); s.catalog = { ...s.catalog, custom: b }; return res({ ok: 1 }); }
       return res(s.catalog || D.catalog);

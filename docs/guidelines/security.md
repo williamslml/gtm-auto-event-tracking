@@ -12,6 +12,7 @@ Las reglas de seguridad de este proyecto.
 <!-- Cómo se valida toda entrada externa (peticiones, archivos, variables) y con qué librería. -->
 - Sin librería: cada ruta valida a mano lo que recibe. Las huellas con `/^[a-z0-9]{1,16}$/`, los sitios con `/^[\w-]{1,64}$/`, las imágenes solo JPEG y de unos 600 KB como mucho.
 - El JSON mal formado no rompe nada: se descarta y la ruta responde con su error (o `204` en `/collect`).
+- `/collect` acepta hasta 500 KB y valida cada elemento por separado: uno mal formado no descarta a los demás. Solo crea un sitio si el id es válido y trae al menos un elemento válido; `/recipes` y `/api/ping` nunca crean sitios.
 - El catálogo propio de cada sitio se valida con `validateCustom` antes de guardarse.
 
 ## Acceso
@@ -32,7 +33,9 @@ Las reglas de seguridad de este proyecto.
 - **Qué se protege:** los textos de las páginas de los sitios, los valores vistos de cada parámetro y la sesión de ChatGPT de quien instala Argoz.
 - **De quién:** de cualquiera que conozca la dirección del Worker, y de que datos personales de los visitantes lleguen a la IA o a GA4.
 - **Cómo:**
-  - El script no lee lo escrito en formularios y oculta correos, teléfonos, nombres y direcciones antes de enviar nada.
+  - El script no lee lo escrito en formularios y oculta correos, teléfonos, documentos, nombres y direcciones antes de enviar nada.
+  - Del almacenamiento del navegador y de los mensajes de iframes solo viajan claves y tipos (y el nombre del evento, en los mensajes).
+  - Un `transaction_id` o `item_id` largo se conserva. Si la página lo muestra como teléfono, o viene escrito como tal, no se envía. Un teléfono sin ninguna pista en la página no se distingue de un id.
   - Del `dataLayer` del sitio solo se guardan nombres de eventos y de parámetros, nunca sus valores.
   - Los tokens de ChatGPT se guardan cifrados con AES-GCM (clave `TOKEN_KEY` o derivada de `ADMIN_TOKEN`).
   - Todo queda en la cuenta de Cloudflare de quien lo instala.

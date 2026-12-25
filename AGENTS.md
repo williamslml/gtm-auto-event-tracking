@@ -9,13 +9,14 @@ Estándar: agentic-project-standard 0.1.0. Perfil: **Fullstack**. Una carpeta po
 |---|---|
 | Instalar | `npm ci` |
 | Ejecutar | `npm run dev` |
+| Probar | `npm test` |
 
 ### Dónde va cada cosa
 
 Cada archivo tiene un único sitio. Antes de crear uno, comprueba que encaja aquí; si no encaja en ninguno, pregunta. Nunca dejes borradores, notas ni descargas en el repositorio.
 
 - Código nuevo: el Worker (API, IA y base) en `src/`, un archivo por tema (`ai.js`, `catalog.js`, `chatgpt.js`); lo que se sirve tal cual (script del sitio y dashboard) en `public/`. Lo nuevo sigue ese patrón.
-- Pruebas: Por definir. El proyecto aún no tiene pruebas; en JavaScript van junto al código (`<modulo>.test.js`) o en `tests/`.
+- Pruebas: en `tests/` (`<tema>.test.js`), con lo común en `tests/helpers/`. Qué cubre cada una: `docs/guidelines/testing.md`.
 - Documentación: solo en `docs/`. Las carpetas de documentos que se van sumando (`adr/`, `lessons/`, `specs/`, `runbooks/`, `postmortems/`) tienen en su `README.md` el índice y el formato.
 - Reglas del proyecto: `docs/guidelines/` (código, seguridad, pruebas y Git, entre otras). Léelas antes de escribir código; mandan sobre cualquier skill.
 - Términos del negocio: `docs/glossary.md`. Usa siempre esos nombres.
@@ -29,7 +30,7 @@ Cada archivo tiene un único sitio. Antes de crear uno, comprueba que encaja aqu
 - Todo cambio empieza en su rama, creada desde la rama principal antes de tocar ningún archivo. Nombres, commits, solicitudes, merge y versiones: `docs/guidelines/git.md`.
 - No hagas commit, push, solicitud de cambios ni merge sin que la persona lo pida para ese cambio: lo haces en local, muestras qué cambió y esperas su aprobación, que vale para una sola acción.
 - Sin firmas de asistentes de IA en commits ni en solicitudes (`Co-Authored-By` de un modelo, "Generated with…"): si aparecen, se quitan antes de subir.
-- Cada cambio, con su prueba. No está terminado hasta que pasan las pruebas (comando Por definir: el proyecto aún no tiene).
+- Cada cambio, con su prueba. No está terminado hasta que pasan las pruebas (`npm test`).
 - Actualiza en el mismo cambio los documentos que deje incorrectos.
 - Antes de escribir código, sigue la skill `ponytail` si el proyecto la tiene: solo lo que se pidió y la solución más simple, sin recortar validación, errores, seguridad ni accesibilidad.
 - Antes de empezar, consulta `docs/lessons/`; cuándo registrar una lección está en su `README.md`.

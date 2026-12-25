@@ -5,12 +5,15 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
+    "test": "node --test \"tests/*.test.js\"",
     "deploy": "wrangler deploy",
     "deploy:prod": "wrangler deploy -c wrangler.prod.toml",
     "doctor": "node scripts/doctor.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs"
   },
   "devDependencies": {
+    "miniflare": "^5.20261207.1",
+    "playwright": "^1.66.1",
     "wrangler": "^4"
   },
   "description": "Autotagging con IA para GA4 y GTM: observa tu sitio, propone los eventos y los envía al dataLayer.",

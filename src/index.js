@@ -1,6 +1,6 @@
-import { classify } from './ai.js';
+import { classify, saveKeys } from './ai.js';
 import * as chatgpt from './chatgpt.js';
-import { match, flag, anyPath } from './pages.js';
+import { match, flag, anyPath, readJson, trace } from './pages.js';
 import { ensureSchema } from './schema.js';
 import { catalogFor, validateCustom, STD_EVENTS, STD_PARAMS, ITEM_FIELDS } from './catalog.js';
 
@@ -21,12 +21,24 @@ const FP = /^[a-z0-9]{1,16}$/;   // huellas generadas por argoz.js (hash en base
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...H, ...h } });
 
-async function getSite(env, id) {
-  const r = await env.DB.prepare('select * from sites where id=?').bind(id).first();
-  if (!r) { await env.DB.prepare('insert into sites(id,name,config) values(?,?,?)').bind(id, id, JSON.stringify(DEF)).run(); return { id, config: DEF }; }
-  return { id, config: { ...DEF, ...JSON.parse(r.config) } };
+const SITE = /^[\w-]{1,64}$/, isObj = x => !!x && typeof x === 'object' && !Array.isArray(x), arr = x => Array.isArray(x) ? x : [];
+// Un sitio nuevo solo se crea con un id válido; los que ya existen siguen valiendo con el id que tengan. Sin sitio devuelve null.
+async function getSite(env, id, create = true) {
+  if (typeof id !== 'string') return null;
+  const get = () => env.DB.prepare('select * from sites where id=?').bind(id).first();
+  let r = await get();
+  if (!r && create && SITE.test(id)) { await env.DB.prepare('insert into sites(id,name,config) values(?,?,?) on conflict(id) do nothing').bind(id, id, JSON.stringify(DEF)).run(); r = await get(); }
+  return r && { id, config: { ...structuredClone(DEF), ...JSON.parse(r.config) } };
 }
-const saveCfg = (env, id, cfg) => env.DB.prepare('update sites set config=? where id=?').bind(JSON.stringify(cfg), id).run();
+// Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
+const strs = x => Array.isArray(x) && x.every(y => typeof y === 'string'), bool = x => typeof x === 'boolean', text = x => typeof x === 'string' && x.length <= 40, whole = x => Number.isInteger(x) && x >= 0;
+const CONFIG = {
+  template: t => isObj(t) && isObj(t.custom) && Object.values(t).every(isObj), clear_after: strs, prefix: text, suffix: text, case: x => ['snake', 'camel', 'kebab'].includes(x),
+  names: x => isObj(x) && Object.values(x).every(y => typeof y === 'string'), source: x => x === null || text(x), pages: x => Array.isArray(x) && x.every(r => isObj(r) && typeof r.pattern === 'string'),
+  origins: strs, test_origins: strs, templates: strs, auto_approve: bool, dedupe_site: bool, consent_strict: bool, double_check: bool,
+  auto_threshold: x => Number.isFinite(x) && x >= 0 && x <= 1, saturation_samples: whole, max_event_names: whole,
+  currency: x => x === null || /^[A-Z]{3}$/.test(x), catalog: x => !validateCustom(x).length
+};
 
 function outName(cfg, e) {
   if (cfg.names && cfg.names[e]) return cfg.names[e];
@@ -44,6 +56,7 @@ async function recipesPayload(env, site, preview = false) {
   const rows = (await env.DB.prepare(`select e.fp,e.count,e.status,e.kind ekind,json_extract(e.ctx,'$.path') path,r.event,r.kind,r.params,r.confirm from elements e join recipes r on r.id=e.recipe_id where e.site=? and (e.status in ('approved','healed')${preview ? " or (e.status='proposed' and r.sensitive=0)" : ''})`).bind(site.id).all()).results;
   const recipes = {}, saturated = [];
   for (const r of rows) {
+    if (!isObj(readJson(r.params))) continue;   // una receta dañada no deja sin recetas al sitio
     recipes[r.fp] = { event: r.event, out: outName(cfg, r.event), kind: r.kind, params: JSON.parse(r.params), ...(r.confirm ? { confirm: JSON.parse(r.confirm) } : {}), ...(r.status === 'proposed' ? { preview: 1 } : {}), path: r.path, ...(['route', 'list', 'scroll', 'video', 'change'].includes(r.ekind) ? {} : { act: 1 }) };
     if (r.status !== 'proposed' && r.count >= cfg.saturation_samples) saturated.push(r.fp);
   }
@@ -54,15 +67,54 @@ async function recipesPayload(env, site, preview = false) {
   return body;
 }
 
+// Contexto y resultado tal como los espera el resto del código: lo que llega con otro tipo se quita (el elemento se conserva).
+const MAX_BODY = 500000, MAX_CTX = 64000;
+const TEXTS = ['role', 'type', 'text', 'title', 'heading', 'href', 'fields', 'formId', 'og', 'from', 'step', 'currency', 'choice', 'media', 'host'];
+function cleanCtx(c) {
+  if (!isObj(c) || typeof c.tag !== 'string' || !/^[\w-]{1,40}$/.test(c.tag) || typeof c.path !== 'string') return null;
+  const o = { ...c };
+  for (const k of TEXTS) if (o[k] != null && typeof o[k] !== 'string') delete o[k];
+  for (const k of ['types', 'data']) if (o[k] != null) o[k] = arr(o[k]).filter(x => typeof x === 'string');
+  for (const k of ['view', 'neighbors', 'query']) if (o[k] != null) o[k] = arr(o[k]).filter(isObj);
+  if (o.item != null) { if (isObj(o.item) && Array.isArray(o.item.texts)) o.item = { ...o.item, texts: o.item.texts.filter(isObj) }; else delete o.item; }
+  if (o.rows != null) { if (isObj(o.rows) && Array.isArray(o.rows.sample)) o.rows = { ...o.rows, sample: o.rows.sample.filter(Array.isArray).map(r => r.filter(isObj)) }; else delete o.rows; }
+  for (const k of ['stores', 'rows', 'neighbors']) if (JSON.stringify(o).length > MAX_CTX) delete o[k];   // demasiado grande: primero sobra lo accesorio
+  return JSON.stringify(o).length > MAX_CTX ? null : o;
+}
+function cleanOutcome(x) {
+  if (!isObj(x) || !Object.keys(x).length) return null;
+  const o = { ...x };
+  if (o.url != null && typeof o.url !== 'string') delete o.url;
+  if (o.added != null) o.added = arr(o.added).filter(isObj);
+  if (o.net != null) o.net = arr(o.net).filter(n => isObj(n) && typeof n.m === 'string' && typeof n.p === 'string');
+  if (o.landed != null && !(isObj(o.landed) && typeof o.landed.path === 'string')) delete o.landed;
+  const s = JSON.stringify(o); return s === '{}' || s.length > MAX_CTX ? null : s;
+}
+const count = v => Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 10000) : 0;
+// Si un lote falla, se guarda sentencia a sentencia: una mala no arrastra a las demás.
+async function save(db, st, site) {
+  for (let i = 0; i < st.length; i += 50) {
+    const part = st.slice(i, i + 50);
+    try { await db.batch(part); } catch (e) { trace('collect', site, e); for (const x of part) await x.run().catch(() => {}); }
+  }
+}
+
 async function collect(req, env) {
   try {
-    const d = JSON.parse(await req.text()), s = await getSite(env, d.site || 'demo'), db = env.DB,
-      org = req.headers.get('origin'); if (s.config.origins?.length && org && !s.config.origins.includes(org)) return new Response(null, { status: 204, headers: H });
-    const  now = Date.now(), day = new Date().toISOString().slice(0, 10), st = [];
+    if (+req.headers.get('content-length') > MAX_BODY) throw new Error('paquete demasiado grande');
+    const text = await req.text(); if (text.length > MAX_BODY) throw new Error('paquete demasiado grande');
+    const d = JSON.parse(text); if (!isObj(d)) throw new Error('paquete sin formato');
+    const items = arr(d.items).map(it => isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx)) ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) } : null);
+    const good = items.filter(Boolean), fires = isObj(d.fires) ? d.fires : {}, unresolved = isObj(d.unresolved) ? d.unresolved : {}, vals = isObj(d.vals) ? d.vals : {};
+    const s = await getSite(env, d.site || 'demo', good.some(it => it.ctx)), db = env.DB;
+    if (!s) throw new Error('sitio desconocido');
+    if (good.length < items.length) trace('collect', s.id, items.length - good.length + ' elementos mal formados');
+    const org = req.headers.get('origin'); if (s.config.origins?.length && org && !s.config.origins.includes(org)) return new Response(null, { status: 204, headers: H });
+    const now = Date.now(), day = new Date().toISOString().slice(0, 10), st = [];
     // Dominios desde los que llegan señales (varios dominios / idiomas). Los marcados como de prueba no clasifican ni cuentan.
     if (org && /^https?:\/\/[\w.-]+(:\d+)?$/.test(org)) {
       // Se cuenta cuántas señales llegan de cada dominio: el principal es el que más envía (una cabecera Origin falsa no basta).
-      const om = JSON.parse((await db.prepare('select v from ai_state where k=?').bind('origins:' + s.id).first())?.v || '{}'), prev = typeof om[org] === 'object' ? om[org] : { n: 0 };
+      const om = readJson((await db.prepare('select v from ai_state where k=?').bind('origins:' + s.id).first())?.v, {}), prev = typeof om[org] === 'object' ? om[org] : { n: 0 };
       om[org] = { t: now, n: (prev.n || 0) + 1 };
       st.push(db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind('origins:' + s.id, JSON.stringify(Object.fromEntries(Object.entries(om).sort((a, b) => ((b[1].n || 0) - (a[1].n || 0))).slice(0, 10)))));
       const glob = x => new RegExp('^' + x.split('*').map(y => y.replace(/[.+?^${}()|[\]\\]/g, c => '\\' + c)).join('.*') + '$', 'i');
@@ -72,41 +124,41 @@ async function collect(req, env) {
     if (Array.isArray(d.dl) && d.dl.length) {
       // Cada evento del sitio: nombre + estructura (nombres de parámetros, nunca valores). Compatible con la lista antigua de nombres.
       const norm = x => typeof x === 'string' ? { n: x, k: null } : x && typeof x.n === 'string' ? { n: x.n.slice(0, 60), k: Array.isArray(x.k) ? x.k.filter(y => typeof y === 'string' && /^[\w.]{1,40}$/.test(y)).slice(0, 30).sort() : null } : null;
-      const cur = JSON.parse((await db.prepare('select v from ai_state where k=?').bind('dl:' + s.id).first())?.v || '[]').map(norm).filter(Boolean);
+      const cur = readJson((await db.prepare('select v from ai_state where k=?').bind('dl:' + s.id).first())?.v, []).map(norm).filter(Boolean);
       const sig = x => x.n + '|' + (x.k ? x.k.join(',') : '?'), seen = new Set(cur.map(sig)), all = cur.slice();
       for (const x of d.dl.map(norm).filter(x => x && !/^gtm\./.test(x.n))) if (!seen.has(sig(x))) { seen.add(sig(x)); all.push(x); }
       if (all.length !== cur.length) st.push(db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind('dl:' + s.id, JSON.stringify(all.slice(-100))));
     }
-    for (const it of d.items || []) {
-      if (!FP.test(it.fp)) continue;                                        // huella con formato inválido: se descarta
-      if (it.ctx && flag(s.config.pages, it.ctx.path, 'ignore')) continue;   // página ignorada
-      const o = it.outcome && Object.keys(it.outcome).length ? JSON.stringify(it.outcome) : null;
-      if (it.ctx) st.push(db.prepare("insert into elements(site,fp,kind,ctx,outcome,outcomes,count,paths,status,first_seen,last_seen) values(?,?,?,?,?,case when ? is null then null else json_array(json(?)) end,1,?,'pending',?,?) on conflict(site,fp) do update set count=count+1,last_seen=?,outcome=coalesce(?,outcome),outcomes=case when ? is null then outcomes when outcomes is null then json_array(json(?)) when instr(outcomes,?)>0 or json_array_length(outcomes)>=4 then outcomes else json_insert(outcomes,'$[#]',json(?)) end,ctx=excluded.ctx,paths=case when instr(paths,?)>0 then paths else json_insert(paths,'$[#]',?) end")
-        .bind(s.id, it.fp, it.ctx.tag, JSON.stringify(it.ctx), o, o, o, JSON.stringify([it.ctx.path]), now, now, now, o, o, o, o, o, JSON.stringify(it.ctx.path), it.ctx.path));
-      else if (o) st.push(db.prepare("update elements set outcome=?,outcomes=case when ? is null then outcomes when outcomes is null then json_array(json(?)) when instr(outcomes,?)>0 or json_array_length(outcomes)>=4 then outcomes else json_insert(outcomes,'$[#]',json(?)) end where site=? and fp=?").bind(o, o, o, o, o, s.id, it.fp));   // varios resultados distintos (éxito y fallo)
+    for (const { fp, ctx, o } of good) {
+      if (ctx && flag(s.config.pages, ctx.path, 'ignore')) continue;   // página ignorada
+      if (ctx) st.push(db.prepare("insert into elements(site,fp,kind,ctx,outcome,outcomes,count,paths,status,first_seen,last_seen) values(?,?,?,?,?,case when ? is null then null else json_array(json(?)) end,1,?,'pending',?,?) on conflict(site,fp) do update set count=count+1,last_seen=?,outcome=coalesce(?,outcome),outcomes=case when ? is null then outcomes when outcomes is null then json_array(json(?)) when instr(outcomes,?)>0 or json_array_length(outcomes)>=4 then outcomes else json_insert(outcomes,'$[#]',json(?)) end,ctx=excluded.ctx,paths=case when instr(paths,?)>0 then paths else json_insert(paths,'$[#]',?) end")
+        .bind(s.id, fp, ctx.tag, JSON.stringify(ctx), o, o, o, JSON.stringify([ctx.path]), now, now, now, o, o, o, o, o, JSON.stringify(ctx.path), ctx.path));
+      else if (o) st.push(db.prepare("update elements set outcome=?,outcomes=case when ? is null then outcomes when outcomes is null then json_array(json(?)) when instr(outcomes,?)>0 or json_array_length(outcomes)>=4 then outcomes else json_insert(outcomes,'$[#]',json(?)) end where site=? and fp=?").bind(o, o, o, o, o, s.id, fp));   // varios resultados distintos (éxito y fallo)
     }
-    for (const fp of new Set([...Object.keys(d.fires || {}), ...Object.keys(d.unresolved || {})])) if (FP.test(fp))
-      st.push(db.prepare('insert into stats(site,fp,day,fires,unresolved) values(?,?,?,?,?) on conflict(site,fp,day) do update set fires=fires+?,unresolved=unresolved+?')
-        .bind(s.id, fp, day, (d.fires || {})[fp] || 0, (d.unresolved || {})[fp] || 0, (d.fires || {})[fp] || 0, (d.unresolved || {})[fp] || 0));
-    for (const x of (d.steps || []).slice(0, 100)) if (FP.test(x.fp)) st.push(db.prepare('insert into steps(site,sid,fp,i,t) values(?,?,?,?,?)').bind(s.id, d.sid || 'x', x.fp, x.n, now));
+    for (const fp of new Set([...Object.keys(fires), ...Object.keys(unresolved)])) {
+      const f = count(fires[fp]), u = count(unresolved[fp]); if (!FP.test(fp) || !(f + u)) continue;
+      st.push(db.prepare('insert into stats(site,fp,day,fires,unresolved) values(?,?,?,?,?) on conflict(site,fp,day) do update set fires=fires+?,unresolved=unresolved+?').bind(s.id, fp, day, f, u, f, u));
+    }
+    const sid = typeof d.sid === 'string' ? d.sid.slice(0, 40) : 'x';
+    for (const x of arr(d.steps).slice(0, 100)) if (isObj(x) && FP.test(x.fp) && Number.isInteger(x.n)) st.push(db.prepare('insert into steps(site,sid,fp,i,t) values(?,?,?,?,?)').bind(s.id, sid, x.fp, x.n, now));
     if (org && /^https?:\/\/[\w.-]+(:\d+)?$/.test(org)) st.push(db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind('seen:' + s.id, JSON.stringify({ t: now, origin: org })));
     // Valores distintos vistos por parámetro (para documentar valores posibles; máx. 20 por parámetro, se renuevan).
-    const vfps = Object.keys(d.vals || {}).filter(fp => FP.test(fp)).slice(0, 30);
+    const vfps = Object.keys(vals).filter(fp => FP.test(fp)).slice(0, 30);
     if (vfps.length) {
-      const cur = Object.fromEntries((await db.prepare(`select fp, vals from elements where site=? and fp in (${vfps.map(() => '?').join(',')})`).bind(s.id, ...vfps).all()).results.map(r => [r.fp, JSON.parse(r.vals || '{}')]));
+      const cur = Object.fromEntries((await db.prepare(`select fp, vals from elements where site=? and fp in (${vfps.map(() => '?').join(',')})`).bind(s.id, ...vfps).all()).results.map(r => [r.fp, readJson(r.vals, {})]));
       for (const fp of vfps) {
-        const v = cur[fp] || {}; for (const [k, arr] of Object.entries(d.vals[fp] || {})) { if (!/^[\w.]{1,40}$/.test(k) || !Array.isArray(arr)) continue; v[k] = [...new Set([...arr.map(x => String(x).slice(0, 60)), ...(v[k] || [])])].slice(0, 20); }
+        const v = cur[fp] || {}; for (const [k, arr] of Object.entries(vals[fp] || {})) { if (!/^[\w.]{1,40}$/.test(k) || !Array.isArray(arr)) continue; v[k] = [...new Set([...arr.map(x => String(x).slice(0, 60)), ...(v[k] || [])])].slice(0, 20); }
         st.push(db.prepare('update elements set vals=? where site=? and fp=?').bind(JSON.stringify(v), s.id, fp));
       }
     }
     // Presencia en la página de los elementos de eventos activos (salud, punto 3).
-    for (const pr of (d.pres || []).slice(0, 10)) {
-      for (const fp of (pr.seen || []).filter(x => FP.test(x)).slice(0, 200)) st.push(db.prepare('update elements set last_present=?, misses=0, present_ever=1 where site=? and fp=?').bind(now, s.id, fp));
-      for (const fp of (pr.miss || []).filter(x => FP.test(x)).slice(0, 200)) st.push(db.prepare('update elements set misses=coalesce(misses,0)+1 where site=? and fp=?').bind(s.id, fp));
+    for (const pr of arr(d.pres).filter(isObj).slice(0, 10)) {
+      for (const fp of arr(pr.seen).filter(x => FP.test(x)).slice(0, 200)) st.push(db.prepare('update elements set last_present=?, misses=0, present_ever=1 where site=? and fp=?').bind(now, s.id, fp));
+      for (const fp of arr(pr.miss).filter(x => FP.test(x)).slice(0, 200)) st.push(db.prepare('update elements set misses=coalesce(misses,0)+1 where site=? and fp=?').bind(s.id, fp));
     }
-    if (d.inv) st.push(db.prepare("insert or replace into ai_state(k,v) values(?,?)").bind('inv:' + s.id, JSON.stringify(d.inv)));
-    for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
-  } catch (e) { /* siempre 204 */ }
+    if (isObj(d.inv)) st.push(db.prepare("insert or replace into ai_state(k,v) values(?,?)").bind('inv:' + s.id, JSON.stringify(d.inv)));
+    await save(db, st, s.id);
+  } catch (e) { trace('collect', null, e); }   // siempre 204
   return new Response(null, { status: 204, headers: H });
 }
 
@@ -128,28 +180,27 @@ async function captureIn(req, env) {
 }
 
 async function api(req, env, url) {
-  if (url.pathname !== '/api/ping') {
-    // Cerrada por defecto: sin ADMIN_TOKEN solo se permite en local (wrangler dev).
-    if (!env.ADMIN_TOKEN) { if (!['localhost', '127.0.0.1'].includes(url.hostname)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503); }
-    else if (req.headers.get('x-admin-token') !== env.ADMIN_TOKEN) return J({ error: 'unauthorized' }, 401);
-  }
+  if (url.pathname === '/api/ping') return J({ ok: 1 });
+  // Cerrada por defecto: sin ADMIN_TOKEN solo se permite en local (wrangler dev).
+  if (!env.ADMIN_TOKEN) { if (!['localhost', '127.0.0.1'].includes(url.hostname)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503); }
+  else if (req.headers.get('x-admin-token') !== env.ADMIN_TOKEN) return J({ error: 'unauthorized' }, 401);
   const p = url.pathname, q = url.searchParams, siteId = q.get('site') || 'demo', site = await getSite(env, siteId), db = env.DB;
-  const body = req.method === 'GET' ? {} : await req.json().catch(() => ({}));
+  if (!site) return J({ error: 'sitio inválido' }, 400);
+  const raw = req.method === 'GET' ? null : await req.json().catch(() => null), body = isObj(raw) ? raw : {};
+  if (req.method === 'PUT' && !isObj(raw)) return J({ error: 'cuerpo inválido' }, 400);   // un cuerpo ilegible nunca vacía la configuración
   const bust = () => env.CACHE.delete('r:' + siteId);
-  if (p === '/api/ping') return J({ ok: 1 });
   // Catálogo de eventos y parámetros: estándar GA4 (fijo) + propio del sitio (editable). La IA solo usa lo que está aquí.
   if (p === '/api/catalog') {
     if (req.method === 'PUT') {
       const errs = validateCustom(body);
       if (errs.length) return J({ error: errs.join(' · ') }, 400);
-      const cfg = site.config; cfg.catalog = { events: body.events || {}, params: body.params || {}, disabled: body.disabled || [] };
-      await saveCfg(env, siteId, cfg); await bust(); return J({ ok: 1 });
+      await saveKeys(db, siteId, { catalog: { events: body.events || {}, params: body.params || {}, disabled: body.disabled || [] } }); await bust(); return J({ ok: 1 });
     }
     return J({ standard: { events: STD_EVENTS, params: STD_PARAMS, item_fields: ITEM_FIELDS }, custom: site.config.catalog || { events: {}, params: {}, disabled: [] }, effective: catalogFor(site.config) });
   }
   if (p === '/api/sites') return J((await db.prepare('select s.id, count(e.fp) elements from sites s left join elements e on e.site=s.id group by s.id order by elements desc, s.id').all()).results);
   if (p === '/api/elements') return J((await db.prepare('select e.fp,e.kind,e.ctx,e.outcome,e.count,e.status,e.alias_of,e.section,e.vals,e.last_present,e.misses,e.present_ever,r.id rid,r.event,r.kind rkind,r.params,r.confidence,r.reason,r.sensitive,r.confirm,r.review,r.approved_how from elements e left join recipes r on r.id=e.recipe_id where e.site=? and e.status!=? order by e.count desc').bind(siteId, 'merged').all()).results
-    .map(r => ({ ...r, ctx: JSON.parse(r.ctx), outcome: r.outcome && JSON.parse(r.outcome), params: r.params && JSON.parse(r.params), confirm: r.confirm && JSON.parse(r.confirm), review: r.review && JSON.parse(r.review), vals: r.vals && JSON.parse(r.vals), out: r.event && outName(site.config, r.event) })));
+    .map(r => ({ ...r, ctx: readJson(r.ctx, {}), outcome: readJson(r.outcome), params: readJson(r.params), confirm: readJson(r.confirm), review: readJson(r.review), vals: readJson(r.vals), out: r.event && outName(site.config, r.event) })));
   const logc = (fp, action, detail) => db.prepare("insert into changes(site,t,fp,event,action,detail) values(?,?,?,(select r.event from elements e join recipes r on r.id=e.recipe_id where e.site=? and e.fp=?),?,?)").bind(siteId, Date.now(), fp, siteId, fp, action, detail || null).run().catch(() => {});
   if (p === '/api/changes') return J((await db.prepare('select t,fp,event,action,detail from changes where site=? order by t desc limit 50').bind(siteId).all()).results);
   if (p === '/api/status') {
@@ -170,8 +221,8 @@ async function api(req, env, url) {
     await bust(); return J({ ok: 1 });
   }
   if (p === '/api/review') {   // elegir la alternativa de la doble pasada (o quedarse con la actual)
-    const el = await db.prepare('select recipe_id from elements where site=? and fp=?').bind(siteId, body.fp).first();
-    if (!el?.recipe_id || !FP.test(body.fp || '')) return J({ error: 'huella inválida' }, 400);
+    const el = FP.test(body.fp || '') && await db.prepare('select recipe_id from elements where site=? and fp=?').bind(siteId, body.fp).first();
+    if (!el?.recipe_id) return J({ error: 'huella inválida' }, 400);
     const r = await db.prepare('select review from recipes where id=?').bind(el.recipe_id).first();
     if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); await db.prepare('update recipes set event=?, params=?, review=null where id=?').bind(a.event, JSON.stringify(a.params || {}), el.recipe_id).run(); }
     else await db.prepare('update recipes set review=null where id=?').bind(el.recipe_id).run();
@@ -180,6 +231,7 @@ async function api(req, env, url) {
   }
   if (p === '/api/rename') { // nombre de salida; el nombre interno no cambia
     const cfg = site.config, out = String(body.out || '').trim();
+    if (typeof body.event !== 'string' || !body.event) return J({ error: 'evento inválido' }, 400);
     if (out.length > 40 || (out && !/^[A-Za-z][\w]*$/.test(out))) return J({ error: 'GA4: el nombre debe tener hasta 40 caracteres, empezar con una letra y usar solo letras, números y _' }, 400);
     if (!out) delete cfg.names[body.event];
     else {
@@ -187,10 +239,14 @@ async function api(req, env, url) {
       if (taken) return J({ error: 'colisión: ya existe un evento con ese nombre de salida' }, 409);
       cfg.names[body.event] = out;
     }
-    await saveCfg(env, siteId, cfg); await bust(); return J({ ok: 1 });
+    await saveKeys(db, siteId, { names: cfg.names }); await bust(); return J({ ok: 1 });
   }
   if (p === '/api/config') {
-    if (req.method === 'PUT') { await saveCfg(env, siteId, { ...DEF, ...body }); await bust(); return J({ ok: 1 }); }
+    if (req.method === 'PUT') {   // solo cambia las claves que llegan
+      const keys = Object.keys(body).filter(k => Object.hasOwn(CONFIG, k)), wrong = keys.filter(k => !CONFIG[k](body[k]));
+      if (wrong.length) return J({ error: 'configuración inválida: ' + wrong.join(', ') }, 400);
+      await saveKeys(db, siteId, Object.fromEntries(keys.map(k => [k, body[k]]))); await bust(); return J({ ok: 1 });
+    }
     return J(site.config);
   }
   if (p === '/api/classify') return J({ classified: await classify(env, site) });
@@ -201,10 +257,11 @@ async function api(req, env, url) {
     where s1.site=? group by 1,2 order by n desc limit 30`).bind(siteId).all()).results);
   if (p === '/api/pages') {
     if (req.method === 'PUT') {
-      const cfg = site.config; cfg.pages = (body.rules || []).filter(r => r.pattern).map(r => ({ pattern: String(r.pattern).slice(0, 200), priority: !!r.priority, watch: !!r.watch, ignore: !!r.ignore }));
-      await saveCfg(env, siteId, cfg); await bust(); return J({ ok: 1 });
+      if (!Array.isArray(body.rules)) return J({ error: 'reglas inválidas' }, 400);
+      const pages = body.rules.filter(r => r?.pattern).map(r => ({ pattern: String(r.pattern).slice(0, 200), priority: !!r.priority, watch: !!r.watch, ignore: !!r.ignore }));
+      await saveKeys(db, siteId, { pages }); await bust(); return J({ ok: 1 });
     }
-    const cnt = {}; (await db.prepare('select paths from elements where site=?').bind(siteId).all()).results.forEach(r => JSON.parse(r.paths || '[]').forEach(x => cnt[x] = (cnt[x] || 0) + 1));
+    const cnt = {}; (await db.prepare('select paths from elements where site=?').bind(siteId).all()).results.forEach(r => readJson(r.paths, []).forEach(x => cnt[x] = (cnt[x] || 0) + 1));
     const rules = site.config.pages || [];
     return J({ rules, paths: Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([path, elements]) => ({ path, elements, by: rules.filter(r => r.pattern !== path && match(r.pattern, path)).map(r => r.pattern) })) });
   }
@@ -277,22 +334,28 @@ async function api(req, env, url) {
   return J({ error: 'not found' }, 404);
 }
 
+async function handle(req, env, url) {
+  await ensureSchema(env.DB);
+  if (url.pathname === '/collect') return collect(req, env);
+  if (url.pathname === '/capture' && req.method === 'POST') return captureIn(req, env);
+  if (url.pathname === '/recipes') {
+    // Pública: un sitio que aún no existe recibe la configuración por defecto, sin crearlo ni gastar escrituras de KV.
+    const known = await getSite(env, url.searchParams.get('site') || 'demo', false), site = known || { id: '', config: structuredClone(DEF) };
+    const preview = !known || url.searchParams.get('preview') === '1';
+    return new Response(await recipesPayload(env, site, preview), { headers: { 'content-type': 'application/json', 'cache-control': preview ? 'no-store' : 'public, max-age=30', ...H } });
+  }
+  if (url.pathname.startsWith('/api/')) return api(req, env, url);
+  if (url.pathname === '/' || url.pathname === '/index.html')   // demo: solo en local (wrangler dev)
+    return ['localhost', '127.0.0.1'].includes(url.hostname) ? env.ASSETS.fetch(req) : Response.redirect(url.origin + '/dashboard', 302);
+  return new Response('not found', { status: 404 });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
-    await ensureSchema(env.DB);
-    if (url.pathname === '/collect') return collect(req, env);
-    if (url.pathname === '/capture' && req.method === 'POST') return captureIn(req, env);
-    if (url.pathname === '/recipes') {
-      const site = await getSite(env, url.searchParams.get('site') || 'demo');
-      const preview = url.searchParams.get('preview') === '1';
-      return new Response(await recipesPayload(env, site, preview), { headers: { 'content-type': 'application/json', 'cache-control': preview ? 'no-store' : 'public, max-age=30', ...H } });
-    }
-    if (url.pathname.startsWith('/api/')) return api(req, env, url);
-    if (url.pathname === '/' || url.pathname === '/index.html')   // demo: solo en local (wrangler dev)
-      return ['localhost', '127.0.0.1'].includes(url.hostname) ? env.ASSETS.fetch(req) : Response.redirect(url.origin + '/dashboard', 302);
-    return new Response('not found', { status: 404 });
+    try { return await handle(req, env, url); }
+    catch (e) { trace(url.pathname, null, e); return url.pathname === '/collect' ? new Response(null, { status: 204, headers: H }) : J({ error: 'error interno' }, 500); }
   },
   async scheduled(event, env) {
     await ensureSchema(env.DB);
@@ -304,6 +367,7 @@ export default {
       return;
     }
     await chatgpt.keepAlive(env);   // renueva la sesión de ChatGPT aunque no haya nada que clasificar
-    for (const s of (await env.DB.prepare('select id from sites').all()).results) await classify(env, await getSite(env, s.id));
+    for (const s of (await env.DB.prepare('select id from sites').all()).results)
+      try { await classify(env, await getSite(env, s.id)); } catch (e) { trace('cron', s.id, e); }   // un sitio que falla no detiene a los demás
   }
 };

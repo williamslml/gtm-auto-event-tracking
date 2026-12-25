@@ -5,7 +5,11 @@ Qué se prueba en este proyecto y cómo.
 ## Qué se prueba
 
 <!-- Qué lleva prueba siempre (lógica de negocio, rutas de la API) y qué no (código generado, configuración). -->
-Por definir. Hoy no hay pruebas automáticas. Para probar a mano:
+Siempre: la lectura de valores (números, datos personales, identificadores), las rutas del Worker, la clasificación y lo que el script deja en el `dataLayer`, comprobado con su contenido exacto. No llevan prueba la configuración ni los scripts de `scripts/`.
+
+`npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`.
+
+Para probar a mano:
 
 - Para arrancar en local: `npm ci`, `copy .dev.vars.example .dev.vars` (y completar `.dev.vars` a partir de [.dev.vars.example](../../.dev.vars.example)) y `npm run dev`.
 - La tienda de ejemplo en `http://localhost:8787/` y el dashboard en `http://localhost:8787/dashboard`.
@@ -17,11 +21,18 @@ Por definir. Hoy no hay pruebas automáticas. Para probar a mano:
 
 | Tipo | Carpeta | Herramienta |
 |---|---|---|
-| Por definir | Por definir | Por definir |
+| Lógica del catálogo y de las páginas | `tests/catalog.test.js` | `node:test` |
+| Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
+| Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium) |
+| Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
+
+Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script y `shop.js` tiene piezas de tienda.
 
 ## Reglas
 
 - Cada cambio lleva su prueba, y cada error corregido una prueba que lo reproduce.
 - Una prueba por comportamiento, con un nombre que lo describa.
 - Sin red real ni servicios externos en las unitarias.
-- Comando: Por definir.
+- Se prueba el código real, nunca una copia de sus funciones.
+- Las huellas de `script-values.test.js` no se cambian: si esa prueba falla, las recetas ya aprobadas dejarían de funcionar.
+- Comando: `npm test`. Un solo archivo: `node --test tests/worker.test.js`.

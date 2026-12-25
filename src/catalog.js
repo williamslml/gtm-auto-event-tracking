@@ -129,7 +129,7 @@ const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 // Catálogo efectivo del sitio: base + propio. Lo propio puede añadir eventos/parámetros o sumar parámetros a un evento base
 // (el ecommerce no admite parámetros fuera de GA4). "disabled" desactiva eventos base que no sean de ecommerce.
 export function catalogFor(cfg) {
-  const c = cfg?.catalog || {}, events = {}, params = {};
+  const c = cfg?.catalog || {}, events = Object.create(null), params = Object.create(null);   // sin prototipo: "constructor" no es un evento
   for (const [k, p] of Object.entries(STD_PARAMS)) if (p.scope !== 'user') params[k] = p;
   for (const [k, p] of Object.entries(c.params || {})) if (NAME.test(k) && !STD_PARAMS[k]) params[k] = { type: p.type === 'number' ? 'number' : 'text', desc: p.desc || '', values: Array.isArray(p.values) ? p.values.map(String) : undefined, custom: true };
   const disabled = new Set(c.disabled || []);
@@ -180,6 +180,7 @@ export function validateCustom(c) {
   if (!c || typeof c !== 'object') return ['el catálogo debe ser un objeto'];
   for (const k of Object.keys(c.events || {})) if (!NAME.test(k)) errs.push(`nombre de evento inválido: ${k} (snake_case, hasta 40)`);
   for (const k of Object.keys(c.params || {})) if (!NAME.test(k)) errs.push(`nombre de parámetro inválido: ${k}`);
+  for (const [k, x] of [...Object.entries(c.events || {}), ...Object.entries(c.params || {})]) if (!x || typeof x !== 'object' || (x.params && !Array.isArray(x.params))) return [...errs, `definición inválida: ${k}`];
   const known = new Set([...Object.keys(STD_PARAMS).filter(k => STD_PARAMS[k].scope !== 'user'), ...Object.keys(c.params || {})]);
   for (const [k, e] of Object.entries(c.events || {})) for (const p of e.params || []) {
     if (STD_PARAMS[p]?.scope === 'user') errs.push(`${p} describe al usuario: no puede ir en el evento ${k}`);

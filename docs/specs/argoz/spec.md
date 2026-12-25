@@ -142,7 +142,7 @@ Se instala con la etiqueta que da **Ajustes → Instalación**: `<script src="ht
 ### 5.1 Observación
 
 - **Acciones:** `click` y `submit` delegados en `document` (captura, pasivos). No engancha elementos uno a uno y funciona con SPAs.
-- **Rutas:** `pushState`, `replaceState`, `popstate` y `hashchange`. Cada ruta se normaliza a un patrón (`/producto/123` → `/producto/:id`).
+- **Rutas:** `pushState`, `replaceState`, `popstate` y `hashchange`. Cada ruta se normaliza a un patrón (`/producto/123` → `/producto/:id`). Solo cuenta como página nueva si cambia la ruta, un parámetro que no sea de campaña o un `#/` de SPA. Si a un evento de página le falta un dato obligatorio, se reintenta durante unos segundos por si el contenido se pinta después.
 - **Scroll:** por umbrales, como una huella por ruta normalizada.
 - **Video:** reproductores HTML5. Los reproductores embebidos solo son visibles si envían `postMessage` (ver 5.5).
 - **Shadow DOM:** los clics se resuelven con `event.composedPath()` y los selectores recorren shadow roots abiertos.
@@ -167,7 +167,7 @@ Tras cada acción, durante ~900 ms, se registra en bruto:
 **Entre páginas:** antes de navegar se guarda la acción pendiente en `sessionStorage`; la página siguiente envía una **continuación** (ruta, título, primer encabezado). La ventana es configurable (`continuation_minutes`, 30 por defecto) para cubrir pasos largos como un pago.
 
 **Confirmación de conversiones (implementado, agnóstico al stack):** la IA solo marca si un evento es una conversión (`conversion: true`) y, si es una acción, el texto de éxito que vio (`success_text`). La mecánica la fija el servidor en `recipes.confirm`:
-- **Acción** (envío AJAX, clic): se espera a que la petición de escritura observada responda 2xx **y**, si hay texto de éxito, a que ese texto aparezca en pantalla. Muchos backends (WordPress `admin-ajax`, CF7, GraphQL) responden 200 aunque fallen, y el script nunca lee cuerpos. Las peticiones se ven por el interceptor de `fetch`/XHR y, si la app lo esquiva, por `PerformanceObserver`. El mensaje se detecta si es un nodo nuevo, un texto cambiado o un nodo que pasa a verse.
+- **Acción** (envío AJAX, clic): se espera a que la petición de escritura observada responda 2xx **y**, si hay texto de éxito, a que ese texto aparezca en pantalla. Muchos backends (WordPress `admin-ajax`, CF7, GraphQL) responden 200 aunque fallen, y el script nunca lee cuerpos. Las peticiones se ven por el interceptor de `fetch`/XHR y, si la app lo esquiva, por `PerformanceObserver`. Los identificadores de la ruta se comparan como `:id`. Un doble clic o un reenvío mientras se espera cuenta una sola conversión, salvo en el carrito, donde cada clic suma. El mensaje se detecta si es un nodo nuevo, un texto cambiado o un nodo que pasa a verse.
 - **Página de confirmación** (sea cual sea su URL): solo cuenta si se llegó tras una acción en la sesión o desde otro sitio (`referrer`, p. ej. pasarela de pago). Recargas, atrás/adelante y visitas directas no cuentan.
 - Regla fija anti-duplicado: si una acción lleva a una página con el mismo evento, la conversión es la página y la acción pasa a `form_submit` / `<evento>_click`.
 
@@ -205,7 +205,7 @@ El script trabaja sobre el HTML renderizado, así que no depende del lenguaje de
 
 ### 5.8 Envío por lotes y saturación
 
-- **Un paquete por sesión:** el script acumula huellas nuevas, contadores de disparos y pasos, y los envía al cerrar u ocultar la página (`sendBeacon`, con `fetch` `keepalive` y `text/plain` como respaldo). Deduplica por `fp + resultado` y aplica el muestreo del sitio.
+- **Un paquete por sesión:** el script acumula huellas nuevas, contadores de disparos y pasos, y los envía al cerrar u ocultar la página (`sendBeacon`, con `fetch` `keepalive` y `text/plain` como respaldo). Deduplica por `fp + resultado` y aplica el muestreo del sitio. Se divide en partes de menos de 60 KB; la que no sale espera en `sessionStorage` y se envía en el siguiente intento o en la página siguiente.
 - **Huellas, no ocurrencias:** mil clics en el mismo botón son una huella con un contador.
 - **Saturación:** cuando una huella tiene receta aprobada y `saturation_samples` muestras, el servidor la marca `saturated`, el script deja de reportarla y solo acumula su contador. El tráfico hacia el backend tiende a casi cero; solo despiertan los elementos nuevos o cambiados.
 - **Respaldo local:** las recetas se guardan en `localStorage` por si la red falla.
@@ -246,12 +246,12 @@ Con `?argoz_debug` imprime cada captura y cada push en consola.
   - Respetar `max_event_names`: al acercarse al tope, solo reutilizar nombres o devolver `ignore`. No crear variantes numeradas.
   - Nunca escribir valores: solo recetas con las fuentes permitidas.
 - **Validación del servidor:** formato de nombre, fuentes permitidas, esquema del evento si es de ecommerce, máximo de parámetros. Si falla, un reintento con el error y luego revisión manual.
-- **Lotes:** 10-20 huellas por pasada; el resto espera a la siguiente.
+- **Lotes:** 10-20 huellas por pasada; el resto espera a la siguiente. Una sola pasada a la vez por sitio, aunque coincidan el cron y el botón Clasificar. Una respuesta inservible deja solo esa huella pendiente; un fallo del proveedor (o más de 90 segundos sin respuesta) detiene la pasada.
 
 ### 6.3 Auto-reparación
 
 1. El script envía una huella nueva (cambió texto, clase o estructura).
-2. El cron calcula su **similitud** con las huellas aprobadas del sitio: tokens del texto, etiqueta y rol, destino, campos, encabezado, rutas compartidas y resultado observado.
+2. El cron calcula su **similitud** con las huellas aprobadas del sitio: tokens del texto, etiqueta y rol, destino, campos, encabezado, rutas compartidas y resultado observado. No hereda si cada lado tiene palabras o destinos que el otro no (Activar y Desactivar), ni entre formularios con campos distintos.
 3. **Similitud alta:** se crea un alias, hereda la receta y queda `healed`. Se activa de inmediato solo si el modo automático lo permite; si no, aparece como "reparado, confirmar".
 4. **Similitud media o baja:** va al clasificador con los candidatos más parecidos para decidir si es el mismo evento.
 5. **Receta que ya no resuelve datos:** el script reporta el fallo en `/report` y se pide una receta nueva con el contexto actual.
