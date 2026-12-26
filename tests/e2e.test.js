@@ -74,3 +74,33 @@ test('cambiar un ajuste en el dashboard no pisa lo que otra persona guardó mien
     });
   } finally { await w.stop(); }
 });
+
+test('los ajustes de duplicados e iframes se guardan desde el dashboard; un dominio mal escrito no', async () => {
+  const w = await worker();
+  try {
+    await w.collect({ items: [{ fp: 'aa1', ctx: button('Hola') }] });
+    await dashboard(w, async pg => {
+      await open(pg, 'settings'); assert.equal(await pg.inputValue('#dup'), 'skip'); await pg.selectOption('#dup', 'adopt'); await pg.waitForTimeout(400);
+      await pg.fill('#frames', 'pagos'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(300); assert.equal((await w.api('config')).body.allowed_frame_origins, undefined);
+      await pg.fill('#frames', 'https://pagos.test/ruta\nhttps://www.test'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(400);
+      const c = (await w.api('config')).body; assert.equal(c.duplicate_policy, 'adopt'); assert.deepEqual(c.allowed_frame_origins, ['https://pagos.test', 'https://www.test']); assert.equal(await pg.inputValue('#dup'), 'adopt');
+    });
+  } finally { await w.stop(); }
+});
+
+test('una receta activa que falla en el sitio llega al dashboard con una alternativa, y al elegirla vuelve a medir', async () => {
+  const price = p => ({ currency: { source: 'const', value: 'CLP' }, value: p, items: { source: 'array', of: [{ item_name: { source: 'dom', selector: 'h1' } }] } });
+  const w = await worker({ ai: i => i.problems ? { event: 'add_to_cart', confidence: 1, params: price({ source: 'dom', selector: '#nuevo', extract: 'number' }) } : { event: 'ignore' } });
+  const s = await site({ pages: { '/': page('<h1>Mat Pro</h1><p id="nuevo">$24.990</p><button id="add">Agregar</button>') }, backend: { recipes: (q, r) => { pass(w, q, r); }, collect: (q, r, b) => { pass(w, q, r, b); return true; }, report: (q, r, b) => { pass(w, q, r, b); return true; } } });
+  try {
+    await s.go('/?argoz_debug=1'); const fp = await s.page.evaluate(() => window.argozFp(document.querySelector('#add')).fp);
+    await w.approved(fp, button('Agregar'), { event: 'add_to_cart', kind: 'ecommerce', params: price({ source: 'dom', selector: '#viejo', extract: 'number' }) }); await w.kv.delete('r:demo');
+    for (let i = 0; i < 3; i++) { await s.page.evaluate(() => sessionStorage.clear()); await s.go(); await s.page.click('#add'); await s.flush(); await ms(s, 300); assert.deepEqual(await s.dl(), []); }
+    await w.cron();
+    await dashboard(w, async pg => {
+      await open(pg, 'events'); await pg.locator('.it').first().click(); const b = pg.locator('button:has-text("Usar la nueva")'); assert.equal(await b.count(), 1);
+      await b.click(); await pg.waitForTimeout(500);
+    });
+    await s.page.evaluate(() => localStorage.clear()); await s.go(); await s.page.click('#add'); assert.equal((await s.dl())[0].ecommerce.value, 24990);
+  } finally { await s.stop(); await w.stop(); }
+});

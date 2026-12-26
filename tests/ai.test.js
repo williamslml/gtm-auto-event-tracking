@@ -166,3 +166,53 @@ describe('cambios del sitio: herencia de recetas', () => {
   ];
   for (const [name, a, b, want] of cases) test(name, () => run({ ai: () => ({ event: 'ignore' }) }, async w => assert.equal(await inherit(w, a, b), want)));
 });
+
+describe('receta que ya no resuelve', () => {
+  const old = { source: 'dom', selector: '#viejo', extract: 'number' }, neu = { source: 'page', pick: 'match', pattern: '\\$([\\d.]+)', extract: 'number' }, items = { source: 'array', of: [{ item_name: { source: 'dom', selector: 'h1' } }] };
+  const rec = { event: 'add_to_cart', kind: 'ecommerce', params: { currency: { source: 'const', value: 'CLP' }, value: old, items } };
+  const report = async (w, n, fp = 'a') => { for (let i = 0; i < n; i++) await w.fetch('/report', { method: 'POST', body: JSON.stringify({ site: 'demo', sid: 's' + i, fp, missing: ['value'], ctx: button('Agregar', { title: 'actual' }) }) }); await w.collect({ unresolved: { [fp]: n } }); };
+  const good = () => ({ event: 'add_to_cart', confidence: 1, params: { ...rec.params, value: neu } });
+  test('con tres sesiones propone otra receta sin tocar la activa; al elegirla, se usa', () => run({ ai: good }, async w => {
+    await w.approved('a', button('Agregar'), rec); const before = await w.recipes(); await report(w, 2); await classify(w); assert.equal(w.calls.length, 0);
+    await report(w, 3); await classify(w); assert.equal(w.calls.length, 1); assert.equal(w.calls[0].input.element.title, 'actual'); assert.match(w.calls[0].input.problems[0], /value/);
+    assert.deepEqual(await w.recipes(), before); assert.deepEqual(JSON.parse((await recipe(w, 'a')).review).params.value, neu); await report(w, 3); await classify(w); assert.equal(w.calls.length, 1);
+    await w.api('review', { method: 'POST', body: { fp: 'a', use: 'alternative' } }); assert.deepEqual((await w.recipes()).recipes.a.params.value, neu);
+  }));
+  test('si otro elemento comparte la receta, la propuesta solo afecta al que falla', () => run({ ai: good }, async w => {
+    const id = await w.approved('a', button('Agregar'), rec); await w.approved('b', button('Otro'), rec, { recipe_id: id }); await w.db.prepare("update elements set recipe_id=? where fp='b'").bind(id).run();
+    await report(w, 3); await classify(w); await w.api('review', { method: 'POST', body: { fp: 'a', use: 'alternative' } }); const r = (await w.recipes()).recipes; assert.deepEqual(r.a.params.value, neu); assert.deepEqual(r.b.params.value, old);
+  }));
+  for (const [name, ai] of [['otro evento', () => ({ event: 'purchase', params: {} })], ['la misma lectura', () => ({ event: 'add_to_cart', params: rec.params })], ['JSON inválido', () => 'no']]) test('no propone nada si la IA responde ' + name, () => run({ ai }, async w => { await w.approved('a', button('Agregar'), rec); await report(w, 3); await classify(w); assert.equal(w.calls.length, 1); assert.equal((await recipe(w, 'a')).review, null); await classify(w); assert.equal(w.calls.length, 1); }));
+  test('la receta nueva conserva los parámetros que la IA no devuelve', () => run({ ai: () => ({ event: 'add_to_cart', params: { value: neu } }) }, async w => { await w.approved('a', button('Agregar'), rec); await report(w, 3); await classify(w); await w.api('review', { method: 'POST', body: { fp: 'a', use: 'alternative' } }); assert.deepEqual((await w.recipes()).recipes.a.params, { ...rec.params, value: neu }); }));
+  test('si la mayoría de los intentos funciona no se pide otra', () => run({ ai: good }, async w => { await w.approved('a', button('Agregar'), rec); await w.collect({ fires: { a: 9 } }); await report(w, 3); await classify(w); assert.equal(w.calls.length, 0); }));
+  test('muchos días buenos no retrasan la reparación de una receta que se rompe', () => run({ ai: good }, async w => {
+    await w.approved('a', button('Agregar'), rec); const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10); for (let i = 1; i < 14; i++) await w.all('insert into stats(site,fp,day,fires,unresolved) values(?,?,?,?,?)', 'demo', 'a', day(i), i < 2 ? 0 : 100, i < 2 ? 100 : 0);
+    await report(w, 3); await w.all("update ai_state set v=json_set(v,'$.since',?) where k like 'report:%'", Date.now() - 13 * 864e5); await classify(w); assert.equal(w.calls.length, 1);
+  }));
+  test('los intentos que ya cubre el sitio cuentan como buenos', () => run({ ai: good }, async w => { await w.approved('a', button('Agregar'), rec); await w.collect({ covered: { a: 9 } }); await report(w, 3); await classify(w); assert.equal(w.calls.length, 0); }));
+  test('un elemento cuya petición falla siempre no bloquea a los demás', () => run({ ai: i => i.element.text === 'Otro' ? good() : new Response('', { status: 500 }) }, async w => {
+    for (const fp of ['a', 'c', 'd', 'b']) { await w.approved(fp, button(fp === 'b' ? 'Otro' : 'Agregar'), rec); for (let i = 0; i < 3; i++) await w.fetch('/report', { method: 'POST', body: JSON.stringify({ site: 'demo', sid: 's' + i, fp, missing: ['value'] }) }); await w.collect({ unresolved: { [fp]: 3 } }); }
+    for (let i = 0; i < 2; i++) await classify(w); assert.ok((await recipe(w, 'b')).review);
+  }));
+  test('un modelo mal configurado (404) no gasta la semana', () => { let n = 0; return run({ ai: () => n++ ? good() : new Response('', { status: 404 }) }, async w => { await w.approved('a', button('Agregar'), rec); await report(w, 3); await classify(w); await classify(w); assert.ok((await recipe(w, 'a')).review); }); });
+  test('la receta nueva solo cambia lo que fallaba', () => run({ ai: () => ({ event: 'add_to_cart', params: { value: neu, items: { source: 'array', of: [{ item_name: { source: 'const', value: 'Otro' } }] } } }) }, async w => { await w.approved('a', button('Agregar'), rec); await report(w, 3); await classify(w); assert.deepEqual(JSON.parse((await recipe(w, 'a')).review).params, { ...rec.params, value: neu }); }));
+  test('una petición que la IA rechaza no se repite en cada pasada ni bloquea a las demás', () => run({ ai: i => i.element.text === 'Agregar' ? new Response('', { status: 400 }) : good() }, async w => {
+    await w.approved('a', button('Agregar'), rec); await w.approved('b', button('Otro'), rec); await report(w, 3); for (let i = 0; i < 3; i++) await w.fetch('/report', { method: 'POST', body: JSON.stringify({ site: 'demo', sid: 's' + i, fp: 'b', missing: ['value'] }) }); await w.collect({ unresolved: { b: 3 } });
+    for (let i = 0; i < 3; i++) await classify(w); assert.equal(w.calls.length, 2); assert.ok((await recipe(w, 'b')).review);
+  }));
+  test('elegir la receta nueva no cambia la de otro elemento que la heredó', () => run({ ai: good }, async w => {
+    await w.approved('a', button('Agregar al carrito'), rec); await report(w, 3); await classify(w); await add(w, 'b', button('Agregar al carrito hoy')); await classify(w); assert.equal((await w.el('b')).status, 'healed');
+    await w.api('review', { method: 'POST', body: { fp: 'a', use: 'alternative' } }); const r = (await w.recipes()).recipes; assert.deepEqual([r.a.params.value, r.b.params.value], [neu, old]); assert.ok((await recipe(w, 'b')).review);
+  }));
+  test('un fallo del proveedor se reintenta en la siguiente pasada', () => { let n = 0; return run({ ai: () => n++ ? good() : new Response('', { status: 500 }) }, async w => { await w.approved('a', button('Agregar'), rec); await report(w, 3); await classify(w); assert.equal((await recipe(w, 'a')).review, null); await classify(w); assert.ok((await recipe(w, 'a')).review); }); });
+});
+
+describe('límite de nombres de evento', () => {
+  test('al llegar al límite solo se reutilizan nombres; lo descartado queda en el historial', () => run({ ai: i => i.element.text === 'nuevo' ? { event: 'login', confidence: 1, params: {} } : click }, async w => {
+    await w.approved('a', button('Comprar ahora'), { event: 'button_click', params: { option: el } }); await w.api('config', { method: 'PUT', body: { max_event_names: 1 } });
+    await add(w, 'n', button('nuevo')); await add(w, 'm', button('Catálogo de verano')); await classify(w);
+    assert.equal(await status(w, 'n'), 'ignored'); assert.notEqual(await status(w, 'm'), 'ignored'); assert.equal((await recipe(w, 'm')).event, 'button_click'); assert.deepEqual(w.calls[0].input.site.only_events, ['button_click']);
+    assert.ok((await w.all("select * from changes where action='descartado: límite de nombres'")).length === 1);
+  }));
+  test('por debajo del límite se aceptan nombres nuevos', () => run({ ai: () => ({ event: 'login', confidence: 1, params: {} }) }, async w => { await add(w, 'n', button('Entrar')); await classify(w); assert.equal((await recipe(w, 'n')).event, 'login'); assert.equal(w.calls[0].input.site.only_events, undefined); }));
+});

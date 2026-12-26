@@ -13,7 +13,7 @@ create table if not exists recipes(
   confirm text,    -- JSON: cuándo se envía una conversión ({m,p}: tras esa petición con 2xx · {from:true}: solo si se llegó tras una acción)
   review text,     -- JSON: propuesta alternativa cuando dos pasadas de la IA no coinciden (requiere revisión manual)
   approved_how text);   -- manual | bulk | auto: solo las aprobadas a mano sirven de ejemplo para otros sitios
-create table if not exists stats(site text, fp text, day text, fires integer default 0, unresolved integer default 0, primary key(site, fp, day));
+create table if not exists stats(site text, fp text, day text, fires integer default 0, unresolved integer default 0, covered integer default 0, primary key(site, fp, day));
 create table if not exists steps(site text, sid text, fp text, i integer, t integer);
 create table if not exists changes(site text, t integer, fp text, event text, action text, detail text);   -- historial del plan de medición
 create index if not exists idx_changes on changes(site, t);

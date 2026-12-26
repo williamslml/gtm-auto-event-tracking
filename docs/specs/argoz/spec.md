@@ -183,7 +183,7 @@ Tras cada acción, durante ~900 ms, se registra en bruto:
 
 - **Iframe como paso intermedio:** se registra su aparición, dominio, tamaño, título y cuándo gana el foco (`document.activeElement`). La secuencia queda `acción → iframe → vuelta a una ruta propia`, y la IA deduce la conversión por el regreso.
 - **`postMessage` del hijo:** se envía el `origin` y la **forma** del mensaje (claves y tipos), nunca los valores. Los valores se activan por origen desde el dashboard, con anti-PII. Las recetas pueden usar la fuente `message`, siempre con validación estricta de `origin` contra la lista permitida del sitio.
-- **Iframe de subdominio propio:** como es otro origen, el padre no puede leer su DOM. Se instala el mismo script en el iframe: detecta `window !== window.top`, recibe el ID de sesión del padre por `postMessage`, observa por su cuenta y envía sus pushes al padre, que los reenvía a su `dataLayer` solo si el origen está en `allowed_frame_origins`.
+- **Iframe de subdominio propio:** como es otro origen, el padre no puede leer su DOM. Se instala el mismo script en el iframe: detecta `window !== window.top`, recibe el ID de sesión del padre por `postMessage`, observa por su cuenta y envía sus pushes al padre, que los reenvía a su `dataLayer` solo si el origen está en `allowed_frame_origins`. El iframe también comprueba el origen del padre, así que la lista lleva los dos dominios. Si el padre no contesta en 10 segundos, los eventos se quedan en el `dataLayer` del iframe; sigue llamando cada 5 segundos, por si la página acepta el consentimiento más tarde, y al conectar los siguientes ya van a la página.
 - **Iframes de terceros:** solo son observables su aparición, el foco, sus `postMessage` y el retorno a una ruta propia.
 
 ### 5.6 Cookies, `localStorage` y `sessionStorage`
@@ -200,7 +200,7 @@ El script trabaja sobre el HTML renderizado, así que no depende del lenguaje de
 - **Clases CSS con hash:** las recetas prefieren anclas estables (`id`, `data-*`, `aria-*`, rol, texto) y llevan selectores de respaldo (sección 9).
 - **Inventario de datos expuestos:** una vez por página se envían solo **claves y tipos** de JSON-LD, meta tags y variables globales no estándar. Así la IA descubre dónde está el precio o el ID de producto de Shopify, WooCommerce, Wix o un desarrollo a medida, sin reglas por plataforma.
 - **Eventos que el sitio ya emite:** se observan los `dataLayer.push` ajenos (nombre y claves, sin valores) para inferir el envoltorio, evitar duplicados y usarlos como fuente (sección 10.5).
-- **Consentimiento:** se lee el estado de Consent Mode que ya circula por el `dataLayer`. Con `data-consent="wait"` el script espera esa señal, o la de OneTrust o Cookiebot; un banner propio la da al aceptar con `window.dispatchEvent(new Event('argoz:consent'))`.
+- **Consentimiento:** se lee el estado de Consent Mode que ya circula por el `dataLayer`. Con `data-consent="wait"` el script empieza cuando esa señal, o la de OneTrust o Cookiebot, acepta la analítica. Si hay valores por defecto por región (`region`), no se sabe cuál le toca al visitante y se trata como sin consentimiento: hace falta su respuesta (`update`) o la de OneTrust o Cookiebot. Un banner propio la da al aceptar con `window.dispatchEvent(new Event('argoz:consent'))`.
 - **Idioma:** la interpretación la hace la IA, por lo que funciona en cualquier idioma.
 
 ### 5.8 Envío por lotes y saturación
@@ -254,7 +254,7 @@ Con `?argoz_debug` imprime cada captura y cada push en consola.
 2. El cron calcula su **similitud** con las huellas aprobadas del sitio: tokens del texto, etiqueta y rol, destino, campos, encabezado, rutas compartidas y resultado observado. No hereda si cada lado tiene palabras o destinos que el otro no (Activar y Desactivar), ni entre formularios con campos distintos.
 3. **Similitud alta:** se crea un alias, hereda la receta y queda `healed`. Se activa de inmediato solo si el modo automático lo permite; si no, aparece como "reparado, confirmar".
 4. **Similitud media o baja:** va al clasificador con los candidatos más parecidos para decidir si es el mismo evento.
-5. **Receta que ya no resuelve datos:** el script reporta el fallo en `/report` y se pide una receta nueva con el contexto actual.
+5. **Receta que ya no resuelve datos:** el script avisa en `/report`, una vez por sesión. Con tres sesiones, y si falla la mayoría de los intentos de sus dos últimos días con uso, se pide una receta nueva con el contexto actual, como mucho una vez por semana y elemento. La activa no cambia: la nueva queda "Por decidir" en el dashboard.
 6. Cada reparación queda en `heal_log`.
 
 Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta la reparación.
@@ -345,7 +345,7 @@ CREATE TABLE output_templates (          -- plantilla de salida por sitio (secci
 );
 
 CREATE TABLE event_names (site TEXT, name TEXT, uses INTEGER DEFAULT 0, PRIMARY KEY (site, name));
-CREATE TABLE stats (site TEXT, recipe_id INTEGER, day TEXT, fires INTEGER, unresolved INTEGER,
+CREATE TABLE stats (site TEXT, recipe_id INTEGER, day TEXT, fires INTEGER, unresolved INTEGER, covered INTEGER,
   PRIMARY KEY (site, recipe_id, day));
 CREATE TABLE site_stats (site TEXT, day TEXT, pageviews INTEGER, PRIMARY KEY (site, day));
 CREATE TABLE steps (site TEXT, sid TEXT, fp TEXT, t INTEGER);      -- secuencia anónima (funnels)
@@ -528,8 +528,8 @@ Política por sitio (`duplicate_policy`):
 
 | Política | Comportamiento |
 |---|---|
-| `skip` (por defecto) | Si el sitio ya emite ese evento, Argoz no lo duplica |
-| `adopt` | Argoz no emite, pero usa lo que el sitio publica como fuente de datos (por ejemplo, leer `items`) |
+| `skip` (por defecto) | Si el sitio acaba de emitir ese evento con los mismos parámetros, Argoz no lo duplica |
+| `adopt` | Argoz no emite, aunque los parámetros sean otros, y guarda lo que el sitio publica (por ejemplo, `items`) para completar los pasos siguientes. Espera 1,5 segundos antes de enviar el suyo, por si el del sitio llega después. En un evento de página cuenta todo lo que el sitio envió desde que empezó la página (o 3 segundos antes, si acaba de cambiar); en los demás, desde 3 segundos antes. Con consentimiento, el `transaction_id` de una compra del sitio se recuerda y Argoz no la repite. Lo que cubre el sitio se cuenta aparte (`covered`), no como envío ni como fallo |
 | `replace` | Argoz emite y se avisa de que hay que desactivar el origen duplicado |
 
 ---

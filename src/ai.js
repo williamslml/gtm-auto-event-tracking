@@ -3,7 +3,7 @@ import { flag, anyPath, readJson, trace } from './pages.js';
 import { askChatGPT, ready as chatgptReady, modelJson, AI_MS } from './chatgpt.js';
 import { catalogFor, catalogPrompt, enforce, STD_EVENTS, ITEM_FIELDS as GA4_ITEMS, SECTIONS } from './catalog.js';
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
-const SENS = /"source":"(storage|cookie|message)"/;
+export const SENS = /"source":"(storage|cookie|message)"/;
 const slug = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 25) || 'item';
 
 const SYSTEM = cat => `You classify web interactions for analytics tagging. Reply ONLY JSON:
@@ -16,7 +16,7 @@ If conversion is true for a CLICK/SUBMIT (not a page), also return "success_text
 Param recipe = where to READ a value in the page (never write values). Each param is a flat object with a "source" key. FORMAT ONLY (invented names, do not copy them):
 {"param_a":{"source":"dom","selector":"#some-id h3","fallbacks":["h3"]},"param_b":{"source":"jsonld","path":"offers.price","type":"number"},"param_c":{"source":"const","value":"x"}}
 Only add params that carry real information for this element; an empty params object is fine.
-Sources and their keys: const{value}, item{pick:"prominent|number|match|index",n?,pattern?,extract?}, page{same keys as item}, rows{of:{param:recipe}}, element{attr?} (the clicked element itself: its text, or one of its attributes listed in element.data), dom{selector,near?:true,attr?,extract?:"number",fallbacks?:[]}, meta{name}, jsonld{path}, global{path}, url_param{name}, storage{store:"local|session",key,path?}, cookie{name}, array{of:[{param:recipe}]}.
+Sources and their keys: const{value}, item{pick:"prominent|number|match|index",n?,pattern?,extract?}, page{same keys as item}, rows{of:{param:recipe}}, element{attr?} (the clicked element itself: its text, or one of its attributes listed in element.data), dom{selector,near?:true,attr?,extract?:"number",fallbacks?:[]}, meta{name}, jsonld{path}, global{path}, url_param{name}, storage{store:"local|session",key,path?}, cookie{name}, message{path,origin?}, array{of:[{param:recipe}]}.
 Prefer stable selectors (id, data-*, aria-*).
 Sites are built with anything (Elementor, React/TypeScript builds with hashed classes, nested divs): do NOT rely on classes, attributes or semantic tags existing.
 When element.item exists, the clicked element sits inside a repeated block (card/row/tile; item.twins = how many similar blocks). item.texts lists that block's visible texts in order with font size (fs), weight (fw), num (has digits) and self (text of the clicked element itself).
@@ -31,6 +31,8 @@ SITE CONTEXT: input.site_events lists events this site already has (name + param
 RELATION: input.relation.reached_after lists the actions that led to THIS page (and how they were classified); input.relation.leads_to_page tells the page THIS action lands on and how it was classified. Exactly one of the pair is the conversion: if the action is an attempt (form_send) and the page shows the result, the PAGE is the conversion (e.g. sign_up, generate_lead, purchase), even if its URL/title say nothing. Never leave both as non-conversions when the page confirms success.
 Funnel memory: {"source":"memory","param":"value|currency|items|coupon|cart_items|<any param>","event"?:"<event name>"} reads the most recent value captured by EARLIER events (any event) of the same visitor session (add_to_cart → view_cart → begin_checkout → purchase; cart_items = cart accumulated from add_to_cart). At runtime, required ecommerce fields of later steps (view_cart, begin_checkout, add_shipping_info, add_payment_info, purchase) that are missing on the page are completed from memory automatically (never transaction_id). Always prefer what the page shows; memory is the fallback.
 Site storage: element.stores lists the site's localStorage/sessionStorage keys with the SHAPE of their JSON (no values) and cookie names. Sources storage{store:"local|session",key,path} and cookie{name} can read them at event time but require manual approval; use them only when the value is not visible on the page (e.g. a cart or order object kept in storage).
+Messages from embedded widgets: {"source":"message","path":"data.total","origin"?:"https://host"} reads a value from the last message sent by an iframe of input.site.frame_origins (paths come from the shapes in outcome.ext). Only when the value is nowhere on the page and that origin is listed; it always requires manual approval.
+NAME LIMIT: if input.site.only_events exists, the site reached its limit of event names: use one of those names or "ignore".
 Site facts: input.site.currency is THE currency of this site; for currency always use {"source":"const","value":<that code>} when it is known.
 Use source "element" (optionally attr from element.data) only for the clicked element's own text/attribute, and dom selectors only for page-level values (e.g. page h1) and only if stable; NEVER long nth-of-type chains or hashed classes. Ecommerce events (add_to_cart, begin_checkout, purchase...) use params currency, value, items(array of item_id,item_name,price,quantity), purchase also transaction_id.
 Use "ignore" for decorative elements and for anything the catalog does not cover.
@@ -357,13 +359,60 @@ async function learnTemplates(env, site, cfg) {
 }
 
 // Una sola pasada a la vez por sitio (cron y botón Clasificar). El bloqueo caduca solo si el proceso muere y se renueva en cada elemento.
+const LIMIT = 'límite de nombres de evento: ';
 const LOCK_MS = 5 * 60e3;
 export async function classify(env, site, limit = 10) {
   const db = env.DB, k = 'lock:classify:' + site.id, id = crypto.randomUUID(), val = () => (Date.now() + LOCK_MS) + '|' + id;
   const got = await db.prepare('insert into ai_state(k,v) values(?,?) on conflict(k) do update set v=excluded.v where cast(ai_state.v as integer)<?').bind(k, val(), Date.now()).run();
   if (!got.meta.changes) return 0;
-  try { return await pass(env, site, limit, () => db.prepare("update ai_state set v=? where k=? and v like ?").bind(val(), k, '%|' + id).run()); }
+  const beat = () => db.prepare("update ai_state set v=? where k=? and v like ?").bind(val(), k, '%|' + id).run();
+  try { const n = await pass(env, site, limit, beat); await repair(env, site, beat).catch(e => trace('reparar', site.id, e)); return n; }
   finally { await db.prepare('delete from ai_state where k=? and v like ?').bind(k, '%|' + id).run(); }
+}
+
+// Receta propia para un elemento que la comparte con otros: así cambiarla solo le afecta a él.
+export async function ownRecipe(db, site, fp, id) {
+  if (!await db.prepare('select 1 from elements where recipe_id=? and not (site=? and fp=?) limit 1').bind(id, site, fp).first()) return id;
+  const rid = (await db.prepare('insert into recipes(site,event,kind,params,confidence,reason,sensitive,created_by,updated_at,confirm,approved_how) select site,event,kind,params,confidence,reason,sensitive,created_by,?,confirm,approved_how from recipes where id=?').bind(Date.now(), id).run()).meta.last_row_id;
+  await db.prepare('update elements set recipe_id=? where site=? and fp=? and recipe_id=?').bind(rid, site, fp, id).run();
+  return rid;
+}
+
+// Errores al pedir otra receta. CONTENT: por lo que se envió, repetirlo igual no sirve. ACCESS: clave, saldo, modelo o límite, y afecta a
+// todas las peticiones. Los demás (caída, tiempo agotado) son de esa petición y se reintentan en otra pasada.
+const CONTENT = /^((LLM|ChatGPT) (400|413|422)\b|Respuesta incompleta|ChatGPT falló: (context_length|invalid_prompt))/, ACCESS = /^(LLM|ChatGPT) (401|402|403|404|429)\b/;
+// Recetas activas que ya no leen un dato obligatorio (avisos de /report): tras tres sesiones se pide otra a la IA, si falla la
+// mayoría de los intentos de sus dos últimos días con uso (un carrito vacío de vez en cuando no es una receta rota), como mucho una vez por
+// semana y elemento. La activa sigue igual; la nueva queda como alternativa y la decide una persona.
+async function repair(env, site, beat) {
+  const db = env.DB, cfg = site.config, pre = 'report:' + site.id + ':', now = Date.now();
+  const rows = (await db.prepare("select a.k, a.v, e.fp, e.ctx, e.outcome, r.* from ai_state a join elements e on e.site=? and a.k=?||e.fp join recipes r on r.id=e.recipe_id where substr(a.k,1,?)=? and json_extract(a.v,'$.n')>=3 and coalesce(json_extract(a.v,'$.asked'),0)<? and e.status in ('approved','healed') and r.review is null and (select sum(u)>sum(f) from (select unresolved u, fires+coalesce(covered,0) f from stats s where s.site=e.site and s.fp=e.fp order by s.day desc limit 2)) order by coalesce(json_extract(a.v,'$.tried'),0) limit 3")
+    .bind(site.id, pre, pre.length, pre, now - 7 * 864e5).all()).results;
+  if (!rows.length) return;
+  const cg = await chatgptReady(env), cat = catalogFor(cfg);
+  if (!cg && !env.LLM_KEY) return;
+  for (const row of rows) {
+    await beat();
+    const rep = readJson(row.v, {}), ctx = rep.ctx || readJson(row.ctx, {}), out = readJson(row.outcome), old = readJson(row.params, {}), input = {
+      element: ctx, outcome_after_action: out, site: { currency: cfg.currency || null, frame_origins: cfg.allowed_frame_origins }, previous_answer: { event: row.event, params: old },
+      problems: rep.missing.map(k => `param "${k}" no longer finds a value on the current page; read it another way and keep the event "${row.event}"`) };
+    let a;
+    try { a = await (cg ? askChatGPT(env, SYSTEM(cat), input) : ask(env, SYSTEM(cat), input)); }
+    catch (e) {
+      if (ACCESS.test(e.message)) throw e;
+      trace('reparar', site.id, e);
+      if (!e.bad && !CONTENT.test(e.message)) { await db.prepare("update ai_state set v=json_set(v,'$.tried',?) where k=?").bind(Date.now(), row.k).run(); continue; }   // primero las que aún no se han intentado
+    }
+    // Se vuelve a contar desde cero: solo se pide otra si los fallos siguen.
+    await db.prepare("update ai_state set v=json_set(v,'$.asked',?,'$.n',0) where k=?").bind(now, row.k).run();
+    if (a?.event !== row.event || !cat.events[row.event]) continue;
+    const next = enforce(row.event, cleanParams(fixParams(shapeItems(row.event, normParams(a.params)), ctx), cfg.currency, seenTexts(ctx, out)), cat);
+    const params = { ...next, ...old, ...Object.fromEntries(rep.missing.filter(k => next[k]).map(k => [k, next[k]])) };   // solo cambia lo que fallaba
+    if (rep.missing.some(k => !params[k] || JSON.stringify(params[k]) === JSON.stringify(old[k]))) continue;   // no arregla lo que falla
+    const review = JSON.stringify({ event: row.event, params, conversion: cat.events[row.event].conversion === true, reason: 'La receta activa dejó de leer: ' + rep.missing.join(', ') + '. Elige si usas la nueva.' });
+    await db.prepare('update recipes set review=? where id=?').bind(review, await ownRecipe(db, site.id, row.fp, row.id)).run();
+    await logc(db, site.id, row.fp, row.event, 'receta nueva por revisar', 'dejó de leer: ' + rep.missing.join(', '));
+  }
 }
 
 async function pass(env, site, limit, beat) {
@@ -381,8 +430,10 @@ async function pass(env, site, limit, beat) {
   const appr = (await db.prepare("select fp,ctx,recipe_id,status,kind,section,misses,present_ever from elements where site=? and ((status in ('approved','healed') and recipe_id is not null) or (kind='route' and (status='ignored' or (status='proposed' and recipe_id is not null))))").bind(site.id).all()).results
     .filter(r => readJson(r.ctx)).map(r => ({ ...r, t: tok(JSON.parse(r.ctx)) }));
   let n = 0, cg = null, examples = null, bad = null;
-  const names = (await db.prepare('select distinct event from recipes where site=?').bind(site.id).all()).results.map(r => r.event);
+  // Nombres de evento en uso. Al llegar a max_event_names solo se reutilizan esos.
+  const names = (await db.prepare("select distinct r.event from recipes r join elements e on e.recipe_id=r.id where e.site=? and e.status in ('approved','healed','proposed')").bind(site.id).all()).results.map(r => r.event);
   const cat = catalogFor(cfg);   // catálogo efectivo: GA4 estándar + propio del sitio
+  const full = () => names.length >= (cfg.max_event_names ?? 150);
   const setError = m => db.prepare("insert or replace into ai_state(k,v) values('error',?)").bind(m).run();
   for (const row of rows) try {
     await beat();
@@ -421,10 +472,11 @@ async function pass(env, site, limit, beat) {
     let alt = null;
     try {
       const outs = readJson(row.outcomes, out ? [out] : []);
-      const input = { element: ctx, outcome_after_action: out, outcomes_seen: outs.length > 1 ? outs : undefined, relation, site_events: known, approved_examples: exs.length ? exs : undefined, paths: P(row), site: { currency: cfg.currency || null } };
+      const input = { element: ctx, outcome_after_action: out, outcomes_seen: outs.length > 1 ? outs : undefined, relation, site_events: known, approved_examples: exs.length ? exs : undefined, paths: P(row), site: { currency: cfg.currency || null, frame_origins: cfg.allowed_frame_origins, only_events: full() ? names : undefined } };
       if (cg === null) cg = await chatgptReady(env);   // conectado y sin pausa por límite del plan
       // Fuera del catálogo = ignorar (la IA no puede inventar eventos).
-      const inCat = x => (x.event !== 'ignore' && !cat.events[x.event]) ? { ...x, event: 'ignore', reason: 'fuera del catálogo: ' + x.event } : x;
+      const inCat = x => (x.event !== 'ignore' && !cat.events[x.event]) ? { ...x, event: 'ignore', reason: 'fuera del catálogo: ' + x.event }
+        : x.event !== 'ignore' && full() && !names.includes(x.event) ? { ...x, event: 'ignore', reason: LIMIT + x.event } : x;
       const callAI = async x => {
         const a = await (cg ? askChatGPT(env, SYSTEM(cat), x) : ask(env, SYSTEM(cat), x));
         if (!a || typeof a.event !== 'string' || !a.event) throw Object.assign(new Error('La IA respondió sin evento'), { bad: true });
@@ -462,6 +514,7 @@ async function pass(env, site, limit, beat) {
     if (!r || (r.event !== 'ignore' && !cat.events[r.event])) r = { event: 'ignore' };   // cualquier vía (incl. modo de prueba): solo catálogo
     if (r.event === 'ignore') {
       await db.prepare("update elements set status='ignored' where site=? and fp=? and status='pending'").bind(site.id, row.fp).run();
+      if (r.reason?.startsWith?.(LIMIT)) await logc(db, site.id, row.fp, null, 'descartado: límite de nombres', r.reason);
       if (isRoute) appr.push({ fp: row.fp, status: 'ignored', kind: 'route', t, section: sec });
       n++; continue;
     }

@@ -1,5 +1,5 @@
 // Un sitio de prueba en un navegador real: sirve páginas pequeñas y public/argoz.js desde otro origen, como en producción.
-import { chromium } from 'playwright';
+import * as playwright from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { h36 } from './worker.js';
@@ -21,7 +21,7 @@ export const routeFp = path => h36('route|' + path);
 export const C = value => ({ source: 'const', value });
 
 // Un solo navegador por archivo: se guarda la promesa para que las pruebas simultáneas no abran varios.
-let launching; export const launch = () => launching ||= chromium.launch();
+let launching; export const launch = () => launching ||= playwright[process.env.BROWSER || 'chromium'].launch();   // BROWSER: chromium, firefox o webkit
 export const close = async () => { if (launching) await (await launching).close(); };
 const listen = h => new Promise(r => { const s = createServer(h).listen(0, '127.0.0.1', () => r(s)); });
 const url = s => 'http://127.0.0.1:' + s.address().port;
@@ -29,12 +29,13 @@ const read = req => new Promise(r => { let b = ''; req.on('data', d => b += d).o
 
 // pages: { '/ruta': html }. api: { 'POST /ruta': (req, res, body) => … }. attrs: atributos del <script>. backend: sustituye al simulado.
 export async function site({ pages = {}, api = {}, recipes = {}, config = {}, attrs = '', context = {}, init, headers = {}, scripts = 1, backend = {}, saturated = [] } = {}) {
-  const browser = await launch(), s = { sent: [], errors: [], recipes: { ...recipes }, config: { ...CONFIG, ...config }, hits: { recipes: 0, collect: 0 }, backend };
+  const browser = await launch(), s = { sent: [], reports: [], errors: [], recipes: { ...recipes }, config: { ...CONFIG, ...config }, hits: { recipes: 0, collect: 0 }, backend };
   const back = await listen(async (req, res) => {
     const p = req.url.split('?')[0]; res.setHeader('access-control-allow-origin', '*'); res.setHeader('access-control-allow-headers', '*');
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
     if (p === '/argoz.js' || p === '/argoz-debug.js') return res.setHeader('content-type', 'text/javascript').end(await file(p.slice(1)));
     if (p === '/recipes') { s.hits.recipes++; if (s.backend.recipes) return s.backend.recipes(req, res); return res.setHeader('content-type', 'application/json').end(JSON.stringify({ recipes: s.recipes, saturated, config: s.config })); }
+    if (p === '/report') { const b = await read(req); if (s.backend.report && s.backend.report(req, res, b)) return; s.reports.push(JSON.parse(b)); return res.writeHead(204).end(); }
     if (p === '/collect') { const b = await read(req); s.hits.collect++; if (s.backend.collect && s.backend.collect(req, res, b)) return; s.sent.push(JSON.parse(b)); return res.writeHead(204).end(); }
     res.writeHead(404).end();
   });

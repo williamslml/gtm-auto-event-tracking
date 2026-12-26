@@ -6,9 +6,11 @@ import { h36 } from './helpers/worker.js';
 import { product, ecommerce, purchase, thanks, num, total } from './helpers/shop.js';
 
 after(close);
-const P = { concurrency: 8 }, el = { source: 'element' };
+const P = { concurrency: process.env.BROWSER ? 2 : 8 }, el = { source: 'element' };
 // Ejecuta la prueba y comprueba siempre que Argoz no dejó errores en la consola.
-const run = (o, f, { errors = 0 } = {}) => async () => { const s = await site(o); try { await f(s); if (!errors) assert.deepEqual(s.errors.filter(e => !/Failed to load resource/.test(e)), []); } finally { await s.stop(); } };
+// Avisos de red que escribe cada navegador en su consola. Los errores de código llegan con el prefijo "error:" y nunca se descartan.
+const NET = { chromium: /Failed to load resource/, firefox: /^(?!error:).*(Cross-Origin Request Blocked|XML Parsing Error|NetworkError)/s, webkit: /^(?!error:).*(API cannot load|for keepalive requests|Failed to load resource|restricted network port)/s }[process.env.BROWSER || 'chromium'];
+const run = (o, f, { errors = 0 } = {}) => async () => { const s = await site(o); try { await f(s); if (!errors) assert.deepEqual(s.errors.filter(e => !NET.test(e)), []); } finally { await s.stop(); } };
 const ms = (s, t) => s.page.waitForTimeout(t);
 const line = (name, price, quantity = 1) => ({ item_name: name, price, quantity });
 const add = (o = {}) => ecom('add_to_cart', { currency: 'CLP', value: 24990, items: [line('Mat Pro', 24990)], ...o });
@@ -72,7 +74,7 @@ describe('SPA y vistas de página', P, () => {
 describe('ecommerce', P, () => {
   test('producto simple: add_to_cart exacto, con limpieza después', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.dl(), add()); }));
   test('cantidad mayor que 1: value es precio por cantidad', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.fill('#qty', '3'); await s.page.click('#add'); assert.deepEqual(await s.dl(), add({ value: 74970, items: [line('Mat Pro', 24990, 3)] })); }));
-  test('sin precio legible (gratis) no se envía un add_to_cart inventado', run({ pages: { '/': page(product.replace('$24.990', 'Gratis')) } }, async s => { const fp = await s.learn('/', '#add', { ...ecommerce('add_to_cart') }); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.dl(), []); await s.flush(); assert.equal(s.sent[0].unresolved[fp], 1); }));
+  test('sin precio legible (gratis) no se envía un add_to_cart inventado', run({ pages: { '/': page(product.replace('$24.990', 'Gratis')) } }, async s => { const fp = await s.learn('/', '#add', { ...ecommerce('add_to_cart') }); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.dl(), []); await s.flush(); assert.equal(s.sent.reduce((n, p) => n + (p.unresolved[fp] || 0), 0), 1); }));
 
   const list = n => Array.from({ length: n }, (_, i) => `<li><b>Prod ${String.fromCharCode(65 + i)}</b> <span>$${i + 1}.990</span></li>`).join('');
   const rows = { event: 'view_item_list', kind: 'ecommerce', params: { item_list_name: C('Ofertas'), items: { source: 'rows', match: '\\$', of: { item_name: { source: 'item', pick: 'prominent' }, price: { source: 'item', pick: 'number', extract: 'number' } } } } };
@@ -169,7 +171,7 @@ describe('duplicados', P, () => {
   test('el sitio envía el mismo evento justo antes: Argoz no lo repite', run({ pages: { '/': page(product + `<script>addEventListener('click',function(){${own}},true)</script>`).replace('<script>addEv', '<script>window.addEv') } }, async s => { await prep(s); await s.page.click('#add'); await ms(s, 100); assert.deepEqual(await names(s), ['add_to_cart']); }));
   test('también después de que GTM recorte el dataLayer', run({ pages: { '/': page(product + `<script>window.addEventListener('click',function(){${own}},true)</script>`) } }, async s => { await prep(s); await s.page.evaluate(() => { for (let i = 0; i < 30; i++) dataLayer.push({ event: 'x' + i }); }); await ms(s, 2200); await s.page.evaluate(() => dataLayer.splice(0, dataLayer.length)); await s.page.click('#add'); await ms(s, 100); assert.deepEqual(await names(s), ['add_to_cart']); }));
   test('el sitio lo envía después: se avisa al dashboard con nombre y parámetros, sin valores', run({ pages: { '/': html(`setTimeout(function(){${own}},50)`) } }, async s => { await prep(s); await s.page.click('#add'); await ms(s, 2300); await s.flush(); assert.deepEqual(s.sent.flatMap(p => p.dl || []), [{ n: 'add_to_cart', k: ['currency', 'items', 'value'] }]); }));
-  test('el script instalado dos veces envía una sola vez', run({ pages: { '/': page(product) }, scripts: 2 }, async s => { s.route('/', ecommerce('view_item')); await s.learn('/', '#add', click); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.events(), ['view_item', 'button_click']); await s.flush(); assert.equal(s.sent.length, 1); assert.ok(!s.sent[0].dl); }));
+  test('el script instalado dos veces envía una sola vez', run({ pages: { '/': page(product) }, scripts: 2 }, async s => { s.route('/', ecommerce('view_item')); await s.learn('/', '#add', click); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.events(), ['view_item', 'button_click']); await s.flush(); assert.deepEqual(s.sent.flatMap(p => Object.values(p.fires)), [1, 1]); assert.ok(s.sent.every(p => !p.dl)); }));
   test('volver atrás a la página de gracias no repite la conversión', run({ pages: { '/': page('<a id="g" href="/ok">Ir</a>'), '/ok': page('<h1>Listo</h1><a id="s" href="/">Salir</a>') } }, async s => { s.route('/ok', { event: 'generate_lead', kind: 'standard', confirm: { from: true } }); await s.go(); await s.page.click('#g'); await ms(s, 900); assert.deepEqual(await s.events(), ['generate_lead']); await s.page.click('#s'); await ms(s, 3200); await s.page.goBack(); await ms(s, 1000); assert.ok((await s.events()).length <= 1); await s.page.evaluate(() => { window.dataLayer.length = 0; }); await ms(s, 500); assert.deepEqual(await s.events(), []); }));
 });
 
@@ -185,7 +187,7 @@ describe('envío a Argoz', P, () => {
   test('lo que no cupo al salir se envía en la página siguiente', run({ pages: { '/': many, '/b': page('<p>b</p>') } }, async s => { await s.go(); await fire(s); await s.page.goto(s.url + '/b'); await ms(s, 1500); assert.ok(JSON.stringify(s.sent).length > 64000); assert.equal(texts(s), 60); }));
   test('salir con un envío a medias no pierde el paquete', run({ pages: { '/': many, '/b': page('<p>b</p>') } }, async s => {
     let hold = true, held = 0; s.backend.collect = (q, r, b) => hold && q.headers['sec-fetch-mode'] === 'cors' && ++held > 0; await s.go(); await fire(s); await s.page.evaluate(() => argozFlush()); await ms(s, 300);
-    await s.page.goto(s.url + '/b'); hold = false; await ms(s, 1500); assert.equal(held, 1, 'quedó uno a medias (los beacon sí llegan)'); assert.equal(texts(s), 60);
+    await s.page.goto(s.url + '/b'); hold = false; await ms(s, 1500); assert.equal(held, process.env.BROWSER === 'firefox' ? 0 : 1, 'quedó uno a medias (los beacon sí llegan; Firefox no los limita a 64 KB)'); assert.equal(texts(s), 60);
   }));
   test('con consentimiento pendiente, lo que esperaba en la cola no se pierde', run({ pages: { '/': page('<p>a</p>') }, attrs: 'data-consent="wait"', init: () => { if (!sessionStorage.x) { sessionStorage.x = 1; sessionStorage.az_q_demo = JSON.stringify(['{"site":"demo","items":[]}']); } } }, async s => {
     await s.go(); await s.go(); assert.deepEqual(s.sent, []); await s.page.evaluate(() => dispatchEvent(new Event('argoz:consent'))); await ms(s, 400); await s.flush(); assert.ok(s.sent.length >= 2);
@@ -209,8 +211,8 @@ describe('entorno', P, () => {
   const flow = async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); s.route('/', ecommerce('view_item')); await s.go(); await s.page.click('#add'); assert.deepEqual(await s.events(), ['view_item', 'add_to_cart']); await ms(s, 2600); await s.flush(); assert.ok(s.sent.length); };
   test('almacenamiento bloqueado', run({ pages: { '/': page(product) }, init: () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('bloqueado', 'SecurityError'); } }); } }, flow));
   test('almacenamiento lleno', run({ pages: { '/': page(product) }, init: () => { Storage.prototype.setItem = () => { throw new DOMException('lleno', 'QuotaExceededError'); }; } }, flow));
-  test('CSP estricta que permite Argoz: funciona', run({ pages: { '/': page('<button id="b">Hola</button>') }, headers: { 'content-security-policy': "default-src 'self'; script-src BACK; connect-src BACK 'self'" } }, async s => { await s.learn('/', '#b', click); await s.go(); assert.deepEqual(await clicks(s), evt('button_click', { option: 'Hola' })); await s.flush(); assert.equal(s.sent.length, 1); }));
-  test('CSP que bloquea las peticiones: solo avisa el navegador', run({ pages: { '/': html }, headers: { 'content-security-policy': "default-src 'self'; script-src BACK" } }, async s => { await s.page.goto(s.url + '/'); await ms(s, 700); await s.page.click('#b'); await ms(s, 2700); await s.flush().catch(() => {}); assert.deepEqual(s.errors.filter(e => /^error:/.test(e)), []); assert.ok(s.errors.every(e => /Content Security Policy|Failed to load/i.test(e)), s.errors.join('\n')); }, { errors: 1 }));
+  test('CSP estricta que permite Argoz: funciona', run({ pages: { '/': page('<button id="b">Hola</button>') }, headers: { 'content-security-policy': "default-src 'self'; script-src BACK; connect-src BACK 'self'" } }, async s => { await s.learn('/', '#b', click); await s.go(); assert.deepEqual(await clicks(s), evt('button_click', { option: 'Hola' })); await s.flush(); assert.deepEqual(s.sent.flatMap(p => Object.values(p.fires)), [1]); }));
+  test('CSP que bloquea las peticiones: solo avisa el navegador', run({ pages: { '/': html }, headers: { 'content-security-policy': "default-src 'self'; script-src BACK" } }, async s => { await s.page.goto(s.url + '/'); await ms(s, 700); await s.page.click('#b'); await ms(s, 2700); await s.flush().catch(() => {}); assert.deepEqual(s.errors.filter(e => /^error:/.test(e)), []); assert.ok(s.errors.every(e => /Content.Security.Policy|Failed to load|API cannot load/i.test(e)), s.errors.join('\n')); }, { errors: 1 }));
   test('elementos raros (SVG, li con valor, sin texto) no rompen el clic', run({ pages: { '/': page('<ul><li id="l" value="3" onclick="1" style="height:20px"></li></ul><svg width="50" height="50"><a id="a" href="#x"><rect width="50" height="50"/></a></svg><button id="b"></button>') } }, async s => { await s.go(); for (const q of ['#l', '#a rect', '#b']) await s.page.click(q, { force: true }); await ms(s, 2700); }));
   test('el resultado de fetch y XHR del sitio no cambia', run({ pages: { '/': html }, api: { 'POST /x': (q, r, b) => r.end('eco ' + b) } }, async s => { await s.go(); assert.deepEqual(await s.page.evaluate(async () => { const a = await (await fetch(new Request('/x', { method: 'POST', body: '1' }))).text(), c = await fetch('http://127.0.0.1:1/').catch(e => e.name); return [a, c, await new Promise(r => { const x = new XMLHttpRequest(); x.onload = () => r(x.responseText); x.open('POST', '/x'); x.send('2'); })]; }), ['eco 1', 'TypeError', 'eco 2']); }));
   test('nombre de evento de más de 40 caracteres no se envía; un texto largo se recorta a 100', run({ pages: { '/': page(`<button id="b">Hola</button><p id="t">${'a'.repeat(150)}</p>`) } }, async s => { const fp = await s.learn('/', '#b', { ...click, params: { option: { source: 'dom', selector: '#t' } } }); await s.go(); assert.equal((await clicks(s))[0].event_data.option.length, 100); s.recipes[fp].out = 'x'.repeat(41); await s.go(); assert.deepEqual(await clicks(s), []); }));
@@ -224,4 +226,117 @@ describe('cambios del sitio', P, () => {
   test('texto distinto (test A/B): no usa la receta del otro', after('<button id="b">Cotizar</button>'));
   test('elemento eliminado: no se envía nada', after('<p>Nada</p>'));
   test('presencia: informa qué elementos siguen y cuáles faltan', run({ pages: { '/': page('<button id="b">Comprar</button><button id="c">Cotizar</button>') } }, async s => { const b = await s.learn('/', '#b', { ...rec, path: '/' }); s.recipes.noexiste = { ...rec, act: 1, path: '/' }; await s.go('/', { wait: 3500 }); await s.flush(); assert.deepEqual(s.sent.flatMap(p => p.pres || []), [{ path: '/', seen: [b], miss: ['noexiste'] }]); }));
+});
+
+describe('consentimiento del gestor del sitio con wait', P, () => {
+  const shop = { '/': page(product) }, attrs = 'data-consent="wait"', names = async s => (await s.events()).filter(e => e !== 'consent');
+  const start = async s => { s.route('/', ecommerce('view_item')); await s.go(); assert.deepEqual(await names(s), []); };
+  const consent = (s, v, m = 'update') => s.page.evaluate(([v, m]) => { function gtag() { dataLayer.push(arguments); } gtag('consent', m, { analytics_storage: v }); }, [v, m]);
+  test('Consent Mode: denegado sigue esperando; concedido procesa la página una vez', run({ pages: shop, attrs }, async s => {
+    await start(s); await consent(s, 'denied', 'default'); await ms(s, 900); assert.deepEqual(await names(s), []); await s.flush(); assert.deepEqual(s.sent, []);
+    await consent(s, 'granted'); await ms(s, 1100); await s.page.evaluate(() => dispatchEvent(new Event('argoz:consent'))); await ms(s, 500); assert.deepEqual(await names(s), ['view_item']);
+  }));
+  const cmps = { OneTrust: [() => { window.OnetrustActiveGroups = ',C0001,'; }, () => { window.OnetrustActiveGroups = ',C0001,C0002,'; }], Cookiebot: [() => { window.Cookiebot = { consent: { statistics: false } }; }, () => { window.Cookiebot.consent.statistics = true; }] };
+  for (const [name, [no, yes]] of Object.entries(cmps)) test(name + ': solo empieza al aceptar la analítica', run({ pages: shop, attrs }, async s => {
+    await start(s); await s.page.evaluate(no); await ms(s, 900); assert.deepEqual(await names(s), []); await s.page.evaluate(yes); await ms(s, 1100); assert.deepEqual(await names(s), ['view_item']);
+  }));
+  test('con reglas por región, el valor por defecto no cuenta como aceptar; la respuesta del visitante sí', run({ pages: { '/': page(product, "<script>window.dataLayer=[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{analytics_storage:'denied',region:['ES','CL']});gtag('consent','default',{analytics_storage:'granted'})</script>") }, attrs }, async s => {
+    await start(s); await ms(s, 900); assert.deepEqual(await names(s), []); await s.flush(); assert.deepEqual(s.sent, []); await consent(s, 'granted'); await ms(s, 1100); assert.deepEqual(await names(s), ['view_item']);
+  }));
+  for (const attrs of ['', 'data-consent="strict"']) test('con reglas por región y sin respuesta no se guarda memoria ni salen muestras' + (attrs && ' (strict)'), run({ pages: { '/': page(product, "<script>window.dataLayer=[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{analytics_storage:'denied',region:['ES']});gtag('consent','default',{analytics_storage:'granted'})</script>") }, attrs }, async s => {
+    s.route('/', ecommerce('view_item')); await s.go('/', { wait: 900 }); await s.flush(); assert.ok(s.sent.length); assert.ok(s.sent.every(p => !p.vals)); assert.equal(await s.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('az_mem')).length), 0);
+  }));
+  test('si ya había aceptado antes, la página cuenta desde el principio', run({ pages: shop, attrs, init: () => { window.OnetrustActiveGroups = ',C0001,C0002,'; } }, async s => { s.route('/', ecommerce('view_item')); await s.go('/', { wait: 1200 }); assert.deepEqual(await names(s), ['view_item']); }));
+});
+
+describe('políticas de duplicados', P, () => {
+  // El sitio envía su add_to_cart, con más datos que el de Argoz, "ms" milisegundos después del clic.
+  const own = ms => "<script>document.getElementById('add').addEventListener('click',function(){setTimeout(function(){dataLayer.push({event:'add_to_cart',ecommerce:{currency:'CLP',value:24990,coupon:'X',email:'a@b.co',items:[{item_id:'SKU1',item_name:'Mat Pro',price:'24990',quantity:2}]}})}," + ms + ")})</script>";
+  const go = (policy, delay, f, extra = {}) => run({ pages: { '/': page(product + (delay == null ? '' : own(delay))), '/checkout': page('<h1>Pago</h1>') }, config: policy }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); s.route('/checkout', { event: 'begin_checkout', kind: 'ecommerce' }); await s.go(); await f(s); });
+  const count = async s => (await s.dl()).filter(x => x.event === 'atm_ecommerce').length;
+  for (const d of [0, 700]) test('adopt: manda el del sitio aunque llegue ' + d + ' ms después y con otros parámetros', go({ duplicate_policy: 'adopt' }, d, async s => { await s.page.click('#add'); await ms(s, 2300); assert.equal(await count(s), 0); }));
+  test('adopt: los datos del sitio completan el checkout, sin datos personales', go({ duplicate_policy: 'adopt' }, 0, async s => {
+    await s.page.click('#add'); await ms(s, 100); await s.go('/checkout', { wait: 7500 });
+    assert.deepEqual((await s.dl()).filter(x => x.event), [ecom('begin_checkout', { items: [{ item_id: 'SKU1', item_name: 'Mat Pro', price: 24990, quantity: 2 }], currency: 'CLP', value: 49980 })[0]]);
+    assert.ok(!(await s.page.evaluate(() => JSON.stringify(localStorage))).includes('a@b.co'));
+  }));
+  test('adopt: si el sitio no lo envía, Argoz sí, también al salir de la página', go({ duplicate_policy: 'adopt' }, null, async s => {
+    await s.page.click('#add'); assert.equal(await count(s), 0); await ms(s, 1700); assert.deepEqual((await s.dl()).filter(x => x.event), [add()[0]]);
+    await s.page.evaluate(() => { window.addEventListener('pagehide', () => sessionStorage.setItem('fin', dataLayer.filter(x => x.event).length)); }); await s.page.click('#add'); await s.page.goto(s.url + '/checkout'); assert.equal(await s.page.evaluate(() => sessionStorage.fin), '2');
+  }));
+  const bought = (id, n = 'purchase') => "<script>window.dataLayer=window.dataLayer||[];dataLayer.push({event:'" + n + "',ecommerce:{transaction_id:'" + id + "',currency:'CLP',value:24990,tax:1,items:[{item_name:'Mat Pro',price:24990}]}})</script>";
+  const late = (html, t) => '<div id="z"></div><script>setTimeout(function(){z.innerHTML=' + JSON.stringify(html) + '},' + t + ')</script>';
+  for (const [name, wait, delay] of [['sus datos se pintan tarde', 1500, 0], ['las recetas tardan', 0, 3500]]) test('adopt: una compra que el sitio envió al cargar no se repite aunque ' + name, run({ pages: { '/ok': page(bought('A-1') + late(thanks('A-1'), wait)) }, config: { duplicate_policy: 'adopt' } }, async s => {
+    s.route('/ok', { ...purchase, confirm: undefined }); if (delay) s.backend.recipes = (q, r) => { setTimeout(() => r.end(JSON.stringify({ recipes: s.recipes, saturated: [], config: s.config })), delay); };
+    await s.page.goto(s.url + '/ok'); await ms(s, 6500); assert.deepEqual(await s.events(), ['purchase']);
+  }));
+  test('adopt: el id de una compra del sitio se recuerda en otra página', run({ pages: { '/a': page(bought('A-1')), '/ok': page(thanks('A-1')) }, config: { duplicate_policy: 'adopt' } }, async s => { s.route('/ok', { ...purchase, confirm: undefined }); await s.go('/a'); await s.go('/ok', { wait: 2500 }); assert.deepEqual(await s.events(), []); }));
+  test('adopt: en una SPA, lo que el sitio envió en la página anterior no silencia la siguiente', run({ pages: { '/': page(product + bought('x', 'view_item')) }, config: { duplicate_policy: 'adopt' } }, async s => { for (const p of ['/', '/b']) s.route(p, ecommerce('view_item')); await s.go('/', { wait: 4000 }); assert.equal(await count(s), 0); await s.page.evaluate(() => history.pushState({}, '', '/b')); await ms(s, 2200); assert.equal(await count(s), 1); }));
+  test('adopt: lo que Argoz no envía no se cuenta como enviado, sino como cubierto por el sitio', go({ duplicate_policy: 'adopt' }, 0, async s => { await s.page.click('#add'); await ms(s, 1800); await s.flush(); assert.deepEqual(s.sent.flatMap(p => Object.keys(p.fires)), []); assert.deepEqual(s.sent.flatMap(p => Object.values(p.covered || {})), [1]); }));
+  test('adopt: un cambio en un campo no se silencia por un evento anterior de la misma página', run({ pages: { '/': page('<select id="q"><option>1<option>2</select>' + bought('x', 'add_to_cart')) }, config: { duplicate_policy: 'adopt' } }, async s => {
+    const pick = async () => { await s.go('/', { wait: 4000 }); await s.page.selectOption('#q', '2'); await ms(s, 3500); await s.flush(); }; await pick();
+    const fp = s.sent.flatMap(p => p.items).find(i => i.ctx && i.ctx.tag !== 'route').fp; s.recipes[fp] = { event: 'add_to_cart', out: 'add_to_cart', kind: 'ecommerce', path: '/', params: { currency: C('CLP'), value: C(5), items: { source: 'array', of: [{ item_name: C('Mat') }] } } };
+    await pick(); assert.equal((await s.dl()).filter(x => x.event_name === 'add_to_cart').length, 1);
+  }));
+  test('adopt con wait en una SPA: lo que el sitio envió antes en otra página no silencia la actual', run({ pages: { '/': page(product + bought('x', 'view_item')) }, config: { duplicate_policy: 'adopt' }, attrs: 'data-consent="wait"' }, async s => {
+    s.route('/b', ecommerce('view_item')); await s.go('/', { wait: 3800 }); await s.page.evaluate(() => { history.pushState({}, '', '/b'); dispatchEvent(new Event('argoz:consent')); }); await ms(s, 2400); assert.equal(await count(s), 1);
+  }));
+  test('adopt: un paso posterior ya cuenta con el evento de Argoz que estaba en espera', run({ pages: { '/': page(product + '<a id="pay" href="#">Pagar</a>') }, config: { duplicate_policy: 'adopt' } }, async s => {
+    await s.learn('/', '#add', ecommerce('add_to_cart')); await s.learn('/', '#pay', { event: 'begin_checkout', kind: 'ecommerce' }); await s.go(); await s.page.click('#add'); await ms(s, 300); await s.page.click('#pay'); await ms(s, 2000); assert.deepEqual(await s.events(), ['add_to_cart', 'begin_checkout']); assert.deepEqual(s.reports, []);
+  }));
+  test('adopt: sin consentimiento no se guarda el id de la compra del sitio', run({ pages: { '/': page(bought('A-1') + "<script>(function(){dataLayer.push(arguments)})('consent','default',{analytics_storage:'denied'})</script>") }, config: { duplicate_policy: 'adopt' } }, async s => { await s.go('/', { wait: 2600 }); assert.equal(await s.page.evaluate(() => localStorage.getItem('az_tx_demo')), null); }));
+  test('replace: Argoz envía siempre el suyo', go({ dedupe_site: false }, 0, async s => { await s.page.click('#add'); await ms(s, 300); assert.equal(await count(s), 1); }));
+});
+
+describe('mensajes e iframes de orígenes permitidos', P, () => {
+  const total = { event: 'button_click', params: { total: { source: 'message', path: 'data.total' } } };
+  // Página principal en un origen y el contenido del iframe en otro.
+  const pair = (o, f) => async () => {
+    const child = await site({ pages: { '/': page(o.child) }, ...o.childSite }), parent = await site({ pages: { '/': page('<h1>Pago</h1><button id="b">Ver</button><iframe src="' + child.url + '/" width="300" height="200"></iframe>') }, attrs: o.attrs });
+    try { const list = o.list ? o.list(parent, child) : [parent.url, child.url]; parent.config.allowed_frame_origins = list; child.config.allowed_frame_origins = o.childList ? o.childList(parent, child) : list; await f(parent, child, parent.page); assert.deepEqual(parent.errors.filter(e => !/Failed to load resource/.test(e)), []); }
+    finally { await parent.stop(); await child.stop(); }
+  };
+  const sender = "<script>parent.postMessage({data:{total:5000,email:'a@b.co'}},'*')</script>", click1 = { event: 'button_click', params: { option: el } };
+  const read = async (p, params) => { await p.learn('/', '#b', { event: 'button_click', params }); await p.go(); await p.page.click('#b'); return p.dl(); };
+  test('lee el valor de un mensaje de un origen permitido', pair({ child: sender }, async p => assert.deepEqual(await read(p, total.params), evt('button_click', { total: 5000 }))));
+  test('ignora los mensajes de un origen no permitido', pair({ child: sender, list: () => ['https://otro.test'] }, async p => assert.deepEqual(await read(p, total.params), evt('button_click'))));
+  test('muchos mensajes de otro origen no borran el dato del permitido', run({ pages: { '/': page('<button id="b">Ver</button>') }, config: { allowed_frame_origins: ['https://ok.test'] } }, async s => {
+    await s.learn('/', '#b', total); await s.go(); await s.page.evaluate(() => { const m = (origin, data) => window.dispatchEvent(new MessageEvent('message', { origin, data })); m('https://ok.test', { data: { total: 5000 } }); for (let i = 0; i < 150; i++) m('https://chat.test', { x: i }); });
+    await s.page.click('#b'); assert.deepEqual(await s.dl(), evt('button_click', { total: 5000 }));
+  }));
+  test('nunca lee una clave sensible', pair({ child: sender }, async p => assert.deepEqual(await read(p, { total: { source: 'message', path: 'data.email' } }), evt('button_click'))));
+
+  const inner = '<button id="pay">Pagar</button>';
+  const use = async (p, c) => { await c.learn('/', '#pay', click1); await p.go('/', { wait: 1800 }); await p.page.frameLocator('iframe').locator('#pay').click(); await ms(p, 500); };
+  const inside = p => p.page.frames()[1].evaluate(() => dataLayer.length);
+  test('un iframe propio entrega sus eventos a la página y comparte su sesión', pair({ child: inner }, async (p, c) => {
+    await use(p, c); assert.deepEqual(await p.dl(), evt('button_click', { option: 'Pagar' })); assert.equal(await inside(p), 0);
+    await p.page.click('#b'); await p.flush(); await p.page.frames()[1].evaluate(() => window.argozFlush()); await ms(p, 300); assert.equal(c.sent.at(-1).sid, p.sent.at(-1).sid); const steps = p.sent.flatMap(x => x.steps), paid = c.sent.at(-1).steps.at(-1).n; assert.ok(steps[0].n < paid && paid < steps.at(-1).n);
+  }));
+  test('la página cuenta el evento del iframe donde se envía, una vez', pair({ child: inner }, async (p, c) => { await use(p, c); await p.flush(); await p.page.frames()[1].evaluate(() => window.argozFlush()); await ms(p, 300); const f = [...p.sent, ...c.sent].flatMap(x => Object.values(x.fires)); assert.deepEqual(f, [1]); }));
+  test('si la página acepta el consentimiento pasados 10 s, el iframe conecta igual', pair({ child: inner, attrs: 'data-consent="wait"' }, async (p, c) => {
+    await c.learn('/', '#pay', click1); await p.go('/', { wait: 11500 }); await p.page.evaluate(() => dispatchEvent(new Event('argoz:consent'))); await ms(p, 5500); await p.page.frameLocator('iframe').locator('#pay').click(); await ms(p, 500); assert.deepEqual(await p.dl(), evt('button_click', { option: 'Pagar' }));
+  }));
+  test('si el iframe navega antes de conectar, su evento queda en su dataLayer', pair({ child: '<a id="pay" href="/">Pagar</a><script>window.addEventListener("pagehide",function(){localStorage.setItem("fin",JSON.stringify(dataLayer))})</script>', list: p => [p.url], childList: (p, c) => [p.url, c.url] }, async (p, c) => {
+    await c.learn('/', '#pay', click1); await p.go('/', { wait: 900 }); await p.page.frameLocator('iframe').locator('#pay').click(); await ms(p, 900); assert.deepEqual(JSON.parse(await p.page.frames()[1].evaluate(() => localStorage.fin)), evt('button_click', { option: 'Pagar' }));
+  }));
+  test('un iframe conectado que cambia de dominio no deja avisos en la consola', pair({ child: '<a id="pay" href="about:blank">Pagar</a>' }, async (p, c) => {
+    const log = []; p.page.on('console', m => /postMessage/.test(m.text()) && log.push(m.text())); await p.go('/', { wait: 1800 }); await p.page.frames()[1].evaluate(u => { location.href = u; }, p.url.replace('127.0.0.1', 'localhost') + '/nada'); await ms(p, 900); for (let i = 0; i < 3; i++) await p.page.click('#b'); await ms(p, 300); assert.deepEqual(log, []);
+  }));
+  for (const duplicate_policy of ['skip', 'adopt']) test('si el iframe ya envía el evento por su cuenta, Argoz no lo repite en la página (' + duplicate_policy + ')', pair({ child: inner + '<script>pay.addEventListener("pointerdown",function(){dataLayer.push({event:"button_click",event_data:{option:"x"}})})</script>' }, async (p, c) => {
+    c.config.duplicate_policy = p.config.duplicate_policy = duplicate_policy; await use(p, c); await ms(p, 2000); assert.deepEqual(await p.events(), []);
+  }));
+  test('adopt: el evento del iframe llega a la página aunque navegue enseguida', pair({ child: '<a id="pay" href="/nada">Pagar</a>' }, async (p, c) => { c.config.duplicate_policy = p.config.duplicate_policy = 'adopt'; await use(p, c); await ms(p, 1800); assert.deepEqual(await p.dl(), evt('button_click', { option: 'Pagar' })); }));
+  test('la página no acepta eventos de un iframe que no está en su lista', pair({ child: inner, list: p => [p.url], childList: (p, c) => [p.url, c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
+  test('el iframe no entrega nada a una página que no está en su lista', pair({ child: inner, childList: (p, c) => [c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
+  test('un mensaje que imita a Argoz desde un origen no permitido no llega al dataLayer', pair({ child: "<script>parent.postMessage({__argoz:'demo',t:'push',ev:'purchase',obj:{event:'falso'},data:{}},'*')</script>", list: () => ['https://otro.test'] }, async p => { await p.go(); assert.deepEqual(await p.dl(), []); }));
+});
+
+describe('aviso de receta que ya no resuelve', P, () => {
+  test('avisa una vez por sesión, con el dato que falta y el contexto actual sin datos personales', run({ pages: { '/': page(product.replace('$24.990', 'Escribe a ana@tienda.cl')) } }, async s => {
+    const fp = await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await s.page.click('#add'); await s.go(); await s.page.click('#add'); await ms(s, 300);
+    assert.equal(s.reports.length, 1); const r = s.reports[0]; assert.equal(r.fp, fp); assert.deepEqual(r.missing, ['value']); assert.equal(r.ctx.tag, 'button'); assert.ok(r.ctx.view.length); assert.ok(!JSON.stringify(r).includes('ana@'));
+  }));
+  test('sin consentimiento no se avisa de lo que completa la memoria del embudo', run({ pages: { '/': page('<h1>Pago</h1>', "<script>window.dataLayer=[];(function(){dataLayer.push(arguments)})('consent','default',{analytics_storage:'denied'})</script>") } }, async s => { s.route('/', { event: 'begin_checkout', kind: 'ecommerce' }); await s.go('/', { wait: 5800 }); await s.flush(); assert.ok(s.sent.some(p => Object.values(p.unresolved).includes(1))); assert.deepEqual(s.reports, []); }));
+  test('una receta que funciona no avisa', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await ms(s, 300); assert.deepEqual(s.reports, []); }));
 });

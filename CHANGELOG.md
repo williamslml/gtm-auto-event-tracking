@@ -6,6 +6,13 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 
 ### Added
 - Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.
+- `data-consent="wait"` empieza solo cuando Consent Mode, OneTrust o Cookiebot aceptan la analítica, sin código propio.
+- Tres políticas para los eventos que el sitio ya envía: no repetirlos, usar los del sitio o enviar siempre los de Argoz.
+- Iframes de dominios permitidos: Argoz lee datos de sus mensajes, con aprobación manual, y recibe los eventos de los que tienen el script.
+- Si una receta activa deja de leer un dato obligatorio, la IA propone otra y la decides en el dashboard.
+
+### Changed
+- El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 
 ### Fixed
 - Privacidad: ya no salen valores de `localStorage`, `sessionStorage` ni de mensajes de iframes, ni datos personales en rutas, peticiones, filas u objetos leídos del sitio.

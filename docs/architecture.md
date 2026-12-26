@@ -7,7 +7,7 @@
 
 ```mermaid
 flowchart LR
-  script["public/argoz.js"] -- "/collect · /recipes · /capture" --> index
+  script["public/argoz.js"] -- "/collect · /recipes · /report · /capture" --> index
   debug["public/argoz-debug.js"] --> script
   dashboard["public/dashboard.html"] -- "/api/*" --> index
   index["src/index.js"] --> ai["src/ai.js"]

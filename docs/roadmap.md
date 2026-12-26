@@ -229,6 +229,8 @@ páginas que "Ver en el sitio", envejece con cada cambio de diseño y tiene cost
 recortar alrededor del elemento y avisar antes de guardar.
 
 ## 7. Eventos que el sitio ya envía: avisar para no duplicar
+> Después se añadió en Ajustes una política por sitio (no repetir, usar los del sitio o enviar siempre). Ver la sección 10.5 de la [especificación](specs/argoz/spec.md).
+
 **Estado:** Hecho · **Origen:** casuística "el sitio ya envía eventos al dataLayer (plugins de Shopify/Woo que mandan purchase)".
 
 **Problema.** Argoz no lee el dataLayer del sitio: solo lo crea si no existe y añade sus propios eventos. Si un plugin ya envía
