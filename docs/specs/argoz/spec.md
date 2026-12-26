@@ -563,7 +563,7 @@ Política por sitio (`duplicate_policy`):
 
 ## 11. Endpoints
 
-Las rutas reales de `src/index.js`. El contrato completo, con parámetros, cuerpos y respuestas, está en [openapi.json](../../api/openapi.json), y sus reglas en [api](../../guidelines/api.md).
+Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `src/capture.js`). El contrato completo, con parámetros, cuerpos y respuestas, está en [openapi.json](../../api/openapi.json), y sus reglas en [api](../../guidelines/api.md).
 
 **Archivos estáticos** (no pasan por el Worker, salvo `/`):
 
@@ -721,7 +721,12 @@ package.json            # comandos; solo dependencias de desarrollo
 wrangler.toml           # configuración del Worker
 schema.sql              # esquema de la base
 src/
-  index.js              # rutas, ingesta, recetas, capturas, API del dashboard y tareas programadas
+  index.js              # reparte cada petición, sirve las recetas y ejecuta las tareas programadas
+  api.js                # API del dashboard
+  collect.js            # señales del script (/collect) y avisos de recetas (/report)
+  capture.js            # capturas
+  sites.js              # sitios: configuración por defecto y nombres de salida
+  http.js               # respuestas, formatos y comparación de claves
   ai.js                 # clasificación con IA, validación, auto-reparación y reparación de recetas
   chatgpt.js            # Sign in with ChatGPT y cifrado de sus tokens
   catalog.js            # catálogo de eventos y parámetros

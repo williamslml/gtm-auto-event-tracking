@@ -15,7 +15,26 @@ flowchart LR
   index --> pages["src/pages.js"]
   index --> schema["src/schema.js"]
   index --> catalog["src/catalog.js"]
-  index --> body["src/body.js"]
+  index --> api["src/api.js"]
+  index --> collect["src/collect.js"]
+  index --> capture["src/capture.js"]
+  index --> sites["src/sites.js"]
+  index --> http["src/http.js"]
+  api --> ai
+  api --> chatgpt
+  api --> pages
+  api --> catalog
+  api --> sites
+  api --> capture
+  api --> http
+  collect --> body["src/body.js"]
+  collect --> pages
+  collect --> sites
+  collect --> http
+  capture --> body
+  capture --> http
+  sites --> pages
+  sites --> http
   ai --> pages
   ai --> chatgpt
   ai --> catalog
@@ -24,7 +43,12 @@ flowchart LR
 
 | Módulo | Responsabilidad |
 |---|---|
-| `src/index.js` | Worker: API del dashboard, recepción de señales, recetas, capturas y tareas programadas |
+| `src/index.js` | Worker: reparte cada petición a su módulo, sirve las recetas y ejecuta las tareas programadas |
+| `src/api.js` | API del dashboard (`/api/*`): una función por ruta, con su método y su validación |
+| `src/collect.js` | Recepción de señales (`/collect`) y avisos de recetas que ya no resuelven (`/report`) |
+| `src/capture.js` | Capturas: permiso firmado y recepción de la imagen (`/capture`) |
+| `src/sites.js` | Configuración por defecto, lectura y alta de un sitio, nombres de salida |
+| `src/http.js` | Cabeceras, respuestas JSON, formatos que se validan y comparación de claves |
 | `src/ai.js` | Clasificación con IA, validación y reparación de recetas |
 | `src/chatgpt.js` | Sign in with ChatGPT y cifrado de sus tokens |
 | `src/pages.js` | Reglas por página (prioridad, vigilar, ignorar) con comodines |
