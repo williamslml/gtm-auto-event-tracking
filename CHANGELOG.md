@@ -13,6 +13,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 
 ### Changed
 - Las rutas de `/api/` que cambian datos ya no se ejecutan con `GET`: cada ruta solo acepta su método y responde `405` con otro.
+- El código y los estilos del dashboard también se sirven minificados: 24,4 kB en vez de 28,1 kB con brotli. Sus fuentes están en `src/site/`.
 - El script que se sirve (`/argoz.js`) va minificado: pesa 56,4 kB en vez de 81,7 kB (20,9 kB en vez de 31,6 kB con gzip). Su fuente legible está en `src/site/argoz.js` y se genera con `npm run build`; el comportamiento no cambia.
 - `/capture` rechaza con `400` cualquier cuerpo de más de 1 MB sin leer su contenido; antes, con un permiso inválido respondía `403`.
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.

@@ -1,22 +1,31 @@
-// Genera public/argoz.js, el script que se sirve, minificando el fuente legible de src/site/argoz.js.
+// Genera lo que se sirve desde public/ minificando los fuentes legibles de src/site/.
 // Uso: npm run build. tests/build.test.js comprueba que lo versionado coincide con lo que sale de aquí.
 import { transform } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-export const SOURCE = new URL('../src/site/argoz.js', import.meta.url);
-export const OUTPUT = new URL('../public/argoz.js', import.meta.url);
-const HEADER = '// Argoz · generado desde src/site/argoz.js con npm run build: no editar\n';
+// Cada archivo servido, con su fuente. En los .js no se renombra nada global: el marcado del dashboard llama a sus funciones por nombre.
+export const TARGETS = ['argoz.js', 'dashboard.js', 'dashboard.css'].map(name => ({
+  name,
+  source: new URL('../src/site/' + name, import.meta.url),
+  output: new URL('../public/' + name, import.meta.url),
+  loader: name.endsWith('.css') ? 'css' : 'js'
+}));
+
+const note = name => `Argoz · generado desde src/site/${name} con npm run build: no editar`;
+const header = t => (t.loader === 'css' ? `/* ${note(t.name)} */` : `// ${note(t.name)}`) + '\n';
 
 // Los saltos de línea se igualan para que el resultado no dependa de cómo Git haya descargado el fuente.
-export async function build() {
-  const source = (await readFile(SOURCE, 'utf8')).replace(/\r\n/g, '\n');
-  const { code } = await transform(source, { minify: true });
-  return HEADER + code;
+export async function build(target) {
+  const source = (await readFile(target.source, 'utf8')).replace(/\r\n/g, '\n');
+  const { code } = await transform(source, { minify: true, loader: target.loader });
+  return header(target) + code;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const out = await build();
-  await writeFile(OUTPUT, out);
-  console.log('public/argoz.js: ' + Buffer.byteLength(out) + ' bytes');
+  for (const target of TARGETS) {
+    const out = await build(target);
+    await writeFile(target.output, out);
+    console.log(`public/${target.name}: ${Buffer.byteLength(out)} bytes`);
+  }
 }
