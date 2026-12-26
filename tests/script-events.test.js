@@ -1821,6 +1821,78 @@ describe('mensajes e iframes de orígenes permitidos', P, () => {
   );
 });
 
+describe('ver en el sitio con el panel de depuración', P, () => {
+  const pages = { '/': page('<h1>Mat Pro</h1><button id="b">Ver planes</button>') };
+  // Abre la página como lo hace el dashboard: elemento marcado, permiso de captura y panel.
+  const view = async (s, viewport) => {
+    if (viewport) await s.page.setViewportSize(viewport);
+    const fp = await s.learn('/', '#b', { event: 'button_click', params: { option: el } });
+    s.route('/', { event: 'view_page' });
+    await s.go(`/?argoz_debug=1&argoz_cap=permiso&argoz_find=${fp}`, { wait: 1800 });
+    return {
+      pill: s.page.locator('[data-argoz=panel] .m'),
+      win: s.page.locator('[data-argoz=panel] .w'),
+      bar: s.page.locator('body > div', { hasText: 'elemento marcado' }).last()
+    };
+  };
+  for (const [name, viewport] of [
+    ['escritorio', { width: 1280, height: 720 }],
+    ['móvil', { width: 375, height: 700 }]
+  ])
+    test(
+      `el panel espera minimizado y no tapa la barra de captura (${name})`,
+      run({ pages }, async s => {
+        const { pill, win, bar } = await view(s, viewport);
+        assert.equal(await win.isVisible(), false);
+        assert.match(await pill.textContent(), /1 evento/, 'el evento de la página ya se registró');
+        const clear = async (panel, what) => {
+          const a = await panel.boundingBox(),
+            b = await bar.boundingBox();
+          assert.ok(b.y + b.height <= a.y, `${what}: la barra acaba en ${b.y + b.height} y empieza en ${a.y}`);
+        };
+        await clear(pill, 'minimizado');
+        await s.page.click('#b');
+        await pill.click();
+        assert.equal(await win.isVisible(), true);
+        assert.match(await win.textContent(), /button_click/);
+        await clear(win, 'abierto');
+      })
+    );
+  test(
+    'sin elemento marcado, el panel se abre con el primer evento',
+    run({ pages }, async s => {
+      s.route('/', { event: 'view_page' });
+      await s.go('/?argoz_debug=1', { wait: 900 });
+      assert.equal(await s.page.locator('[data-argoz=panel] .w').isVisible(), true);
+    })
+  );
+  test(
+    'ni la barra ni el panel salen en la captura, y vuelven si se cancela',
+    run(
+      {
+        pages,
+        init: () =>
+          Object.defineProperty(navigator, 'mediaDevices', {
+            value: {
+              getDisplayMedia: () =>
+                new Promise((ok, no) => {
+                  window.cancelCapture = no;
+                })
+            }
+          })
+      },
+      async s => {
+        const { pill, bar } = await view(s);
+        await bar.locator('button').click();
+        assert.deepEqual([await pill.isVisible(), await bar.isVisible()], [false, false]);
+        await s.page.evaluate(() => window.cancelCapture(new Error('cancelada')));
+        await s.page.locator('text=captura cancelada').waitFor();
+        assert.equal(await pill.isVisible(), true);
+      }
+    )
+  );
+});
+
 describe('aviso de receta que ya no resuelve', P, () => {
   test(
     'avisa una vez por sesión, con el dato que falta y el contexto actual sin datos personales',

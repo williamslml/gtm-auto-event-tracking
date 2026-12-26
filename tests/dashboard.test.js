@@ -47,6 +47,28 @@ async function show(pg, view) {
   }
 }
 
+// Pulsa «Ver en el sitio» de la ubicación con esa huella y devuelve la dirección que se abre, sin salir a la red.
+async function seen(pg, pick) {
+  await pg.context().route('https://www.ejemplo.com/**', route => route.fulfill({ contentType: 'text/html', body: 'sitio' }));
+  const fp = await pg.evaluate(isRoute => items.find(i => i.ctx && (i.ctx.tag === 'route') === isRoute).fp, pick === 'página');
+  const [popup] = await Promise.all([pg.waitForEvent('popup'), pg.evaluate(f => openSite(f), fp)]);
+  await popup.waitForURL('https://www.ejemplo.com/**');
+  const url = new URL(popup.url());
+  await popup.close();
+  return { fp, q: url.searchParams };
+}
+
+test('«Ver en el sitio» abre la página con el elemento marcado y el panel de depuración', async () => {
+  await demo(async pg => {
+    const el = await seen(pg, 'elemento');
+    assert.equal(el.q.get('argoz_find'), el.fp);
+    assert.equal(el.q.get('argoz_debug'), '1');
+    const route = await seen(pg, 'página');
+    assert.equal(route.q.get('argoz_find'), null);
+    assert.equal(route.q.get('argoz_debug'), '1');
+  });
+});
+
 const toast = pg => pg.locator('#toast.on');
 
 test('cada vista del menú se pinta con su título y su contenido, sin errores', async () => {

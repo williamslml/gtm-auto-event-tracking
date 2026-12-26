@@ -5,6 +5,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- "Ver en el sitio" abre también el panel de depuración, minimizado, para probar el evento en el mismo paso.
 - Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.
 - `data-consent="wait"` empieza solo cuando Consent Mode, OneTrust o Cookiebot aceptan la analítica, sin código propio.
 - Tres políticas para los eventos que el sitio ya envía: no repetirlos, usar los del sitio o enviar siempre los de Argoz.

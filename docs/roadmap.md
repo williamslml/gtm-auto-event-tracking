@@ -416,13 +416,15 @@ mayúsculas y mostrar el nombre tal como lo envía el sitio.
 **Riesgo.** Falsas alarmas: avisar solo en "Caído", no en "Inestable". La URL del webhook es un secreto: guardarla cifrada, aceptar solo `https` y no enviar datos de visitantes.
 
 ## 26. "Ver en el sitio" abre también el panel de depuración
-**Estado:** Pendiente · **Riesgo si se ignora:** Bajo
+**Estado:** Hecho · **Riesgo si se ignora:** Bajo
 
 **Problema.** "Ver en el sitio" lleva al elemento, pero para saber si el evento se dispara y con qué datos hay que añadir `?argoz_debug=1` a mano.
 
 **Propuesta.** Que el enlace de "Ver en el sitio" (`openSite` en `src/site/dashboard.js`) incluya `argoz_debug=1`, para probar el evento en el mismo paso.
 
 **Riesgo.** El panel puede tapar el elemento que se quiere ver: comprobar que se pueda minimizar y que no quede activado en las visitas siguientes sin querer.
+
+> **Cómo quedó.** El enlace lleva `argoz_debug=1`, también en las páginas. Con un elemento marcado, el panel espera minimizado y se abre con un clic; no tapa la barra de captura ni sale en la imagen. Se mantiene al navegar en esa pestaña y termina al cerrarla.
 
 ---
 

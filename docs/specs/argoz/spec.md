@@ -146,7 +146,7 @@ Se instala con la etiqueta que da **Ajustes → Instalación**: `<script src="ht
 |---|---|
 | `data-site` | Identificador del sitio; se crea solo la primera vez |
 | `data-consent="wait"` | Espera el consentimiento antes de enviar nada (sección 5.7) |
-| `?argoz_debug=1` | En el sitio, abre el panel de depuración con lo que detecta y lo que envía |
+| `?argoz_debug=1` | En el sitio, abre el panel de depuración con lo que detecta y lo que envía. "Ver en el sitio" lo añade solo |
 
 ### 5.1 Observación
 
