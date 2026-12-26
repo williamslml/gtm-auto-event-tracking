@@ -8,7 +8,7 @@ Cómo se construye la interfaz de este proyecto.
 - Sin framework. El dashboard son tres archivos: `public/dashboard.html` (solo el marcado), `public/dashboard.css` (todos los estilos) y `public/dashboard.js` (todo el código). No se escriben `<style>` ni `<script>` con contenido dentro del HTML.
 - `dashboard.js` es un script clásico, cargado al final del `<body>`: sus funciones son globales porque los manejadores en línea del marcado (`onclick="go('settings')"`) las llaman por su nombre. No se carga con `type="module"`.
 - Los datos de ejemplo están en `public/dashboard-demo.js` y `public/demo-data.json`; `dashboard.js` los pide solo en modo demo.
-- El script del sitio (`public/argoz.js`) es JavaScript sin dependencias, cargado con `async`.
+- El script del sitio es JavaScript sin dependencias, cargado con `async`. Se escribe en `src/site/argoz.js`, legible y con sus comentarios; lo que se sirve, `public/argoz.js`, es ese fuente minificado con `npm run build`. Tras cambiar el fuente se ejecuta `npm run build` y se versionan los dos archivos: `tests/build.test.js` falla si no coinciden.
 
 ## Estado
 
@@ -23,7 +23,8 @@ Cómo se construye la interfaz de este proyecto.
 ## Rendimiento
 
 <!-- Presupuesto de tamaño, carga diferida de rutas e imágenes. -->
-Por definir.
+- Peso del script servido (`public/argoz.js`), medido el 2026-12-26: 56 354 bytes (55,0 KiB) sin comprimir y 20 936 bytes (20,4 KiB) con gzip. Antes de minificarlo eran 81 691 bytes y 31 604 con gzip.
+- Presupuesto de tamaño: Por definir.
 
 ## Compatibilidad
 
