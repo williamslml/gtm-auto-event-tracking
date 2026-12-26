@@ -190,9 +190,12 @@ async function report(req, env) {
 
 // Permiso de captura: firma HMAC de sitio + huella + vencimiento (1 h). Lo pide el dashboard y viaja en el enlace "Ver en el sitio".
 async function capKey(env) { return crypto.subtle.importKey('raw', new TextEncoder().encode('cap|' + (env.ADMIN_TOKEN || 'local')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); }
+// Compara dos textos sin que el tiempo de respuesta revele cuántos caracteres coinciden: se comparan sus resúmenes, de igual longitud.
+const digest = s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+const same = async (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.subtle.timingSafeEqual(await digest(a), await digest(b));
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function capToken(env, site, fp, exp = Date.now() + 3600e3) { return exp.toString(36) + '.' + b64u(await crypto.subtle.sign('HMAC', await capKey(env), new TextEncoder().encode(site + '|' + fp + '|' + exp))).slice(0, 32); }
-async function capOk(env, site, fp, t) { const [e] = String(t || '').split('.'), exp = parseInt(e, 36); return exp > Date.now() && (await capToken(env, site, fp, exp)) === t; }
+async function capOk(env, site, fp, t) { const [e] = String(t || '').split('.'), exp = parseInt(e, 36); return exp > Date.now() && same(await capToken(env, site, fp, exp), t); }
 // Recibe la captura tomada desde el navegador de quien revisa (solo con permiso válido). Imagen JPEG, máx. ~600 KB.
 async function captureIn(req, env) {
   try {
@@ -210,7 +213,7 @@ async function api(req, env, url) {
   if (url.pathname === '/api/ping') return J({ ok: 1 });
   // Cerrada por defecto: sin ADMIN_TOKEN solo se permite en local (wrangler dev).
   if (!env.ADMIN_TOKEN) { if (!['localhost', '127.0.0.1'].includes(url.hostname)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503); }
-  else if (req.headers.get('x-admin-token') !== env.ADMIN_TOKEN) return J({ error: 'unauthorized' }, 401);
+  else if (!await same(req.headers.get('x-admin-token'), env.ADMIN_TOKEN)) return J({ error: 'unauthorized' }, 401);
   const p = url.pathname, q = url.searchParams, siteId = q.get('site') || 'demo', site = await getSite(env, siteId), db = env.DB;
   if (!site) return J({ error: 'sitio inválido' }, 400);
   const raw = req.method === 'GET' ? null : await req.json().catch(() => null), body = isObj(raw) ? raw : {};

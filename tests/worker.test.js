@@ -311,6 +311,24 @@ describe('tamaño del cuerpo en /collect y /report', () => {
     assert.ok(await x.w.one("select 1 from ai_state where k='report:peso:rep1'"));
   });
 });
+describe('comparación de claves', () => {
+  const x = make();
+  test('la clave de administración solo vale entera: ni un prefijo, ni con algo de más, ni vacía', async () => {
+    for (const token of [TOKEN.slice(0, -1), TOKEN + 'x', TOKEN.toUpperCase(), '']) {
+      const r = await x.w.fetch('/api/config?site=demo', { headers: { 'x-admin-token': token } });
+      assert.equal(r.status, 401, JSON.stringify(token));
+    }
+    assert.equal((await x.w.api('config')).status, 200);
+  });
+  test('el permiso de captura solo vale entero', async () => {
+    const t = (await x.w.api('captoken?fp=cap9')).body.t;
+    const img = 'data:image/jpeg;base64,' + Buffer.from('foto').toString('base64');
+    const send = t2 => x.w.fetch('/capture', { method: 'POST', body: JSON.stringify({ site: 'demo', fp: 'cap9', img, t: t2 }) }).then(r => r.status);
+    for (const bad of [t.slice(0, -1), t + 'A', t.toLowerCase() === t ? t.toUpperCase() : t.toLowerCase()]) assert.equal(await send(bad), 403, bad);
+    assert.equal(await send(t), 204);
+  });
+});
+
 describe('filas dañadas en la base', () => {
   const x = make();
   const bad = '{mal';
