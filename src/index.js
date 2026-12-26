@@ -1,4 +1,4 @@
-import { classify, saveKeys, SENS } from './ai.js';
+import { classify, saveKeys, ownRecipe, SENS } from './ai.js';
 import * as chatgpt from './chatgpt.js';
 import { match, flag, anyPath, readJson, trace } from './pages.js';
 import { ensureSchema } from './schema.js';
@@ -120,7 +120,7 @@ async function collect(req, env) {
     const text = await readBody(req);
     const d = JSON.parse(text); if (!isObj(d)) throw new Error('paquete sin formato');
     const items = arr(d.items).map(it => isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx)) ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) } : null);
-    const good = items.filter(Boolean), fires = isObj(d.fires) ? d.fires : {}, unresolved = isObj(d.unresolved) ? d.unresolved : {}, vals = isObj(d.vals) ? d.vals : {};
+    const good = items.filter(Boolean), fires = isObj(d.fires) ? d.fires : {}, unresolved = isObj(d.unresolved) ? d.unresolved : {}, covered = isObj(d.covered) ? d.covered : {}, vals = isObj(d.vals) ? d.vals : {};
     const s = await getSite(env, d.site || 'demo', good.some(it => it.ctx)), db = env.DB;
     if (!s) throw new Error('sitio desconocido');
     if (good.length < items.length) trace('collect', s.id, items.length - good.length + ' elementos mal formados');
@@ -149,9 +149,9 @@ async function collect(req, env) {
         .bind(s.id, fp, ctx.tag, JSON.stringify(ctx), o, o, o, JSON.stringify([ctx.path]), now, now, now, o, o, o, o, o, JSON.stringify(ctx.path), ctx.path));
       else if (o) st.push(db.prepare("update elements set outcome=?,outcomes=case when ? is null then outcomes when outcomes is null then json_array(json(?)) when instr(outcomes,?)>0 or json_array_length(outcomes)>=4 then outcomes else json_insert(outcomes,'$[#]',json(?)) end where site=? and fp=?").bind(o, o, o, o, o, s.id, fp));   // varios resultados distintos (éxito y fallo)
     }
-    for (const fp of new Set([...Object.keys(fires), ...Object.keys(unresolved)])) {
-      const f = count(fires[fp]), u = count(unresolved[fp]); if (!FP.test(fp) || !(f + u)) continue;
-      st.push(db.prepare('insert into stats(site,fp,day,fires,unresolved) values(?,?,?,?,?) on conflict(site,fp,day) do update set fires=fires+?,unresolved=unresolved+?').bind(s.id, fp, day, f, u, f, u));
+    for (const fp of new Set([...Object.keys(fires), ...Object.keys(unresolved), ...Object.keys(covered)])) {
+      const f = count(fires[fp]), u = count(unresolved[fp]), c = count(covered[fp]); if (!FP.test(fp) || !(f + u + c)) continue;
+      st.push(db.prepare('insert into stats(site,fp,day,fires,unresolved,covered) values(?,?,?,?,?,?) on conflict(site,fp,day) do update set fires=fires+?,unresolved=unresolved+?,covered=coalesce(covered,0)+?').bind(s.id, fp, day, f, u, c, f, u, c));
     }
     const sid = typeof d.sid === 'string' ? d.sid.slice(0, 40) : 'x';
     for (const x of arr(d.steps).slice(0, 100)) if (isObj(x) && FP.test(x.fp) && Number.isInteger(x.n)) st.push(db.prepare('insert into steps(site,sid,fp,i,t) values(?,?,?,?,?)').bind(s.id, sid, x.fp, x.n, now));
@@ -187,7 +187,7 @@ async function report(req, env) {
     if (org && (s.config.origins?.length && !s.config.origins.includes(org) || isTest(s.config, org))) return new Response(null, { status: 204, headers: H });
     const ctx = cleanCtx(d.ctx), sid = String(d.sid || 'x').slice(0, 40), v = JSON.stringify({ n: 1, sid, t: Date.now(), missing, ctx });
     await env.DB.prepare(`insert into ai_state(k,v) select ?,? from elements where site=? and fp=? and status in ('approved','healed') and recipe_id is not null
-      on conflict(k) do update set v=json_set(excluded.v,'$.n',json_extract(ai_state.v,'$.n')+(json_extract(ai_state.v,'$.sid')<>json_extract(excluded.v,'$.sid')),'$.asked',json_extract(ai_state.v,'$.asked'),'$.ctx',json(coalesce(json_extract(excluded.v,'$.ctx'),json_extract(ai_state.v,'$.ctx'),'null')))`)
+      on conflict(k) do update set v=json_set(excluded.v,'$.n',json_extract(ai_state.v,'$.n')+(json_extract(ai_state.v,'$.sid')<>json_extract(excluded.v,'$.sid')),'$.asked',json_extract(ai_state.v,'$.asked'),'$.tried',json_extract(ai_state.v,'$.tried'),'$.ctx',json(coalesce(json_extract(excluded.v,'$.ctx'),json_extract(ai_state.v,'$.ctx'),'null')))`)
       .bind('report:' + s.id + ':' + d.fp, v, s.id, d.fp).run();
   } catch (e) { trace('report', null, e); }   // siempre 204
   return new Response(null, { status: 204, headers: H });
@@ -252,10 +252,10 @@ async function api(req, env, url) {
     await bust(); return J({ ok: 1 });
   }
   if (p === '/api/review') {   // elegir la alternativa de la doble pasada (o quedarse con la actual)
-    const el = FP.test(body.fp || '') && await db.prepare('select recipe_id from elements where site=? and fp=?').bind(siteId, body.fp).first();
+    const el = FP.test(body.fp || '') && await db.prepare('select recipe_id, status from elements where site=? and fp=?').bind(siteId, body.fp).first();
     if (!el?.recipe_id) return J({ error: 'huella inválida' }, 400);
     const r = await db.prepare('select review from recipes where id=?').bind(el.recipe_id).first();
-    if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); const ps = JSON.stringify(a.params || {}); await db.prepare('update recipes set event=?, params=?, sensitive=?, review=null where id=?').bind(a.event, ps, SENS.test(ps) ? 1 : 0, el.recipe_id).run(); }
+    if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); const ps = JSON.stringify(a.params || {}), id = ['approved', 'healed'].includes(el.status) ? await ownRecipe(db, siteId, body.fp, el.recipe_id) : el.recipe_id; await db.prepare('update recipes set event=?, params=?, sensitive=?, review=null where id=?').bind(a.event, ps, SENS.test(ps) ? 1 : 0, id).run(); }
     else await db.prepare('update recipes set review=null where id=?').bind(el.recipe_id).run();
     await logc(body.fp, 'duda resuelta', body.use === 'alternative' ? 'alternativa' : 'actual');
     await bust(); return J({ ok: 1 });
@@ -300,7 +300,7 @@ async function api(req, env, url) {
     const rules = site.config.pages || [], day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), out = [];
     const els = (await db.prepare("select e.fp,e.paths,r.event from elements e join recipes r on r.id=e.recipe_id where e.site=? and e.status in ('approved','healed')").bind(siteId).all()).results
       .filter(e => anyPath(rules, JSON.parse(e.paths || '[]'), 'watch'));
-    const st = (await db.prepare('select fp,day,fires,unresolved from stats where site=? and day>=? and day<=?').bind(siteId, day(8), day(1)).all()).results;
+    const st = (await db.prepare('select fp,day,fires+coalesce(covered,0) fires,unresolved from stats where site=? and day>=? and day<=?').bind(siteId, day(8), day(1)).all()).results;
     for (const e of els) {
       const rows = st.filter(s => s.fp === e.fp), y = rows.find(s => s.day === day(1)), prev = rows.filter(s => s.day < day(1)), avg = prev.reduce((a, s) => a + s.fires, 0) / 7;
       if (avg >= 3 && (y ? y.fires : 0) < avg * 0.2) out.push({ kind: 'caida', event: e.event, out: outName(site.config, e.event), yesterday: y ? y.fires : 0, avg: +avg.toFixed(1) });
@@ -310,7 +310,7 @@ async function api(req, env, url) {
   }
   if (p === '/api/health_events') {   // salud por evento activo: proporciones de los últimos intentos, no volumen
     const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-    const st = Object.fromEntries((await db.prepare('select fp, sum(fires) f, sum(unresolved) u from stats where site=? and day>=? group by fp').bind(siteId, since).all()).results.map(r => [r.fp, r]));
+    const st = Object.fromEntries((await db.prepare('select fp, sum(fires+coalesce(covered,0)) f, sum(unresolved) u from stats where site=? and day>=? group by fp').bind(siteId, since).all()).results.map(r => [r.fp, r]));
     const els = (await db.prepare("select e.fp, e.kind, e.last_present, e.misses, e.present_ever, e.alias_of, json_extract(e.ctx,'$.path') path, r.event, r.params from elements e left join recipes r on r.id=e.recipe_id where e.site=? and e.status in ('approved','healed')").bind(siteId).all()).results;
     const out = {}, gk = e => e.event + '|' + Object.keys(JSON.parse(e.params || '{}')).sort().join(',');
     // Test A/B o personalización: otra ubicación del mismo evento (mismo nombre y parámetros) en la misma página sigue presente.

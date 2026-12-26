@@ -123,6 +123,7 @@ describe('/recipes y salud', () => {
   test('avisa cuando más de la mitad de los intentos no se envían', async () => {
     await x.w.approved('prob', button('P', { path: '/p' }), { event: 'search' }); await x.w.collect({ items: [], fires: { prob: 2 }, unresolved: { prob: 4 } });
     assert.equal((await x.w.api('health_events')).body.prob.state, 'problemas');
+    await x.w.collect({ covered: { prob: 50 } }); assert.equal((await x.w.api('health_events')).body.prob.state, 'ok', 'lo que ya cubre el sitio no es un fallo');
   });
   test('un rediseño da un solo aviso', async () => {
     const { w } = x, fps = [1, 2, 3, 4, 5, 6].map(i => 'z' + i);
@@ -217,7 +218,7 @@ describe('base de datos', () => {
   test('la purga borra lo antiguo y conserva lo vigente', async () => {
     const w = await worker(); try {
       await w.collect({ items: [{ fp: 'v', ctx: button('v') }, { fp: 'n', ctx: button('n') }], fires: { n: 1 }, steps: [{ fp: 'n', n: 1 }] });
-      await w.db.batch([w.db.prepare("update elements set status='ignored', last_seen=1 where fp='v'"), w.db.prepare("insert into stats values('demo','n','2020-01-01',1,0)"), w.db.prepare("insert into steps values('demo','s','v',1,1)")]);
+      await w.db.batch([w.db.prepare("update elements set status='ignored', last_seen=1 where fp='v'"), w.db.prepare("insert into stats(site,fp,day,fires,unresolved) values('demo','n','2020-01-01',1,0)"), w.db.prepare("insert into steps values('demo','s','v',1,1)")]);
       await w.cron('0 3 * * *'); assert.deepEqual((await w.all('select fp from elements')).map(r => r.fp), ['n']); assert.deepEqual(await w.all('select day from stats'), [{ day: today() }]); assert.equal((await w.all('select * from steps')).length, 1);
     } finally { await w.stop(); }
   });

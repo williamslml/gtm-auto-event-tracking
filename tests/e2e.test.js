@@ -84,7 +84,6 @@ test('los ajustes de duplicados e iframes se guardan desde el dashboard; un domi
       await pg.fill('#frames', 'pagos'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(300); assert.equal((await w.api('config')).body.allowed_frame_origins, undefined);
       await pg.fill('#frames', 'https://pagos.test/ruta\nhttps://www.test'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(400);
       const c = (await w.api('config')).body; assert.equal(c.duplicate_policy, 'adopt'); assert.deepEqual(c.allowed_frame_origins, ['https://pagos.test', 'https://www.test']); assert.equal(await pg.inputValue('#dup'), 'adopt');
-      if (process.env.SHOT) await pg.locator('.card:has(#frames)').scrollIntoViewIfNeeded(), await pg.screenshot({ path: process.env.SHOT + '/ajustes.png' });
     });
   } finally { await w.stop(); }
 });
@@ -96,11 +95,10 @@ test('una receta activa que falla en el sitio llega al dashboard con una alterna
   try {
     await s.go('/?argoz_debug=1'); const fp = await s.page.evaluate(() => window.argozFp(document.querySelector('#add')).fp);
     await w.approved(fp, button('Agregar'), { event: 'add_to_cart', kind: 'ecommerce', params: price({ source: 'dom', selector: '#viejo', extract: 'number' }) }); await w.kv.delete('r:demo');
-    for (let i = 0; i < 3; i++) { await s.page.evaluate(() => sessionStorage.clear()); await s.go(); await s.page.click('#add'); await ms(s, 300); assert.deepEqual(await s.dl(), []); }
+    for (let i = 0; i < 3; i++) { await s.page.evaluate(() => sessionStorage.clear()); await s.go(); await s.page.click('#add'); await s.flush(); await ms(s, 300); assert.deepEqual(await s.dl(), []); }
     await w.cron();
     await dashboard(w, async pg => {
       await open(pg, 'events'); await pg.locator('.it').first().click(); const b = pg.locator('button:has-text("Usar la nueva")'); assert.equal(await b.count(), 1);
-      if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/decidir.png' });
       await b.click(); await pg.waitForTimeout(500);
     });
     await s.page.evaluate(() => localStorage.clear()); await s.go(); await s.page.click('#add'); assert.equal((await s.dl())[0].ecommerce.value, 24990);

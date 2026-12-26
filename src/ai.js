@@ -370,11 +370,23 @@ export async function classify(env, site, limit = 10) {
   finally { await db.prepare('delete from ai_state where k=? and v like ?').bind(k, '%|' + id).run(); }
 }
 
-// Recetas activas que ya no leen un dato obligatorio (avisos de /report): tras tres sesiones se pide otra a la IA, como mucho una vez por
+// Receta propia para un elemento que la comparte con otros: así cambiarla solo le afecta a él.
+export async function ownRecipe(db, site, fp, id) {
+  if (!await db.prepare('select 1 from elements where recipe_id=? and not (site=? and fp=?) limit 1').bind(id, site, fp).first()) return id;
+  const rid = (await db.prepare('insert into recipes(site,event,kind,params,confidence,reason,sensitive,created_by,updated_at,confirm,approved_how) select site,event,kind,params,confidence,reason,sensitive,created_by,?,confirm,approved_how from recipes where id=?').bind(Date.now(), id).run()).meta.last_row_id;
+  await db.prepare('update elements set recipe_id=? where site=? and fp=? and recipe_id=?').bind(rid, site, fp, id).run();
+  return rid;
+}
+
+// Errores al pedir otra receta. CONTENT: por lo que se envió, repetirlo igual no sirve. ACCESS: clave, saldo, modelo o límite, y afecta a
+// todas las peticiones. Los demás (caída, tiempo agotado) son de esa petición y se reintentan en otra pasada.
+const CONTENT = /^((LLM|ChatGPT) (400|413|422)\b|Respuesta incompleta|ChatGPT falló: (context_length|invalid_prompt))/, ACCESS = /^(LLM|ChatGPT) (401|402|403|404|429)\b/;
+// Recetas activas que ya no leen un dato obligatorio (avisos de /report): tras tres sesiones se pide otra a la IA, si falla la
+// mayoría de los intentos de sus dos últimos días con uso (un carrito vacío de vez en cuando no es una receta rota), como mucho una vez por
 // semana y elemento. La activa sigue igual; la nueva queda como alternativa y la decide una persona.
 async function repair(env, site, beat) {
   const db = env.DB, cfg = site.config, pre = 'report:' + site.id + ':', now = Date.now();
-  const rows = (await db.prepare("select a.k, a.v, e.fp, e.ctx, e.outcome, r.* from ai_state a join elements e on e.site=? and a.k=?||e.fp join recipes r on r.id=e.recipe_id where substr(a.k,1,?)=? and json_extract(a.v,'$.n')>=3 and coalesce(json_extract(a.v,'$.asked'),0)<? and e.status in ('approved','healed') and r.review is null limit 3")
+  const rows = (await db.prepare("select a.k, a.v, e.fp, e.ctx, e.outcome, r.* from ai_state a join elements e on e.site=? and a.k=?||e.fp join recipes r on r.id=e.recipe_id where substr(a.k,1,?)=? and json_extract(a.v,'$.n')>=3 and coalesce(json_extract(a.v,'$.asked'),0)<? and e.status in ('approved','healed') and r.review is null and (select sum(u)>sum(f) from (select unresolved u, fires+coalesce(covered,0) f from stats s where s.site=e.site and s.fp=e.fp order by s.day desc limit 2)) order by coalesce(json_extract(a.v,'$.tried'),0) limit 3")
     .bind(site.id, pre, pre.length, pre, now - 7 * 864e5).all()).results;
   if (!rows.length) return;
   const cg = await chatgptReady(env), cat = catalogFor(cfg);
@@ -386,21 +398,19 @@ async function repair(env, site, beat) {
       problems: rep.missing.map(k => `param "${k}" no longer finds a value on the current page; read it another way and keep the event "${row.event}"`) };
     let a;
     try { a = await (cg ? askChatGPT(env, SYSTEM(cat), input) : ask(env, SYSTEM(cat), input)); }
-    catch (e) { if (e.bad) a = null; else throw e; }   // fallo del proveedor: se reintenta en la siguiente pasada
+    catch (e) {
+      if (ACCESS.test(e.message)) throw e;
+      trace('reparar', site.id, e);
+      if (!e.bad && !CONTENT.test(e.message)) { await db.prepare("update ai_state set v=json_set(v,'$.tried',?) where k=?").bind(Date.now(), row.k).run(); continue; }   // primero las que aún no se han intentado
+    }
     // Se vuelve a contar desde cero: solo se pide otra si los fallos siguen.
     await db.prepare("update ai_state set v=json_set(v,'$.asked',?,'$.n',0) where k=?").bind(now, row.k).run();
     if (a?.event !== row.event || !cat.events[row.event]) continue;
-    const params = enforce(row.event, cleanParams(fixParams(shapeItems(row.event, normParams(a.params)), ctx), cfg.currency, seenTexts(ctx, out)), cat);
+    const next = enforce(row.event, cleanParams(fixParams(shapeItems(row.event, normParams(a.params)), ctx), cfg.currency, seenTexts(ctx, out)), cat);
+    const params = { ...next, ...old, ...Object.fromEntries(rep.missing.filter(k => next[k]).map(k => [k, next[k]])) };   // solo cambia lo que fallaba
     if (rep.missing.some(k => !params[k] || JSON.stringify(params[k]) === JSON.stringify(old[k]))) continue;   // no arregla lo que falla
     const review = JSON.stringify({ event: row.event, params, conversion: cat.events[row.event].conversion === true, reason: 'La receta activa dejó de leer: ' + rep.missing.join(', ') + '. Elige si usas la nueva.' });
-    // Si otros elementos comparten la receta, este pasa a tener su copia: la decisión solo le afecta a él.
-    const shared = await db.prepare('select 1 from elements where recipe_id=? and not (site=? and fp=?) limit 1').bind(row.id, site.id, row.fp).first();
-    let rid = row.id;
-    if (shared) {
-      rid = (await db.prepare('insert into recipes(site,event,kind,params,confidence,reason,sensitive,created_by,updated_at,confirm,approved_how) select site,event,kind,params,confidence,reason,sensitive,created_by,?,confirm,approved_how from recipes where id=?').bind(now, row.id).run()).meta.last_row_id;
-      await db.prepare('update elements set recipe_id=? where site=? and fp=? and recipe_id=?').bind(rid, site.id, row.fp, row.id).run();
-    }
-    await db.prepare('update recipes set review=? where id=?').bind(review, rid).run();
+    await db.prepare('update recipes set review=? where id=?').bind(review, await ownRecipe(db, site.id, row.fp, row.id)).run();
     await logc(db, site.id, row.fp, row.event, 'receta nueva por revisar', 'dejó de leer: ' + rep.missing.join(', '));
   }
 }

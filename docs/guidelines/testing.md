@@ -7,7 +7,7 @@ Qué se prueba en este proyecto y cómo.
 <!-- Qué lleva prueba siempre (lógica de negocio, rutas de la API) y qué no (código generado, configuración). -->
 Siempre: la lectura de valores (números, datos personales, identificadores), las rutas del Worker, la clasificación y lo que el script deja en el `dataLayer`, comprobado con su contenido exacto. No llevan prueba la configuración ni los scripts de `scripts/`.
 
-`npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`.
+`npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`. Para repetir las del navegador en Firefox o en el motor de Safari: `npx playwright install firefox webkit` y `npm test` con la variable `BROWSER` en `firefox` o `webkit`.
 
 Para probar a mano:
 
@@ -23,7 +23,7 @@ Para probar a mano:
 |---|---|---|
 | Lógica del catálogo y de las páginas | `tests/catalog.test.js` | `node:test` |
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
-| Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium) |
+| Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
 
 Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script y `shop.js` tiene piezas de tienda.

@@ -4,7 +4,7 @@ var S=document.currentScript||document.querySelector('script[src*="argoz.js"]');
 var O=new URL(S.src).origin,SITE=S.getAttribute('data-site')||'demo',
 DBG=(function(){try{var m=location.search.match(/argoz_debug(=(\w*))?/);if(m){if(m[2]==='0')sessionStorage.removeItem('az_dbg');else sessionStorage.setItem('az_dbg','1')}return sessionStorage.getItem('az_dbg')==='1'}catch(e){return /argoz_debug/.test(location.search)}})(),   /* el debug se mantiene en la sesión; ?argoz_debug=0 lo apaga */
 ok=S.getAttribute('data-consent')!=='wait',
-R={recipes:{},saturated:[],config:{}},SAT={},pend={},fires={},unres={},steps=[],seen={},net=[],inv=null,sent=0,dirty=0,LAST=null;
+R={recipes:{},saturated:[],config:{}},SAT={},pend={},fires={},cover={},unres={},steps=[],seen={},net=[],inv=null,sent=0,dirty=0,LAST=null;
 var INST=window.__argoz=window.__argoz||{};if(INST[SITE])return;INST[SITE]=1;   // instalado dos veces (GTM y HTML): solo trabaja el primero
 var log=function(){DBG&&console.log.apply(console,['[argoz]'].concat([].slice.call(arguments)))};
 // Panel de depuración: vive en argoz-debug.js y solo se carga con ?argoz_debug=1 (no pesa para los visitantes).
@@ -14,18 +14,19 @@ function panel(label,obj,bad,note){if(!DBG)return;if(PAPI)PAPI.add(label,obj,bad
 if(DBG){try{var ds=document.createElement('script');ds.src=O+'/argoz-debug.js';ds.async=true;ds.onload=function(){if(!window.__argozDebug)return;PAPI=window.__argozDebug(function(h){PN=h});PQ.forEach(function(x){PAPI.add.apply(null,x)});PQ=[]};(document.head||document.documentElement).appendChild(ds)}catch(e){}}
 window.dataLayer=window.dataLayer||[];
 // Eventos que el sitio ya envía al dataLayer (GTM, plugins): solo el nombre, para avisar de duplicados en el dashboard.
-var SITEEV={},SITESIG={},ARGLAST={},SITENEW=[],OWNSET=typeof WeakSet!=='undefined'?new WeakSet():null,DLI=0,DLX=null,CST=null;   // DLX: último elemento revisado (GTM recorta el dataLayer y mueve los índices). CST: último consentimiento visto
+var SITEEV={},SITESIG={},ARGLAST={},SITENEW=[],OWNSET=typeof WeakSet!=='undefined'?new WeakSet():null,DLI=0,DLX=null,CST=null,REG=0;   // DLX: último elemento revisado (GTM recorta el dataLayer y mueve los índices). CST: último consentimiento visto. REG: solo hay valores por defecto con reglas por región, y no se sabe cuál es la del visitante
 function dlName(x){try{if(!x||typeof x!=='object')return null;if(x[0]==='event'&&typeof x[1]==='string')return x[1];var e=x.event;return typeof e==='string'&&!/^gtm\./.test(e)?e:null}catch(e){return null}}
 // Estructura de un evento = nombres de sus parámetros (nunca valores), sin el envoltorio (ecommerce / event_data).
 function dlKeys(x){try{var o=x[0]==='event'?(x[2]||{}):x,src=o.ecommerce&&typeof o.ecommerce==='object'?o.ecommerce:o.event_data&&typeof o.event_data==='object'?o.event_data:o,k=[];for(var p in src)if(p!=='event'&&p!=='event_name'&&p!=='source'&&p.indexOf('gtm.')!==0)k.push(p);return k.sort()}catch(e){return[]}}
 function argKeys(d){return Object.keys(d||{}).filter(function(k){return k!=='source'}).sort()}
-function dlScan(){try{var dl=window.dataLayer;if(DLI&&dl[DLI-1]!==DLX)DLI=dl.lastIndexOf(DLX)+1;while(DLI<dl.length){var x=DLX=dl[DLI++];if(x&&x[0]==='consent'&&x[2]&&x[2].analytics_storage)CST=x[2].analytics_storage==='granted';if(OWNSET&&x&&typeof x==='object'&&OWNSET.has(x))continue;var n=dlName(x);if(!n||n.length>60)continue;var ks=dlKeys(x),sig=n+'|'+ks.join(',');
+function dlScan(){try{var dl=window.dataLayer;if(DLI&&dl[DLI-1]!==DLX)DLI=dl.lastIndexOf(DLX)+1;while(DLI<dl.length){var x=DLX=dl[DLI++];if(x&&x[0]==='consent'&&x[2]&&x[2].analytics_storage){CST=x[2].analytics_storage==='granted';if(x[1]==='update')REG=0;else if(x[2].region)REG=1}if(OWNSET&&x&&typeof x==='object'&&OWNSET.has(x))continue;var n=dlName(x);if(!n||n.length>60)continue;var ks=dlKeys(x),sig=n+'|'+ks.join(',');
  SITESIG[n]={t:Date.now(),k:ks};if(!SITEEV[sig]){SITEEV[sig]=1;SITENEW.push({n:n,k:ks});dirty=1}
  if(REQ.hasOwnProperty(n)&&ADQ.length<50)ADQ.push({n:n,x:x});
  if(DBG){try{var cp={};if(x[0]==='event'){cp.event=x[1];if(x[2]&&typeof x[2]==='object')for(var kk in x[2])cp[kk]=x[2][kk]}else for(var kk2 in x)if(kk2.indexOf('gtm.')!==0)cp[kk2]=x[kk2];
   var al=ARGLAST[n],late=al&&Date.now()-al.t<5000&&al.k.join()===ks.join();panel('sitio',JSON.parse(JSON.stringify(cp)),0,late?'Argoz también lo envió hace un momento: llegó duplicado. Descártalo en el dashboard.':'')}catch(er){}}}}catch(e){}}
 // Protección: si el sitio acaba de enviar el mismo evento con la misma estructura, Argoz no envía el suyo (opción dedupe_site, activa por defecto).
-function siteDup(names,data){if((R.config||{}).dedupe_site===false)return false;dlScan();for(var i=0;i<names.length;i++){var sg=SITESIG[names[i]];if(sg&&Date.now()-sg.t<3000&&(adopt()||sg.k.join()===argKeys(data).join()))return true}return false}
+// since (solo "adopt"): desde cuándo cuenta lo que envió el sitio.
+function siteDup(names,data,since){if((R.config||{}).dedupe_site===false)return false;dlScan();for(var i=0;i<names.length;i++){var sg=SITESIG[names[i]];if(sg&&(adopt()?sg.t>=since:Date.now()-sg.t<3000&&sg.k.join()===argKeys(data).join()))return true}return false}
 // Política "adopt": manda el evento del sitio, aunque lleve otros parámetros. Argoz espera un momento antes de enviar el suyo, por si el
 // del sitio llega después, y guarda lo que el sitio publica en la memoria del embudo para completar los pasos siguientes.
 var ADQ=[],DEF=[];
@@ -33,17 +34,17 @@ function adopt(){return(R.config||{}).duplicate_policy==='adopt'&&!!OWNSET}
 function adopted(){dlScan();if(!ok||!RDY)return;var l=ADQ;ADQ=[];if(adopt())l.forEach(function(a){try{var al=ARGLAST[a.n];if(al&&Date.now()-al.t<5000)return;
  var x=a.x[0]==='event'?a.x[2]||{}:a.x,src=isO(x.ecommerce)?x.ecommerce:isO(x.event_data)?x.event_data:x,d={};
  for(var k in src){if(k==='event'||SENSN.test(k)||k.indexOf('gtm.')===0)continue;var v=tidy(k,deep(src[k],k,0));if(k==='items'&&Array.isArray(v))v=v.filter(isO).map(function(i){for(var j in i)i[j]=tidy(j,i[j]);return i});if(v!=null)d[k]=v}
- remember(a.n,d)}catch(e){}})}
-setInterval(adopted,2000);window.addEventListener('pagehide',function(){DEF.slice().forEach(function(f){f()});adopted()});
+ if(d.transaction_id!=null&&consent())dupTx(a.n,d);remember(a.n,d)}catch(e){}})}   // su compra queda anotada: Argoz no la repite
+setInterval(adopted,2000);window.addEventListener('pagehide',function(){if(HOLD)release();DEF.slice().forEach(function(f){f()});adopted()});
 // Consentimiento: Consent Mode de Google y CMPs comunes. Sin consentimiento de analítica no se guarda memoria del embudo ni se
 // envían muestras de valores (los pushes al dataLayer siguen: GTM aplica el consentimiento a sus etiquetas).
 // data-consent="strict" (o la opción del dashboard): si no se reconoce el estado, se asume que NO hay consentimiento.
 // cmp: true/false si el sitio dice su estado; null si no se reconoce ninguno.
-function cmp(){dlScan();var st=CST;
+function cmp(){dlScan();var st=REG?null:CST;   // con reglas por región no se sabe cuál es la del visitante hasta que responde
  if(st===null&&typeof window.OnetrustActiveGroups==='string')st=/,C0002,/.test(','+window.OnetrustActiveGroups+',');
  if(st===null&&window.Cookiebot&&window.Cookiebot.consent)st=!!window.Cookiebot.consent.statistics;
  if(st===null&&window.CookieConsent&&window.CookieConsent.consent)st=!!window.CookieConsent.consent.statistics;return st}
-function consent(){try{var st=cmp();if(st!==null)return st;return !(S.getAttribute('data-consent')==='strict'||(R.config&&R.config.consent==='strict'))}catch(e){return true}}
+function consent(){try{var st=cmp();if(st!==null)return st;return !(REG||S.getAttribute('data-consent')==='strict'||(R.config&&R.config.consent==='strict'))}catch(e){return true}}
 function start(){if(!ok){ok=true;onRoute()}}   // la página ya cargada también cuenta
 window.addEventListener('argoz:consent',start);
 // data-consent="wait": empieza cuando el gestor de consentimiento del sitio acepta la analítica, o con argoz:consent.
@@ -120,8 +121,8 @@ function check(m,p,s){var now=Date.now(),used={},hit=[],good=s>=200&&s<300;
   used[w.fp]=1;hit.push(w);return false});
  hit.forEach(function(w){
  if(!(s>=200&&s<300)){log('no emitido: la petición falló',s);panel('push',{no_emitido:w.obj.event_name||w.obj.event,estado:s},1,'la petición falló');return}
- if(!w.c.ok)return emit(w.fp,w.re?w.re():w.obj,w.ev,w.data);
- TXTW++;var n=0,iv=setInterval(function(){if(freshHit(w.c.ok,w.t)||hits(w.c.ok)>w.base){clearInterval(iv);TXTW--;emit(w.fp,w.re?w.re():w.obj,w.ev,w.data)}else if(++n>25){clearInterval(iv);TXTW--;log('no emitido: respuesta 2xx pero sin mensaje de éxito');panel('push',{no_emitido:w.obj.event_name||w.obj.event,motivo:'sin mensaje de éxito'},1,'sin confirmación visible')}},150)})}
+ if(!w.c.ok)return emit(w.fp,w.re?w.re():w.obj,w.ev,w.data,w.since);
+ TXTW++;var n=0,iv=setInterval(function(){if(freshHit(w.c.ok,w.t)||hits(w.c.ok)>w.base){clearInterval(iv);TXTW--;emit(w.fp,w.re?w.re():w.obj,w.ev,w.data,w.since)}else if(++n>25){clearInterval(iv);TXTW--;log('no emitido: respuesta 2xx pero sin mensaje de éxito');panel('push',{no_emitido:w.obj.event_name||w.obj.event,motivo:'sin mensaje de éxito'},1,'sin confirmación visible')}},150)})}
 // ---- memoria del embudo (solo en el navegador del visitante, sessionStorage; nunca se envía a Argoz) ----
 // Guarda los últimos valores de cada parámetro de ecommerce y el carrito acumulado con los add_to_cart.
 // Si a un paso posterior (begin_checkout, view_cart, purchase…) le falta un dato obligatorio en su página, se completa desde aquí.
@@ -166,13 +167,14 @@ function sample(fp,data){if(!consent())return;try{var v=VALS[fp]||(VALS[fp]={}),
 // Compras duplicadas: cada transaction_id (o, si no hay, total + productos + día) se envía una sola vez en este navegador.
 function dupTx(ev,data){if(!/^(purchase|refund)$/.test(ev))return false;try{var k=ev+'|'+(data.transaction_id!=null?'t:'+data.transaction_id:'h:'+hash(JSON.stringify([data.value,(data.items||[]).map(function(i){return i.item_name||i.item_id}),new Date().toISOString().slice(0,10)]))),L=JSON.parse(localStorage.getItem('az_tx_'+SITE)||'[]');
  if(L.indexOf(k)>=0)return true;L.push(k);localStorage.setItem('az_tx_'+SITE,JSON.stringify(L.slice(-50)))}catch(e){}return false}
-function emit(fp,obj,ev,data){if(!put({obj:obj,ev:ev,data:data}))return;sample(fp,data);fires[fp]=(fires[fp]||0)+1;dirty=1}
-// Un evento va al dataLayer de esta página o, en un iframe propio conectado, al de la página que lo contiene.
-function put(m){if(HOLD){HOLD.push(m);return true}if(BR){say(window.parent,BR,{t:'push',obj:m.obj,ev:m.ev,data:m.data});remember(m.ev,m.data);return true}
- if(!adopt())return land(m.obj,m.ev,m.data);
- var f=function(){var i=DEF.indexOf(f);if(i<0)return;DEF.splice(i,1);land(m.obj,m.ev,m.data)};DEF.push(f);setTimeout(f,1500);return true}
-function land(obj,ev,data){var cfg=R.config||{};if(siteDup([ev,obj.event_name].filter(Boolean),data)){panel('push',{no_emitido:ev,motivo:'el sitio ya lo envió'},1);log('el sitio ya lo envió, no se duplica',ev);return false}if(dupTx(ev,data)){panel('push',{no_emitido:ev,motivo:'ya se había enviado'},1);log('duplicada, no se envía',ev);return false}if(OWNSET)OWNSET.add(obj);remember(ev,data);log('push',obj);panel('push',obj);dataLayer.push(obj);ARGLAST[ev]={t:Date.now(),k:argKeys(data)};if(obj.event_name)ARGLAST[obj.event_name]=ARGLAST[ev];
- if(cfg.clear_after&&cfg.clear_after.length){var c={};cfg.clear_after.forEach(function(x){c[x]=null});if(OWNSET)OWNSET.add(c);dataLayer.push(c)}return true}
+function emit(fp,obj,ev,data,since){put({fp:fp,obj:obj,ev:ev,data:data,since:since})}
+// Un evento va al dataLayer de esta página o, en un iframe propio conectado, al de la página que lo contiene. Se cuenta donde se envía.
+function put(m){if(HOLD)return HOLD.push(m);if(!adopt())return land(m);
+ var f=function(){var i=DEF.indexOf(f);if(i<0)return;DEF.splice(i,1);land(m)};DEF.push(f);setTimeout(f,1500)}
+function land(m){var cfg=R.config||{},obj=m.obj,ev=m.ev,data=m.data,fp=m.fp;if(siteDup([ev,obj.event_name].filter(Boolean),data,m.since)){cover[fp]=(cover[fp]||0)+1;dirty=1;panel('push',{no_emitido:ev,motivo:'el sitio ya lo envió'},1);return log('el sitio ya lo envió, no se duplica',ev)}
+ if(BR){say(window.parent,BR,{t:'push',fp:fp,obj:obj,ev:ev,data:data,since:m.since});return remember(ev,data)}
+ if(dupTx(ev,data)){panel('push',{no_emitido:ev,motivo:'ya se había enviado'},1);return log('duplicada, no se envía',ev)}if(OWNSET)OWNSET.add(obj);remember(ev,data);sample(fp,data);fires[fp]=(fires[fp]||0)+1;dirty=1;log('push',obj);panel('push',obj);dataLayer.push(obj);ARGLAST[ev]={t:Date.now(),k:argKeys(data)};if(obj.event_name)ARGLAST[obj.event_name]=ARGLAST[ev];
+ if(cfg.clear_after&&cfg.clear_after.length){var c={};cfg.clear_after.forEach(function(x){c[x]=null});if(OWNSET)OWNSET.add(c);dataLayer.push(c)}}
 var NAVT='navigate';try{NAVT=performance.getEntriesByType('navigation')[0].type||'navigate'}catch(e){}   // navigate | reload | back_forward
 var _f=window.fetch;if(_f)window.fetch=function(i,o){var m=(o&&o.method)||(i&&i.method)||'GET',u=(i&&i.url)||i;return _f.apply(this,arguments).then(function(r){rec(m,u,r.status);return r},function(e){rec(m,u,0);throw e})};
 var _o=XMLHttpRequest.prototype.open,_s=XMLHttpRequest.prototype.send;
@@ -271,17 +273,24 @@ var MSG=[],BR=null,HOLD=null,HI=0,KIDS=[],FRAMED=window.parent!==window;   // BR
 function allowed(o){return((R.config||{}).allowed_frame_origins||[]).indexOf(o)>=0}
 function say(w,o,m){m.__argoz=SITE;try{w.postMessage(m,o)}catch(e){}}
 // Iframe propio con este mismo script: comparte la sesión de la página que lo contiene y le entrega sus eventos. Los dos lados comprueban
-// el origen del otro, así que ambos deben estar en la lista. Si nadie contesta en 10 s, los eventos se quedan en el iframe.
+// el origen del otro, así que ambos deben estar en la lista. Si nadie contesta en 10 s (o el iframe se
+// cierra antes), los eventos se quedan en el iframe; sigue llamando por si la página acepta el consentimiento más tarde.
 function hello(){if(HI||!FRAMED||!((R.config||{}).allowed_frame_origins||[]).length)return;HI=1;HOLD=[];var n=0;
- (function go(){if(!HOLD)return;if(n++>=20)return release();say(window.parent,'*',{t:'hi'});setTimeout(go,500)})()}
+ (function go(){if(BR)return;if(++n===20)release();say(window.parent,'*',{t:'hi'});setTimeout(go,n<20?500:5000)})()}
 function release(){var h=HOLD||[];HOLD=null;h.forEach(put)}
 function bridge(e){var d=e.data;if(!isO(d)||typeof d.__argoz!=='string')return false;if(d.__argoz!==SITE||!allowed(e.origin))return true;
- if(FRAMED&&e.source===window.parent){if(d.t==='sid'&&HOLD&&typeof d.sid==='string'){BR=e.origin;sid=d.sid.slice(0,40);cnt=Math.max(cnt,Math.floor(+d.n)||0);release()}else if(BR&&d.t==='n')cnt=Math.max(cnt,Math.floor(+d.n)||0);return true}
- if(!ok||!e.source||e.source.parent!==window)return true;
- if(d.t==='hi'){if(!KIDS.some(function(k){return k.w===e.source}))KIDS.push({w:e.source,o:e.origin});say(e.source,e.origin,{t:'sid',sid:sid,n:cnt})}else if(d.t==='n')cnt=Math.max(cnt,Math.floor(+d.n)||0);
- else if(d.t==='push'&&isO(d.obj)&&typeof d.obj.event==='string'&&typeof d.ev==='string')put({obj:d.obj,ev:d.ev,data:isO(d.data)?d.data:{}});
+ if(FRAMED&&e.source===window.parent){if(d.t==='sid'&&!BR&&HI&&typeof d.sid==='string'){BR=e.origin;sid=d.sid.slice(0,40);cnt=Math.max(cnt,Math.floor(+d.n)||0);release()}else if(BR&&d.t==='who')say(window.parent,BR,{t:'hi'});else if(BR&&(d.t==='n'||d.t==='sid'))cnt=Math.max(cnt,Math.floor(+d.n)||0);return true}
+ // Si el iframe ya se cerró al llegar su mensaje, source viene vacío: vale solo para eventos de un iframe que estaba conectado.
+ if(!ok||(e.source?e.source.parent!==window:d.t!=='push'||!KIDS.some(function(k){return k.o===e.origin})))return true;
+ if(d.t==='hi'){unkid(e.source);KIDS.push({w:e.source,o:e.origin});say(e.source,e.origin,{t:'sid',sid:sid,n:cnt})}else if(d.t==='n')cnt=Math.max(cnt,Math.floor(+d.n)||0);
+ else if(d.t==='push'&&isO(d.obj)&&typeof d.obj.event==='string'&&typeof d.ev==='string'&&/^[a-z0-9]{1,16}$/.test(d.fp))land({fp:d.fp,obj:d.obj,ev:d.ev,data:isO(d.data)?d.data:{},since:isFinite(d.since)&&d.since!==null?+d.since:Date.now()-3000});   // el iframe ya esperó
  return true}
-window.addEventListener('message',function(e){try{if(e.source===window||bridge(e))return;var h='';try{h=new URL(e.origin).host}catch(x){}var d=e.data,sh=null;if(typeof d==='string'){try{d=JSON.parse(d)}catch(x){sh=word(d)&&/[a-z][A-Z]|[_:.-]/.test(d)?d:'texto'}}if(d&&typeof d==='object'){MSG.push({o:e.origin,d:d});if(MSG.length>20)MSG.shift()}EXT.push({k:'mensaje',h:h,s:sh||mshape(d,0),t:Date.now()});if(EXT.length>30)EXT.shift()}catch(x){}});
+function unkid(w){var n=KIDS.length;KIDS=KIDS.filter(function(k){return k.w!==w});return KIDS.length<n}
+// Un iframe conectado que carga otra página puede haber cambiado de dominio: se olvida y, si sigue siendo Argoz, contesta y vuelve a conectar.
+document.addEventListener('load',function(e){try{var w=e.target&&e.target.contentWindow;if(w&&unkid(w))say(w,'*',{t:'who'})}catch(x){}},true);
+// Mensajes recientes, en memoria. Hasta conocer los orígenes permitidos se guardan todos, con un máximo por origen para que uno no borre a otro.
+function keep(o,d){if(RDY){if(!allowed(o))return;MSG=MSG.filter(function(x){return allowed(x.o)})}var s=MSG.filter(function(x){return x.o===o});if(s.length>=20)MSG.splice(MSG.indexOf(s[0]),1);MSG.push({o:o,d:d});if(MSG.length>200)MSG.shift()}
+window.addEventListener('message',function(e){try{if(e.source===window||bridge(e))return;var h='';try{h=new URL(e.origin).host}catch(x){}var d=e.data,sh=null;if(typeof d==='string'){try{d=JSON.parse(d)}catch(x){sh=word(d)&&/[a-z][A-Z]|[_:.-]/.test(d)?d:'texto'}}if(d&&typeof d==='object')keep(e.origin,d);EXT.push({k:'mensaje',h:h,s:sh||mshape(d,0),t:Date.now()});if(EXT.length>30)EXT.shift()}catch(x){}});
 (function(){var wo=window.open;if(!wo)return;window.open=function(u){try{var h=new URL(u,location.href).host;if(h&&h!==location.host)EXT.push({k:'ventana',h:h,t:Date.now(),fp:LASTFP})}catch(e){}return wo.apply(this,arguments)}})();
 var LASTFP=null;   // huella de la última acción (para asociarle lo que pasa al volver de una ventana emergente)
 window.addEventListener('focus',function(){var p=EXT.filter(function(x){return x.k==='ventana'&&!x.back&&Date.now()-x.t<600000}).pop();if(!p)return;p.back=1;EXT.push({k:'vuelve de ventana',h:p.h,t:Date.now()});
@@ -359,14 +368,16 @@ function fill(t,m){if(typeof t==='string')return t in m?m[t]:t;var o={};for(var 
 // via: en páginas, si se llegó tras una acción (o desde otro sitio) y no por recarga/visita directa.
 // later: en páginas, qué hacer si falta un obligatorio (el contenido puede pintarse después) en vez de darlo ya por no resuelto.
 // ctx: contexto actual del elemento o la página, para el aviso de una receta que ya no lee un dato obligatorio.
-function fire(fp,r,el,via,later,ctx){if(!ok)return;adopted();EL=el||null;var data={},k=0,cfg=R.config||{};
+function fire(fp,r,el,via,later,ctx){if(!ok)return;adopted();var since=Date.now()-3000;if(ctx&&ctx.tag==='route')since=Math.min(since,PGT);   // evento de página: cuenta todo lo enviado desde que empezó
+ EL=el||null;var data={},k=0,cfg=R.config||{};
  for(var name in r.params){var v=tidy(name,resolve(r.params[name],name));if(v==null||(Array.isArray(v)&&!v.length))continue;if(name.length<=40&&k++<25)data[name]=v}
  var K=REQ[r.event]?'ecommerce':r.kind;   // un evento del esquema de ecommerce siempre sale con el envoltorio de ecommerce
  // Eventos de producto (GA4): value = suma de precio × cantidad de los items. En carrito/checkout/compra manda el total de la página
  // (puede incluir envío, impuestos o descuentos), así que ahí no se toca.
  if(/^(add_to_cart|remove_from_cart|view_item|select_item|add_to_wishlist|remove_from_wishlist)$/.test(r.event)&&data.items&&data.items.length){var sv=sum(data.items.map(function(i){return{price:i.price,quantity:i.quantity||1}}));if(sv!=null)data.value=sv}
  if(data.items&&data.items.length)data.items=data.items.filter(function(i){return i&&(i.item_id!=null||i.item_name!=null)});   // GA4: cada item con item_id o item_name
- if(REQ[r.event]){var mfilled=mfill(r.event,data),miss=REQ[r.event].filter(function(f){return data[f]==null});if(miss.length){if(later)return later();if(!r.preview){unres[fp]=(unres[fp]||0)+1;dirty=1;report(fp,miss,ctx)}panel(r.preview?'simulación':'push',{no_emitido:r.out||r.event,faltan:miss},1);return log('no emitido, faltan:',miss)}}
+ if(LATER.test(r.event)&&DEF.length)DEF.slice().forEach(function(f){f()});   // el paso anterior, aún en espera, completa este
+ if(REQ[r.event]){var mfilled=mfill(r.event,data),miss=REQ[r.event].filter(function(f){return data[f]==null});if(miss.length){if(later)return later();if(!r.preview){unres[fp]=(unres[fp]||0)+1;dirty=1;if(consent()||!LATER.test(r.event))report(fp,miss,ctx)}panel(r.preview?'simulación':'push',{no_emitido:r.out||r.event,faltan:miss},1);return log('no emitido, faltan:',miss)}}
  else if(cfg.source)data.source=cfg.source;
  var en=r.out||r.event;if(en.length>40){if(!r.preview){unres[fp]=(unres[fp]||0)+1;dirty=1}panel('push',{no_emitido:en,motivo:'nombre de más de 40 caracteres (límite de GA4)'},1);return}
  var cut100=function(o){for(var x in o){if(typeof o[x]==='string'&&o[x].length>100){o[x]=o[x].slice(0,100);log('recortado a 100 caracteres (GA4):',x)}}};cut100(data);if(data.items){data.items=data.items.slice(0,200);data.items.forEach(cut100)}
@@ -375,8 +386,8 @@ function fire(fp,r,el,via,later,ctx){if(!ok)return;adopted();EL=el||null;var dat
  if(mfilled&&mfilled.length)note=(note?note+' · ':'')+'Completado con pasos anteriores: '+mfilled.join(', ');
  if(r.preview){log('simulación (propuesto, sin enviar)',obj,note);return panel('simulación',obj,0,note)}   // solo debug: no toca el dataLayer
  if(cf&&cf.from&&!via){log('no emitido: recarga o visita directa',obj);return panel('push',{no_emitido:obj.event_name||obj.event,motivo:'recarga o visita directa'},1)}
- if(cf&&cf.p){WAIT.push({fp:fp,obj:obj,ev:r.event,data:data,re:function(){var e0=EL,add=0;EL=el||null;try{for(var nm in r.params)if(data[nm]==null){var v2=tidy(nm,resolve(r.params[nm],nm));if(v2!=null&&!(Array.isArray(v2)&&!v2.length)){data[nm]=v2;add=1}}}catch(e){}EL=e0;if(add)log('leídos al confirmar:',data);return add?fill(tpl,{'{{event}}':r.out||r.event,'{{params}}':data,'{{ecommerce}}':data}):obj},c:cf,t:Date.now(),base:cf.ok?hits(cf.ok):0});log('esperando confirmación',cf);return panel('espera',obj,0,note)}
- emit(fp,obj,r.event,data)}
+ if(cf&&cf.p){WAIT.push({since:since,fp:fp,obj:obj,ev:r.event,data:data,re:function(){var e0=EL,add=0;EL=el||null;try{for(var nm in r.params)if(data[nm]==null){var v2=tidy(nm,resolve(r.params[nm],nm));if(v2!=null&&!(Array.isArray(v2)&&!v2.length)){data[nm]=v2;add=1}}}catch(e){}EL=e0;if(add)log('leídos al confirmar:',data);return add?fill(tpl,{'{{event}}':r.out||r.event,'{{params}}':data,'{{ecommerce}}':data}):obj},c:cf,t:Date.now(),base:cf.ok?hits(cf.ok):0});log('esperando confirmación',cf);return panel('espera',obj,0,note)}
+ emit(fp,obj,r.event,data,since)}
 // ---- seguimiento y envío por lotes (un paquete por sesión) ----
 // more=1: solo añade el resultado a una acción ya registrada (no cuenta un paso nuevo)
 function track(fp,c,o,more){if(!more){cnt++;try{sessionStorage.setItem('az_n',cnt)}catch(e){}if(BR)say(window.parent,BR,{t:'n',n:cnt});KIDS.forEach(function(k){say(k.w,k.o,{t:'n',n:cnt})});steps.push({fp:fp,n:cnt});if(steps.length>100)steps.shift()}dirty=1;
@@ -394,10 +405,10 @@ function drain(bye){while(Q.length){var sentB=false;try{sentB=!!navigator.sendBe
  if(Q.length&&!FLY){var b=FLY=Q.shift(),back=function(){FLY=null;Q.unshift(b);qsave()};
   try{_f.call(window,O+'/collect',{method:'POST',keepalive:!!bye||document.visibilityState==='hidden',headers:{'content-type':'text/plain'},body:b}).then(function(r){if(r.status>=500||r.status===429)return back();FLY=null;qsave();if(Q.length)drain()},back)}catch(e){back()}}
  qsave()}
-function flush(bye){if(!ok||!dirty&&!Q.length)return;if(INTERNAL||BOT){dirty=0;pend={};fires={};unres={};steps=[];VALS={};PRES=[];SITENEW=[];return}
- if(dirty){var items=Object.keys(pend).map(function(k){return pend[k]}),p={site:SITE,sid:sid,items:[],fires:fires,unresolved:unres,steps:steps};if(!sent&&inv)p.inv=inv;if(Object.keys(VALS).length)p.vals=VALS;if(SITENEW.length)p.dl=SITENEW;if(PRES.length)p.pres=PRES;
+function flush(bye){if(!ok||!dirty&&!Q.length)return;if(INTERNAL||BOT){dirty=0;pend={};fires={};cover={};unres={};steps=[];VALS={};PRES=[];SITENEW=[];return}
+ if(dirty){var items=Object.keys(pend).map(function(k){return pend[k]}),p={site:SITE,sid:sid,items:[],fires:fires,unresolved:unres,steps:steps};if(!sent&&inv)p.inv=inv;if(Object.keys(VALS).length)p.vals=VALS;if(SITENEW.length)p.dl=SITENEW;if(PRES.length)p.pres=PRES;if(Object.keys(cover).length)p.covered=cover;
   var size=new Blob([pack(p)]).size;items.forEach(function(it){var n=new Blob([pack(it)]).size+1;if(p.items.length&&size+n>MAXP){Q.push(pack(p));p={site:SITE,sid:sid,items:[],fires:{},unresolved:{},steps:[]};size=200}p.items.push(it);size+=n});Q.push(pack(p));
-  pend={};fires={};unres={};steps=[];VALS={};PRES=[];SITENEW=[];dirty=0;sent=1;log('enviado',items.length,'huellas')}
+  pend={};fires={};cover={};unres={};steps=[];VALS={};PRES=[];SITENEW=[];dirty=0;sent=1;log('enviado',items.length,'huellas')}
  drain(bye===true)}
 // Receta que ya no lee un dato obligatorio: se avisa una vez por sesión con el contexto actual, para que la IA proponga otra.
 function report(fp,miss,c){try{if(INTERNAL||BOT)return;var L=[];try{L=JSON.parse(sessionStorage.getItem('az_rep')||'[]')}catch(e){}if(!Array.isArray(L))L=[];if(REPD[fp]||L.indexOf(fp)>=0)return;REPD[fp]=1;L.push(fp);try{sessionStorage.setItem('az_rep',JSON.stringify(L))}catch(e){}
@@ -485,12 +496,14 @@ function watchLists(pg,n){try{if(pg!==PG||!('IntersectionObserver' in window))re
 function more(box,n0){try{var sent=n0,mo=LMO=new MutationObserver(function(){var r=findRows(),n=r.length;if(n>=sent+3&&r[0]&&r[0].parentElement===box){var from=sent;sent=n;ROWFROM=from;try{sig('list',box,n+' elementos','list|'+pkind(),{count:n})}finally{ROWFROM=0}}});mo.observe(box,{childList:true})}catch(e){}}
 // rutas (SPA y carga inicial). Contexto en bruto para que la IA decida si la página tiene valor (producto, confirmación, etc.)
 // Página actual: ruta, parámetros propios (no los de campaña) y #/ruta. Si no cambia, no es otra vista (replaceState del framework, anclas).
-var PG=null,RDY=0,OPEN=null,TRK=/^(argoz_|utm_|gclid|fbclid|gbraid|wbraid|msclkid|_gl)/;
+var PG=null,PGT=0,RDY=0,OPEN=null,TRK=/^(argoz_|utm_|gclid|fbclid|gbraid|wbraid|msclkid|_gl)/;
 function pkey(){var o=[];new URLSearchParams(location.search).forEach(function(v,k){if(!TRK.test(k))o.push(k+'='+v)});return location.pathname+'?'+o.join('&')+(/^#(\/|!)/.test(location.hash)?location.hash:'')}
+// PGT: cuándo empezó la página actual (0 en la carga inicial). Se anota en cada cambio de ruta, aunque Argoz aún no haya empezado.
+var PK=pkey();
 // OPEN: evento de página al que aún le falta un dato. Si se abandona la página, queda como no resuelto.
 function giveUp(){if(OPEN){unres[OPEN]=(unres[OPEN]||0)+1;OPEN=null;dirty=1}}
 function firePage(fp,r,via,pg,c){var n=0;(function go(){OPEN=null;fire(fp,r,null,via,n<3?function(){if(!r.preview)OPEN=fp;setTimeout(function(){if(pg===PG)go()},[500,1500,3000][n++])}:null,c)})()}
-function onRoute(){setTimeout(function(){if(!ok||!RDY||ign())return;var pg=pkey();if(pg===PG)return;giveUp();PG=pg;if(LIO)LIO.disconnect();if(LMO)LMO.disconnect();var h=q('h1'),og=q('meta[property="og:type"]'),
+function onRoute(){dlScan();var k=pkey();if(k!==PK){PK=k;PGT=Date.now()}setTimeout(function(){if(!ok||!RDY||ign())return;var pg=pkey();if(pg===PG)return;giveUp();PG=pg;if(LIO)LIO.disconnect();if(LMO)LMO.disconnect();var h=q('h1'),og=q('meta[property="og:type"]'),
  c={tag:'route',role:'',type:'',text:'',path:route(location.pathname),title:scrub(document.title).slice(0,60),heading:h?scrub(h.textContent.trim()).slice(0,60):'',
   types:ldTypes(),og:og&&og.content||'',from:LAST&&Date.now()-LAST.t<1800000?LAST.x:'',query:qnames(),view:pageView(),rows:rowsCtx(),currency:ldCur(),stores:stores()},fp=hash('route|'+c.path),
   via=!!c.from||(FIRST&&NAVT==='navigate'&&!!document.referrer);   // carga inicial: vale venir de otro sitio (p. ej. pasarela); recarga/atrás/directa: no

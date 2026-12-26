@@ -1,5 +1,5 @@
 // Un sitio de prueba en un navegador real: sirve páginas pequeñas y public/argoz.js desde otro origen, como en producción.
-import { chromium } from 'playwright';
+import * as playwright from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { h36 } from './worker.js';
@@ -21,7 +21,7 @@ export const routeFp = path => h36('route|' + path);
 export const C = value => ({ source: 'const', value });
 
 // Un solo navegador por archivo: se guarda la promesa para que las pruebas simultáneas no abran varios.
-let launching; export const launch = () => launching ||= chromium.launch();
+let launching; export const launch = () => launching ||= playwright[process.env.BROWSER || 'chromium'].launch();   // BROWSER: chromium, firefox o webkit
 export const close = async () => { if (launching) await (await launching).close(); };
 const listen = h => new Promise(r => { const s = createServer(h).listen(0, '127.0.0.1', () => r(s)); });
 const url = s => 'http://127.0.0.1:' + s.address().port;

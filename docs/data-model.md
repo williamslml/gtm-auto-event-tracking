@@ -20,7 +20,7 @@ erDiagram
 | Sitio | Identificador, nombre y configuración en JSON | `sites` |
 | Elemento | Huella, contexto, resultado, rutas, estado, valores vistos y salud | `elements` |
 | Receta | Evento, parámetros, confianza, confirmación y cómo se aprobó | `recipes` |
-| Estadística | Envíos y fallos por día y elemento | `stats` |
+| Estadística | Envíos, fallos y acciones que ya cubrió el sitio (`covered`), por día y elemento | `stats` |
 | Paso | Orden de las acciones dentro de una sesión | `steps` |
 | Cambio | Historial del plan de medición | `changes` |
 | Reparación | Huella anterior, nueva y similitud | `heal_log` |
