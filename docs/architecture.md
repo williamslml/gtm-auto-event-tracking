@@ -38,6 +38,29 @@ flowchart LR
   ai --> pages
   ai --> chatgpt
   ai --> catalog
+  ai --> llm["src/llm.js"]
+  ai --> recipe["src/recipe.js"]
+  ai --> similarity["src/similarity.js"]
+  ai --> examples["src/examples.js"]
+  ai --> templates["src/templates.js"]
+  ai --> repair["src/repair.js"]
+  ai --> conversion["src/conversion.js"]
+  ai --> store["src/store.js"]
+  llm --> chatgpt
+  llm --> prompt["src/prompt.js"]
+  prompt --> catalog
+  recipe --> catalog
+  examples --> pages
+  examples --> similarity
+  templates --> pages
+  templates --> store
+  repair --> pages
+  repair --> chatgpt
+  repair --> catalog
+  repair --> llm
+  repair --> recipe
+  repair --> store
+  conversion --> catalog
   schema --> sql["schema.sql"]
 ```
 
@@ -49,7 +72,16 @@ flowchart LR
 | `src/capture.js` | Capturas: permiso firmado y recepción de la imagen (`/capture`) |
 | `src/sites.js` | Configuración por defecto, lectura y alta de un sitio, nombres de salida |
 | `src/http.js` | Cabeceras, respuestas JSON, formatos que se validan y comparación de claves |
-| `src/ai.js` | Clasificación con IA, validación y reparación de recetas |
+| `src/ai.js` | Clasificación por lotes: bloqueo por sitio, herencia por similitud, propuesta de la IA con doble pasada y guardado |
+| `src/prompt.js` | Prompt del sistema que recibe la IA |
+| `src/llm.js` | Proveedor de IA: ChatGPT, API con clave o reglas de prueba (`AI_MOCK`) |
+| `src/recipe.js` | Recetas: normalización, validación (problemas que vuelven a la IA) y limpieza |
+| `src/similarity.js` | Palabras de un elemento y similitud entre elementos |
+| `src/examples.js` | Ejemplos: recetas aprobadas a mano parecidas al elemento |
+| `src/templates.js` | Plantillas de página (`/productos/:item`) |
+| `src/repair.js` | Reparación de recetas activas que dejan de leer un dato |
+| `src/conversion.js` | Confirmación de conversiones y regla contra duplicados |
+| `src/store.js` | Escrituras compartidas: configuración del sitio, historial y receta propia |
 | `src/chatgpt.js` | Sign in with ChatGPT y cifrado de sus tokens |
 | `src/pages.js` | Reglas por página (prioridad, vigilar, ignorar) con comodines |
 | `src/body.js` | Lectura con tope del cuerpo de las rutas públicas |

@@ -6,13 +6,14 @@ import { join } from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // Los módulos reales, sin empaquetar: el primero es la entrada.
-const MODULES = ['src/index.js', 'src/ai.js', 'src/chatgpt.js', 'src/pages.js', 'src/schema.js', 'src/catalog.js', 'src/body.js', 'src/http.js', 'src/sites.js', 'src/collect.js', 'src/capture.js', 'src/api.js', 'schema.sql']
+const MODULES = ['src/index.js', 'src/ai.js', 'src/chatgpt.js', 'src/pages.js', 'src/schema.js', 'src/catalog.js', 'src/body.js', 'src/http.js', 'src/sites.js', 'src/collect.js', 'src/capture.js', 'src/api.js',
+  'src/prompt.js', 'src/llm.js', 'src/recipe.js', 'src/similarity.js', 'src/examples.js', 'src/templates.js', 'src/repair.js', 'src/conversion.js', 'src/store.js', 'schema.sql']
   .map(f => ({ type: f.endsWith('.sql') ? 'Text' : 'ESModule', path: join(root, f), contents: readFileSync(join(root, f), 'utf8') }));
 export const TOKEN = 'clave-de-prueba';
 export const SITE = 'https://tienda.test';
 
-// Huella del script (djb2 con xor) para calcular la de una página: h36('route|/ruta').
-export const h36 = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+// Huella de una página, con la función real del Worker: h36('route|/ruta').
+export { h36 } from '../../src/templates.js';
 
 export const llm = o => Response.json({ choices: [{ message: { content: typeof o === 'string' ? o : JSON.stringify(o) } }] });
 

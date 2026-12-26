@@ -727,7 +727,13 @@ src/
   capture.js            # capturas
   sites.js              # sitios: configuración por defecto y nombres de salida
   http.js               # respuestas, formatos y comparación de claves
-  ai.js                 # clasificación con IA, validación, auto-reparación y reparación de recetas
+  ai.js                 # clasificación por lotes con la IA
+  prompt.js, llm.js     # prompt del sistema y proveedor de IA
+  recipe.js             # normalización, validación y limpieza de recetas
+  similarity.js, examples.js, templates.js   # similitud, ejemplos aprobados y plantillas de página
+  repair.js             # reparación de recetas activas
+  conversion.js         # confirmación de conversiones y duplicados
+  store.js              # escrituras compartidas
   chatgpt.js            # Sign in with ChatGPT y cifrado de sus tokens
   catalog.js            # catálogo de eventos y parámetros
   schema.js             # crea y actualiza la base sola
