@@ -27,6 +27,15 @@ flowchart LR
   index --> capture["src/capture.js"]
   index --> sites["src/sites.js"]
   index --> http["src/http.js"]
+  index --> alerts["src/alerts.js"]
+  api --> alerts
+  api --> health["src/health.js"]
+  alerts --> health
+  alerts --> seal["src/seal.js"]
+  alerts --> sites
+  alerts --> pages
+  health --> pages
+  chatgpt --> seal
   api --> ai
   api --> chatgpt
   api --> pages
@@ -93,6 +102,9 @@ flowchart LR
 | `src/pages.js` | Reglas por página (prioridad, vigilar, ignorar) con comodines |
 | `src/body.js` | Lectura con tope del cuerpo de las rutas públicas |
 | `src/catalog.js` | Catálogo de eventos y parámetros (estándar de GA4 y propios del sitio) |
+| `src/health.js` | Salud de cada evento activo: correcto, con problemas o caído |
+| `src/alerts.js` | Avisos por webhook cuando un evento cae |
+| `src/seal.js` | Cifrado de los secretos que se guardan en la base |
 | `src/schema.js` · `schema.sql` | Crea y actualiza la base sola |
 | `src/site/argoz.js` | Fuente del script que se instala en el sitio: observa, ejecuta recetas y envía al `dataLayer` |
 | `public/argoz.js` | El mismo script, minificado: es lo que se sirve. Lo genera `npm run build` desde `src/site/argoz.js`; no se edita a mano |

@@ -8,6 +8,7 @@ import { DEF, getSite, outName, policy } from './sites.js';
 import { collect, report } from './collect.js';
 import { captureIn } from './capture.js';
 import { api } from './api.js';
+import { notify } from './alerts.js';
 
 // preview=1 (modo debug del script): incluye también las propuestas no sensibles, marcadas para simular sin hacer push.
 async function recipesPayload(env, site, preview = false) {
@@ -116,11 +117,17 @@ export default {
       return;
     }
     await chatgpt.keepAlive(env); // renueva la sesión de ChatGPT aunque no haya nada que clasificar
-    for (const s of (await env.DB.prepare('select id from sites').all()).results)
-      try {
-        await classify(env, await getSite(env, s.id));
-      } catch (e) {
-        trace('cron', s.id, e);
-      } // un sitio que falla no detiene a los demás
+    for (const s of (await env.DB.prepare('select id from sites').all()).results) {
+      // Un sitio que falla no detiene a los demás, y un fallo de la IA no impide avisar de una caída.
+      for (const [at, task] of [
+        ['webhook', notify],
+        ['cron', classify]
+      ])
+        try {
+          await task(env, await getSite(env, s.id));
+        } catch (e) {
+          trace(at, s.id, e);
+        }
+    }
   }
 };

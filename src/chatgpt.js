@@ -2,6 +2,8 @@
 // Docs: https://developers.openai.com/siwc/token-sharing-open-source
 // OpenAI exige volver a http://127.0.0.1 (loopback). Como el Worker no puede escuchar ahí, el dashboard pide
 // pegar la dirección a la que volvió el navegador (la página no carga, pero la URL trae el código).
+import { b64u, seal, open } from './seal.js';
+
 const AUTH = 'https://auth.openai.com/api/accounts/authorize';
 const TOKEN = 'https://auth.openai.com/api/accounts/oauth/token';
 const REVOKE = 'https://auth.openai.com/api/accounts/oauth/revoke';
@@ -21,34 +23,12 @@ const DEAD = [
   'refresh_token_reused'
 ];
 
-const b64u = buf =>
-  btoa(String.fromCharCode(...new Uint8Array(buf)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
 const rand = (n = 32) => b64u(crypto.getRandomValues(new Uint8Array(n)));
 const get = async (env, k) => (await env.DB.prepare('select v from ai_state where k=?').bind(k).first())?.v ?? null;
 const put = (env, k, v) => env.DB.prepare('insert or replace into ai_state(k,v) values(?,?)').bind(k, v).run();
 const del = (env, k) => env.DB.prepare('delete from ai_state where k=?').bind(k).run();
 
-// ---- cifrado AES-GCM de los tokens de ChatGPT ----
-// Clave: el secreto opcional TOKEN_KEY (32 bytes en base64) o, si no existe, una derivada de ADMIN_TOKEN.
-// Si cambias ADMIN_TOKEN sin TOKEN_KEY, solo hay que volver a conectar ChatGPT.
-async function key(env) {
-  const raw = env.TOKEN_KEY
-    ? Uint8Array.from(atob(env.TOKEN_KEY), c => c.charCodeAt(0))
-    : new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('argoz-token-key|' + (env.ADMIN_TOKEN || 'local'))));
-  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-async function seal(env, obj) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(env), new TextEncoder().encode(JSON.stringify(obj)));
-  return b64u(iv) + '.' + b64u(ct);
-}
-async function open(env, s) {
-  const [iv, ct] = s.split('.').map(x => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await key(env), ct)));
-}
+// Los tokens se guardan cifrados (src/seal.js).
 const loadTok = async env => {
   const s = await get(env, 'cg:tokens');
   return s ? open(env, s) : null;

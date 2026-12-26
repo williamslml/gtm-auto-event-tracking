@@ -90,6 +90,10 @@ window.ArgozDemo = (function () {
       }
       return res(s.catalog || D.catalog);
     }
+    if (p === '/api/webhook') {
+      if (m === 'PUT') s.hook = b.url ? new URL(b.url).hostname : null;
+      return res({ host: s.hook || null, error: null });
+    }
     if (p === '/api/pages') {
       if (m === 'PUT') {
         s.pages.rules = b.rules || [];

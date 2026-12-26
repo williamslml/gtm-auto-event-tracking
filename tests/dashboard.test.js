@@ -20,15 +20,15 @@ const VIEWS = [
 
 // Huella del texto visible de cada vista, por sitio de la demo, en el orden de VIEWS.
 // Depende de public/demo-data.json y de la hora fija de la prueba: si los datos de ejemplo se regeneran
-// (`npm run demo:snapshot`), estas huellas se actualizan en ese mismo cambio. En ningún otro caso se tocan.
+// (`npm run demo:snapshot`) o cambia a propósito lo que se ve en una vista, sus huellas se actualizan en ese mismo cambio.
 const SNAPSHOT = {
-  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', 'e3842ca77641'],
-  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', 'd1590147c062'],
-  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', '15c426def4ef'],
-  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '3a09dff6495b'],
-  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '3374926ea077'],
-  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', '82523340b2e8'],
-  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', '8a94b20178f2']
+  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '2dd5d2a2aa97'],
+  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', '8c789e4e403c'],
+  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', 'c6a94e4f602c'],
+  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', 'c162a00ca0d5'],
+  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '3e45276fda0c'],
+  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', '1c1bb634a53f'],
+  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', '36d7acb49014']
 };
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -67,6 +67,24 @@ test('«Ver en el sitio» abre la página con el elemento marcado y el panel de 
     assert.equal(route.q.get('argoz_find'), null);
     assert.equal(route.q.get('argoz_debug'), '1');
   });
+});
+
+test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la dirección no se queda a la vista', async () => {
+  await demo(
+    async pg => {
+      await pg.click('button[onclick^="saveHook($"]');
+      await pg.locator('#toast.on', { hasText: 'Pega la dirección' }).waitFor();
+      await pg.fill('#hook', 'https://hooks.slack.com/services/T0/B0/secreto');
+      await pg.click('button[onclick^="saveHook($"]');
+      await pg.locator('#content', { hasText: 'Avisa en hooks.slack.com' }).waitFor();
+      assert.ok(!(await pg.content()).includes('secreto'));
+      await pg.click('button[onclick="testHook()"]');
+      await pg.locator('#toast.on', { hasText: 'Mensaje enviado' }).waitFor();
+      await pg.click('button[onclick="saveHook(\'\')"]');
+      await pg.waitForSelector('#hook');
+    },
+    { rest: '#settings' }
+  );
 });
 
 const toast = pg => pg.locator('#toast.on');

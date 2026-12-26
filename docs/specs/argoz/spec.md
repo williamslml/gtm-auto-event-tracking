@@ -101,7 +101,7 @@ Usuario real
 | **KV** | Caché de las recetas de cada sitio (clave `r:<sitio>`, una hora) y capturas de elementos (clave `cap:`) |
 | **Cron Triggers** | Cada 10 minutos: clasificación, auto-reparación y renovación de la sesión de ChatGPT. A las 03:00: purga |
 | **Access** | Opcional y recomendado, delante del dashboard. La API se protege con la cabecera `x-admin-token` (sección 13.2) |
-| **Secrets** | `ADMIN_TOKEN` (clave del dashboard), `TOKEN_KEY` (cifrado de tokens, opcional) y `LLM_KEY` (API key de respaldo, opcional). Pendiente: webhook de alertas |
+| **Secrets** | `ADMIN_TOKEN` (clave del dashboard), `TOKEN_KEY` (cifrado de tokens, opcional) y `LLM_KEY` (API key de respaldo, opcional). La dirección del webhook de avisos no es un secreto del Worker: se guarda cifrada en D1 |
 
 D1 actúa como cola de trabajo (estado `pending`), así que no se necesita Queues.
 
@@ -277,7 +277,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 - **Alerta si** una receta cae por debajo del 20 % de su línea base de 7 días con tráfico normal, o si los parámetros sin resolver superan un umbral.
 - **Otras alertas:** token de IA por caducar, límite del plan alcanzado, cola de pendientes que no baja, cercanía al tope de nombres, colisión de nombres de salida.
 - **Salud:** por cada evento activo, el dashboard muestra si funciona, tiene problemas o está caído (`/api/health_events`): más de la mitad de los intentos de los últimos 14 días sin enviar, o un elemento que ya no aparece en su página.
-- **Canales:** hoy, avisos en el dashboard. Pendiente: webhook genérico (Slack, Discord, Teams).
+- **Canales:** el dashboard y, si se configura en Ajustes → Avisos, un webhook por sitio (Slack, Discord u otro que acepte `{ "text": … }`). El webhook solo avisa de eventos caídos: una vez por caída, y una sola vez si caen muchos a la vez. Pendiente: Teams, que pide otro formato.
 
 ### 6.5 Dashboard
 
@@ -370,7 +370,7 @@ Valores de `elements.status`: `pending`, `proposed`, `approved`, `healed`, `reje
 | `dl:<sitio>` | Eventos que el sitio ya envía: nombres y nombres de parámetros |
 | `inv:<sitio>` | Último inventario de página recibido |
 
-**Pendiente.** Lo que esta especificación promete y aún no tiene tabla ni ajuste: funnels propuestos por la IA (`funnels`), alertas guardadas (`alerts`), webhook de alertas (`webhook_url`), muestreo por sitio (`sample_rate`) y ventana de continuación configurable (`continuation_minutes`).
+**Pendiente.** Lo que esta especificación promete y aún no tiene tabla ni ajuste: funnels propuestos por la IA (`funnels`), alertas guardadas (`alerts`), muestreo por sitio (`sample_rate`) y ventana de continuación configurable (`continuation_minutes`).
 
 ---
 
@@ -602,6 +602,7 @@ Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `s
 | `/api/alerts` | GET | Avisos de caída y de datos sin resolver en las páginas vigiladas |
 | `/api/health` | GET | Estado de la instalación, de la IA y de los elementos |
 | `/api/health_events` | GET | Salud de cada evento activo |
+| `/api/webhook` | GET, PUT, POST | Webhook de avisos: ver el servicio, guardarlo o quitarlo, y enviar una prueba |
 | `/api/activity` | GET | Envíos por día de los últimos 7 días |
 | `/api/captoken` | GET | Permiso firmado para guardar una captura |
 | `/api/captures` | GET | Huellas que tienen captura |

@@ -6,6 +6,8 @@ import { catalogFor, validateCustom, STD_EVENTS, STD_PARAMS, ITEM_FIELDS } from 
 import { FP, ORIGIN, J, isObj, arr, same } from './http.js';
 import { getSite, outName } from './sites.js';
 import { capToken } from './capture.js';
+import { siteHealth } from './health.js';
+import { validHook, saveHook, removeHook, hookStatus, testHook } from './alerts.js';
 
 // Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
 const strs = x => Array.isArray(x) && x.every(y => typeof y === 'string'),
@@ -60,7 +62,8 @@ const METHODS = {
   classify: WRITE,
   catalog: EDIT,
   config: EDIT,
-  pages: EDIT
+  pages: EDIT,
+  webhook: ['GET', 'PUT', 'POST']
 };
 
 export async function api(req, env, url) {
@@ -304,58 +307,22 @@ export async function api(req, env, url) {
       return J(out);
     },
     health_events: async () => {
-      // salud por evento activo: proporciones de los últimos intentos, no volumen
-      const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-      const st = Object.fromEntries(
-        (
-          await db
-            .prepare('select fp, sum(fires+coalesce(covered,0)) f, sum(unresolved) u from stats where site=? and day>=? group by fp')
-            .bind(siteId, since)
-            .all()
-        ).results.map(r => [r.fp, r])
-      );
-      const els = (
-        await db
-          .prepare(
-            `select e.fp, e.kind, e.last_present, e.misses, e.present_ever, e.alias_of, json_extract(e.ctx,'$.path') path,
-               r.event, r.params from elements e
-              left join recipes r on r.id=e.recipe_id
-              where e.site=? and e.status in ('approved','healed')`
-          )
-          .bind(siteId)
-          .all()
-      ).results;
-      const out = {},
-        gk = e => e.event + '|' + Object.keys(readJson(e.params, {})).sort().join(',');
-      // Test A/B o personalización: otra ubicación del mismo evento (mismo nombre y parámetros) en la misma página sigue presente.
-      const replaced = e =>
-        els.some(
-          x => x !== e && gk(x) === gk(e) && x.path === e.path && x.last_present && (!e.last_present || x.last_present > e.last_present)
-        );
-      for (const e of els) {
-        const s2 = st[e.fp] || { f: 0, u: 0 },
-          tries = s2.f + s2.u;
-        if (e.present_ever && e.misses >= 3 && replaced(e))
-          out[e.fp] = { state: 'ok', reason: 'Otra variante del mismo evento ocupa su lugar (test A/B o rediseño)' };
-        else if (e.present_ever && e.misses >= 3)
-          out[e.fp] = {
-            state: 'caido',
-            reason:
-              'El elemento ya no aparece en la página' +
-              (e.last_present ? ' desde ' + new Date(e.last_present).toISOString().slice(0, 10) : '')
-          };
-        else if (tries >= 5 && s2.u / tries > 0.5)
-          out[e.fp] = { state: 'problemas', reason: `${s2.u} de ${tries} intentos no se enviaron: falta un dato obligatorio` };
-        else
-          out[e.fp] = {
-            state: 'ok',
-            reason: e.alias_of ? 'Reparado: se volvió a encontrar el elemento' : tries ? 'Se envía correctamente' : 'Sin intentos recientes'
-          };
+      const { byFp, redesign } = await siteHealth(db, siteId);
+      return J(redesign ? { ...byFp, __site: { redesign: true, down: redesign } } : byFp);
+    },
+    // Webhook de avisos: GET dice a qué servicio avisa, PUT guarda la dirección (vacía la quita) y POST envía un mensaje de prueba.
+    webhook: async () => {
+      if (method === 'PUT') {
+        if (body.url !== '' && !validHook(body.url)) return J({ error: 'Usa una dirección https de Slack, Discord u otro servicio' }, 400);
+        await (body.url ? saveHook(env, siteId, body.url, url.origin) : removeHook(env, siteId));
       }
-      // Rediseño: muchos eventos dejan de aparecer a la vez → un solo aviso.
-      const down = Object.values(out).filter(h => h.state === 'caido').length;
-      if (down >= 5 && down / Math.max(1, els.length) >= 0.5) out.__site = { redesign: true, down };
-      return J(out);
+      if (method === 'POST')
+        try {
+          if (!(await testHook(env, siteId))) return J({ error: 'Guarda antes la dirección' }, 400);
+        } catch (e) {
+          return J({ error: 'No se pudo enviar: ' + e.message }, 502);
+        }
+      return J(await hookStatus(env, siteId));
     },
     activity: async () => {
       // envíos y datos sin resolver por día (últimos 7 días, hoy incluido)
