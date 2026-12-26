@@ -12,6 +12,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Si una receta activa deja de leer un dato obligatorio, la IA propone otra y la decides en el dashboard.
 
 ### Changed
+- `/capture` rechaza con `400` cualquier cuerpo de más de 1 MB sin leer su contenido; antes, con un permiso inválido respondía `403`.
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 
 ### Fixed
@@ -19,6 +20,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Valores: los textos con varios números ("3 x $10.000") dan el precio correcto, los identificadores largos no se confunden con teléfonos y las cookies con `=` se leen completas.
 - Conversiones: se confirman aunque la petición lleve un id, un doble clic cuenta una vez y las vistas no se repiten si la URL no cambia.
 - Contenido que se pinta tarde, listados tardíos, formularios dentro de Shadow DOM y páginas abiertas antes de aceptar el consentimiento también se miden.
+- Un cuerpo enorme enviado sin `content-length` a `/collect`, `/report` o `/capture` ya no se guarda en memoria antes de descartarse.
 - Envíos de más de 64 KB o con la red caída: se dividen y se reintentan.
 - Recetas mal formadas, el script instalado dos veces o un `dataLayer` recortado ya no causan errores ni duplicados.
 - `/collect` no descarta el paquete por un elemento mal formado, y los sitios nuevos solo se crean con un id y una señal válidos.

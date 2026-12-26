@@ -23,7 +23,7 @@ Para probar a mano:
 
 | Tipo | Carpeta | Herramienta |
 |---|---|---|
-| Lógica del catálogo y de las páginas | `tests/catalog.test.js` | `node:test` |
+| Lógica del catálogo, de las páginas y de la lectura del cuerpo | `tests/catalog.test.js`, `tests/body.test.js` | `node:test` |
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |

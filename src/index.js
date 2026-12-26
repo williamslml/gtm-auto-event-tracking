@@ -2,6 +2,7 @@ import { classify, saveKeys, ownRecipe, SENS } from './ai.js';
 import * as chatgpt from './chatgpt.js';
 import { match, flag, anyPath, readJson, trace } from './pages.js';
 import { ensureSchema } from './schema.js';
+import { readBody } from './body.js';
 import { catalogFor, validateCustom, STD_EVENTS, STD_PARAMS, ITEM_FIELDS } from './catalog.js';
 
 const DEF = {
@@ -73,7 +74,7 @@ async function recipesPayload(env, site, preview = false) {
 }
 
 // Contexto y resultado tal como los espera el resto del código: lo que llega con otro tipo se quita (el elemento se conserva).
-const MAX_BODY = 500000, MAX_CTX = 64000;
+const MAX_BODY = 500000, MAX_CTX = 64000, MAX_CAPTURE = 1000000;   // una captura válida (imagen de hasta 820.000 caracteres más sus datos) cabe en 1 MB
 const TEXTS = ['role', 'type', 'text', 'title', 'heading', 'href', 'fields', 'formId', 'og', 'from', 'step', 'currency', 'choice', 'media', 'host'];
 function cleanCtx(c) {
   if (!isObj(c) || typeof c.tag !== 'string' || !/^[\w-]{1,40}$/.test(c.tag) || typeof c.path !== 'string') return null;
@@ -107,17 +108,9 @@ async function save(db, st, site) {
 // Dominio marcado como de pruebas en el dashboard.
 const isTest = (cfg, org) => (cfg.test_origins || []).some(x => { try { return new RegExp('^' + x.split('*').map(y => y.replace(/[.+?^${}()|[\]\\]/g, c => '\\' + c)).join('.*') + '$', 'i').test(org); } catch (e) { return false; } });
 
-// Cuerpo de una ruta pública. Si es demasiado grande se descarta sin guardarlo en memoria, pero se lee: cortar a medias tira la conexión.
-async function readBody(req) {
-  const big = new Error('paquete demasiado grande');
-  if (+req.headers.get('content-length') > MAX_BODY) { await req.body?.pipeTo(new WritableStream()); throw big; }
-  const text = await req.text(); if (text.length > MAX_BODY) throw big;
-  return text;
-}
-
 async function collect(req, env) {
   try {
-    const text = await readBody(req);
+    const text = await readBody(req, MAX_BODY);
     const d = JSON.parse(text); if (!isObj(d)) throw new Error('paquete sin formato');
     const items = arr(d.items).map(it => isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx)) ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) } : null);
     const good = items.filter(Boolean), fires = isObj(d.fires) ? d.fires : {}, unresolved = isObj(d.unresolved) ? d.unresolved : {}, covered = isObj(d.covered) ? d.covered : {}, vals = isObj(d.vals) ? d.vals : {};
@@ -180,7 +173,7 @@ async function collect(req, env) {
 // contexto actual. Es pública: nunca cambia la receta, solo hace que la IA proponga otra (src/ai.js, repair).
 async function report(req, env) {
   try {
-    const text = await readBody(req);
+    const text = await readBody(req, MAX_BODY);
     const d = JSON.parse(text), missing = isObj(d) ? arr(d.missing).filter(x => typeof x === 'string' && /^\w{1,40}$/.test(x)).slice(0, 10) : [];
     if (!isObj(d) || !FP.test(d.fp) || !missing.length) throw new Error('aviso sin formato');
     const s = await getSite(env, d.site, false), org = req.headers.get('origin'); if (!s) throw new Error('sitio desconocido');
@@ -201,7 +194,8 @@ async function capOk(env, site, fp, t) { const [e] = String(t || '').split('.'),
 // Recibe la captura tomada desde el navegador de quien revisa (solo con permiso válido). Imagen JPEG, máx. ~600 KB.
 async function captureIn(req, env) {
   try {
-    const d = JSON.parse(await req.text());
+    let text; try { text = await readBody(req, MAX_CAPTURE, MAX_CAPTURE); } catch (e) { return new Response('bad image', { status: 400, headers: H }); }   // demasiado grande para ser una captura
+    const d = JSON.parse(text);
     if (!FP.test(d.fp || '') || !/^[\w-]{1,64}$/.test(d.site || '') || !(await capOk(env, d.site, d.fp, d.t))) return new Response('forbidden', { status: 403, headers: H });
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(d.img || ''); if (!m || m[1].length > 820000) return new Response('bad image', { status: 400, headers: H });
     const bin = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0));
