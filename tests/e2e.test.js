@@ -8,6 +8,9 @@ import { worker, button, TOKEN } from './helpers/worker.js';
 
 after(close);
 const ms = (s, t) => s.page.waitForTimeout(t);
+// Espera a que se cumpla una condición, sin plazo fijo: para lo que el dashboard guarda en el Worker.
+const until = async (f, what, max = 5000) => { for (const end = Date.now() + max; Date.now() < end;) { if (await f()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail('no ocurrió a tiempo: ' + what); };
+const config = async w => (await w.api('config')).body;
 const pass = async (w, req, res, body) => {
   const r = await w.fetch(req.url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || 'text/plain', 'x-admin-token': req.headers['x-admin-token'] || '' }, body: req.method === 'GET' ? undefined : body });
   res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain' }).end(Buffer.from(await r.arrayBuffer()));
@@ -68,7 +71,7 @@ test('cambiar un ajuste en el dashboard no pisa lo que otra persona guardó mien
     await dashboard(w, async pg => {
       await open(pg, 'settings'); await w.api('config', { method: 'PUT', body: { prefix: 'otra_' } });
       for (const [id, key] of [['#cstrict', 'consent_strict'], ['#auto', 'auto_approve']]) {
-        await pg.evaluate(q => document.querySelector(q).click(), id); await pg.waitForTimeout(400);
+        await pg.evaluate(q => document.querySelector(q).click(), id); await until(async () => (await config(w))[key] === true, key);
         const c = (await w.api('config')).body; assert.equal(c[key], true); assert.equal(c.prefix, 'otra_');
       }
     });
@@ -80,9 +83,9 @@ test('los ajustes de duplicados e iframes se guardan desde el dashboard; un domi
   try {
     await w.collect({ items: [{ fp: 'aa1', ctx: button('Hola') }] });
     await dashboard(w, async pg => {
-      await open(pg, 'settings'); assert.equal(await pg.inputValue('#dup'), 'skip'); await pg.selectOption('#dup', 'adopt'); await pg.waitForTimeout(400);
+      await open(pg, 'settings'); assert.equal(await pg.inputValue('#dup'), 'skip'); await pg.selectOption('#dup', 'adopt'); await until(async () => (await config(w)).duplicate_policy === 'adopt', 'duplicate_policy');
       await pg.fill('#frames', 'pagos'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(300); assert.equal((await w.api('config')).body.allowed_frame_origins, undefined);
-      await pg.fill('#frames', 'https://pagos.test/ruta\nhttps://www.test'); await pg.click('button[onclick="saveFrames()"]'); await pg.waitForTimeout(400);
+      await pg.fill('#frames', 'https://pagos.test/ruta\nhttps://www.test'); await pg.click('button[onclick="saveFrames()"]'); await until(async () => (await config(w)).allowed_frame_origins, 'allowed_frame_origins');
       const c = (await w.api('config')).body; assert.equal(c.duplicate_policy, 'adopt'); assert.deepEqual(c.allowed_frame_origins, ['https://pagos.test', 'https://www.test']); assert.equal(await pg.inputValue('#dup'), 'adopt');
     });
   } finally { await w.stop(); }
@@ -99,7 +102,7 @@ test('una receta activa que falla en el sitio llega al dashboard con una alterna
     await w.cron();
     await dashboard(w, async pg => {
       await open(pg, 'events'); await pg.locator('.it').first().click(); const b = pg.locator('button:has-text("Usar la nueva")'); assert.equal(await b.count(), 1);
-      await b.click(); await pg.waitForTimeout(500);
+      await Promise.all([pg.waitForResponse(r => r.url().includes('/api/review')), b.click()]);
     });
     await s.page.evaluate(() => localStorage.clear()); await s.go(); await s.page.click('#add'); assert.equal((await s.dl())[0].ecommerce.value, 24990);
   } finally { await s.stop(); await w.stop(); }
