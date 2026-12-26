@@ -317,6 +317,30 @@ describe('tamaño del cuerpo en /collect y /report', () => {
     assert.ok(await x.w.one("select 1 from ai_state where k='report:peso:rep1'"));
   });
 });
+describe('métodos de la API', () => {
+  const x = make();
+  const call = (path, method) => x.w.fetch('/api/' + path + '?site=met', { method, headers: { 'x-admin-token': TOKEN }, body: method === 'GET' ? undefined : '{}' });
+  test('una ruta que cambia datos no se ejecuta con GET', async () => {
+    await x.w.collect({ site: 'met', items: [{ fp: 'm1', ctx: button('Ver') }] });
+    await x.w.db.prepare("update elements set status='proposed' where site='met'").run();
+    for (const path of ['status', 'approve_all', 'review', 'rename', 'classify']) {
+      const r = await call(path, 'GET');
+      assert.equal(r.status, 405, path); assert.equal(r.headers.get('allow'), 'POST'); assert.deepEqual(await r.json(), { error: 'método no permitido' });
+    }
+    assert.equal((await x.w.el('m1', 'met')).status, 'proposed', 'approve_all con GET no aprobó nada');
+  });
+  test('una ruta de lectura no acepta POST ni PUT, y una de ajustes no acepta POST', async () => {
+    for (const path of ['sites', 'elements', 'changes', 'flows', 'alerts', 'health_events', 'activity', 'health', 'captures']) for (const method of ['POST', 'PUT']) assert.equal((await call(path, method)).status, 405, method + ' ' + path);
+    for (const path of ['catalog', 'config', 'pages']) assert.equal((await call(path, 'POST')).status, 405, path);
+  });
+  test('cada ruta sigue respondiendo con su método', async () => {
+    for (const path of ['sites', 'elements', 'changes', 'flows', 'alerts', 'health_events', 'activity', 'health', 'captures', 'catalog', 'config', 'pages']) assert.equal((await call(path, 'GET')).status, 200, path);
+    assert.equal((await call('approve_all', 'POST')).status, 200);
+    assert.equal((await call('config', 'PUT')).status, 200);
+    assert.equal((await call('no_existe', 'GET')).status, 404);
+  });
+});
+
 describe('comparación de claves', () => {
   const x = make();
   test('la clave de administración solo vale entera: ni un prefijo, ni con algo de más, ni vacía', async () => {
