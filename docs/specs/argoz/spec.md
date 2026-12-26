@@ -743,8 +743,8 @@ public/
   argoz.js              # script del sitio: generado y minificado con npm run build (fuente: src/site/argoz.js)
   argoz-debug.js        # panel de depuración
   dashboard.html        # dashboard: marcado
-  dashboard.css         # dashboard: estilos
-  dashboard.js          # dashboard: código
+  dashboard.css         # dashboard: estilos, generados y minificados (fuente: src/site/dashboard.css)
+  dashboard.js          # dashboard: código, generado y minificado (fuente: src/site/dashboard.js)
   dashboard-demo.js     # datos de ejemplo del dashboard (?demo=1)
   demo-data.json
   index.html            # tienda de ejemplo; solo en local

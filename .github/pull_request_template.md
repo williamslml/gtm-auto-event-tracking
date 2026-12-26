@@ -15,5 +15,5 @@
 <!-- Los comandos o pasos, y su resultado. -->
 
 - [ ] `npm test` pasa
-- [ ] Si toca `src/site/argoz.js`: `npm run build`, y también con `BROWSER=firefox` y `BROWSER=webkit`
+- [ ] Si toca `src/site/`: `npm run build`, y la CI pasa en Chromium, Firefox y WebKit
 - [ ] Los documentos que este cambio deja incorrectos están actualizados

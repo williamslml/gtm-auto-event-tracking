@@ -12,7 +12,7 @@ Todo es JavaScript en módulos ES, sin framework y sin dependencias en tiempo de
 
 ## Alternativas
 - Un framework de rutas para el Worker: añade una dependencia que actualizar para repartir unas pocas rutas, que hoy resuelve una cadena de `if` en `src/index.js`.
-- Un framework de interfaz para el dashboard: obliga a un paso de compilación. Hoy el dashboard (`public/dashboard.html`, `dashboard.css` y `dashboard.js`) se sirve tal cual.
+- Un framework de interfaz para el dashboard: obliga a un paso de compilación. Hoy el dashboard solo se minifica: su marcado se sirve tal cual, y su código y sus estilos (`src/site/dashboard.js` y `dashboard.css`) pasan por `npm run build`.
 - Una librería de validación: cada ruta valida a mano lo que recibe ([security](../guidelines/security.md)).
 
 ## Consecuencias

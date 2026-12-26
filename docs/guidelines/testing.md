@@ -28,7 +28,7 @@ Para probar a mano:
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
-| `public/argoz.js` coincide con lo que genera `npm run build` desde `src/site/argoz.js` | `tests/build.test.js` | `node:test` y esbuild |
+| Lo que se sirve (`public/argoz.js`, `dashboard.js` y `dashboard.css`) coincide con lo que genera `npm run build` desde `src/site/` | `tests/build.test.js` | `node:test` y esbuild |
 
 Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script que se sirve (`public/argoz.js`, el minificado), `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
 

@@ -10,6 +10,8 @@ flowchart LR
   source["src/site/argoz.js"] -- "npm run build (scripts/build.mjs)" --> script
   script["public/argoz.js"] -- "/collect · /recipes · /report · /capture" --> index
   debug["public/argoz-debug.js"] --> script
+  dsrc["src/site/dashboard.js · dashboard.css"] -- "npm run build" --> dashboard
+  dsrc -- "npm run build" --> css
   html["public/dashboard.html"] --> css["public/dashboard.css"]
   html --> dashboard["public/dashboard.js"]
   dashboard -- "/api/*" --> index
@@ -97,8 +99,9 @@ flowchart LR
 | `scripts/build.mjs` | Genera `public/argoz.js` con esbuild |
 | `public/argoz-debug.js` | Panel de depuración (`?argoz_debug=1`) |
 | `public/dashboard.html` | Dashboard: el marcado; carga los estilos y el código |
-| `public/dashboard.css` | Dashboard: los estilos |
-| `public/dashboard.js` | Dashboard: el código (vistas, acciones y llamadas a `/api/*`) |
+| `src/site/dashboard.css` | Dashboard: los estilos |
+| `src/site/dashboard.js` | Dashboard: el código (vistas, acciones y llamadas a `/api/*`) |
+| `public/dashboard.css` · `public/dashboard.js` | Los mismos, minificados: es lo que se sirve. Los genera `npm run build`; no se editan a mano |
 | `public/dashboard-demo.js` · `public/demo-data.json` | Modo demo del dashboard (`?demo=1`): responde a `/api/*` con datos de ejemplo |
 
 ## Reglas de dependencia

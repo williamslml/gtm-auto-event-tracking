@@ -16,7 +16,7 @@ Estándar: agentic-project-standard 0.1.0. Perfil: **Fullstack**. Una carpeta po
 
 Cada archivo tiene un único sitio. Antes de crear uno, comprueba que encaja aquí; si no encaja en ninguno, pregunta. Nunca dejes borradores, notas ni descargas en el repositorio.
 
-- Código nuevo: el Worker (API, IA y base) en `src/`, un archivo por tema (`ai.js`, `catalog.js`, `chatgpt.js`); lo que se sirve tal cual (dashboard y panel de depuración) en `public/`. El script del sitio se escribe en `src/site/argoz.js`; `public/argoz.js` es su versión minificada, se genera con `npm run build` (`scripts/build.mjs`), se versiona y no se edita a mano. Lo nuevo sigue ese patrón.
+- Código nuevo: el Worker (API, IA y base) en `src/`, un archivo por tema (`ai.js`, `catalog.js`, `chatgpt.js`); lo que se sirve tal cual (el marcado del dashboard y el panel de depuración) en `public/`. El script del sitio y el código y los estilos del dashboard se escriben en `src/site/` (`argoz.js`, `dashboard.js`, `dashboard.css`); el archivo del mismo nombre en `public/` es su versión minificada, se genera con `npm run build` (`scripts/build.mjs`), se versiona y no se edita a mano. Lo nuevo sigue ese patrón.
 - Pruebas: en `tests/` (`<tema>.test.js`), con lo común en `tests/helpers/`. Qué cubre cada una: `docs/guidelines/testing.md`.
 - Documentación: solo en `docs/`. Las carpetas de documentos que se van sumando (`adr/`, `lessons/`, `specs/`, `runbooks/`, `postmortems/`) tienen en su `README.md` el índice y el formato.
 - Reglas del proyecto: `docs/guidelines/` (código, seguridad, pruebas y Git, entre otras). Léelas antes de escribir código; mandan sobre cualquier skill.
