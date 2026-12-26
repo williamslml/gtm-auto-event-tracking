@@ -13,7 +13,7 @@ Cuando se perdieron o se dañaron datos.
 ## Requisitos previos
 
 - Sesión de Cloudflare en la terminal: `npx wrangler login`.
-- La base es D1 (`argoz`), que guarda su historial de los últimos días (Time Travel).
+- La base es D1 (`argoz`), que guarda su historial (Time Travel): 7 días en el plan gratis de Workers y 30 en el de pago. Antes de esa fecha no hay copia, salvo una exportación propia.
 
 ## Pasos
 
@@ -25,9 +25,11 @@ Cuando se perdieron o se dañaron datos.
 ## Cómo comprobar que salió bien
 
 <!-- Qué consulta o recuento confirma que los datos son los esperados. -->
-`npx wrangler d1 execute argoz --remote --command "select count(*) from elements"` devuelve el recuento esperado y el dashboard muestra los eventos.
+`npx wrangler d1 execute argoz --remote --command "select count(*) from elements"` devuelve el recuento esperado y el dashboard muestra los eventos. Los sitios pueden tardar hasta una hora en recibir las recetas restauradas, porque se sirven desde KV; guardar cualquier ajuste del sitio en el dashboard lo adelanta.
 
 ## Si algo falla
 
 <!-- A quién avisar y cómo se comunica la pérdida de datos. -->
-Por definir.
+- Si la restauración empeoró las cosas, volver al estado anterior: `npx wrangler d1 time-travel restore argoz --bookmark=<marcador>`, con el marcador previo que muestra la restauración. También sirve la exportación del paso 1.
+- Si la fecha ya no está en el historial, no se puede recuperar. Al volver a visitarse, el script detecta otra vez los elementos y la IA los propone, pero hay que aprobarlos de nuevo.
+- Se avisa a quien usa los datos de ese sitio en GA4: qué días y qué eventos faltan. Lo que GA4 ya recibió no se pierde.

@@ -28,4 +28,10 @@ El servicio funciona y se comunicó el cierre a quien estaba afectado.
 
 ## Si algo falla
 
-Escalar a: Por definir. <!-- Quién y por qué canal. --> Después, escribir el postmortem en docs/postmortems/.
+No hay equipo de guardia: cada instalación la atiende quien la hizo en su cuenta de Cloudflare.
+
+- Si falla Cloudflare (D1, KV o Workers), mirar <https://www.cloudflarestatus.com> y esperar. El sitio no se ve afectado: el script falla en silencio y usa las recetas que guardó en el navegador.
+- Si falla Argoz, abrir un issue en el repositorio con la salida de `npm run doctor` y los errores de `npx wrangler tail`, sin claves ni datos de visitantes.
+- Si el script causa un problema en un sitio, quitar su etiqueta de GTM o del HTML. Es lo más rápido y no borra nada: las recetas siguen en la base.
+
+Después, escribir el postmortem en [docs/postmortems/](../postmortems/README.md).
