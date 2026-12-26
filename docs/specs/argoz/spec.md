@@ -742,7 +742,9 @@ src/
 public/
   argoz.js              # script del sitio
   argoz-debug.js        # panel de depuración
-  dashboard.html        # dashboard
+  dashboard.html        # dashboard: marcado
+  dashboard.css         # dashboard: estilos
+  dashboard.js          # dashboard: código
   dashboard-demo.js     # datos de ejemplo del dashboard (?demo=1)
   demo-data.json
   index.html            # tienda de ejemplo; solo en local

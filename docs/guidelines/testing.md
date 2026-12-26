@@ -27,8 +27,9 @@ Para probar a mano:
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
+| Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
 
-Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script y `shop.js` tiene piezas de tienda.
+Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script, `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
 
 ## Reglas
 
@@ -38,4 +39,5 @@ Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js`
 - Para esperar a que algo ocurra (una respuesta, un dato guardado) se espera esa condición, no un tiempo. La espera fija queda para demostrar que algo no ocurre, o que no se repite, dentro de un plazo del propio script.
 - Se prueba el código real, nunca una copia de sus funciones.
 - Las huellas de `script-values.test.js` no se cambian: si esa prueba falla, las recetas ya aprobadas dejarían de funcionar.
+- Las huellas del texto visible de `dashboard.test.js` solo se actualizan en el cambio que regenera los datos de ejemplo (`npm run demo:snapshot`) o que cambia a propósito lo que se ve.
 - Comando: `npm test`. Un solo archivo: `node --test tests/worker.test.js`.

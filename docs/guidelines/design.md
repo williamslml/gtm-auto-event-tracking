@@ -24,7 +24,7 @@ Cómo es y cómo se comporta la interfaz para quien la usa. Manda sobre el crite
 ## Componentes
 
 <!-- Qué componentes existen, cuándo usar cada uno y dónde están. -->
-No hay librería de componentes. Son clases de CSS dentro de `public/dashboard.html`, y el HTML lo escriben las funciones de ese mismo archivo. Antes de crear una clase nueva, usa una de estas:
+No hay librería de componentes. Son clases de CSS de `public/dashboard.css`, y el HTML lo escriben las funciones de `public/dashboard.js`. Antes de crear una clase nueva, usa una de estas:
 
 | Componente | Clase o función | Cuándo se usa |
 |---|---|---|
