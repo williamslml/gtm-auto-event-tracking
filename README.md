@@ -18,7 +18,7 @@
 
 ## Instalación
 
-Necesitas una cuenta de Cloudflare (sirve la gratis), una cuenta de ChatGPT y, para instalar desde la terminal, Node.js 22.13 o superior.
+Necesitas una cuenta de Cloudflare (sirve la gratis), una cuenta de ChatGPT o la clave de otro proveedor de IA y, para instalar desde la terminal, Node.js 22.13 o superior.
 
 ```bash
 git clone https://github.com/williamslml/gtm-auto-event-tracking.git
@@ -46,6 +46,7 @@ Navega tu sitio con el script puesto: cada 10 minutos Argoz analiza las acciones
 |---|---|
 | Eventos → Pendientes | Los eventos propuestos, para revisarlos y aprobarlos |
 | Ajustes → ChatGPT | La conexión con tu cuenta, que hace el análisis |
+| Ajustes → Otros proveedores | La clave de Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro compatible, además de ChatGPT o en su lugar |
 | Ajustes → Instalación | El script para tu sitio |
 | Ajustes → Exportar | Un contenedor de GTM con una etiqueta de GA4 por evento activo |
 
@@ -53,13 +54,13 @@ Las opciones del script, la configuración en GTM y los límites del plan gratis
 
 ## Seguridad
 
-Argoz se instala en tu propia cuenta de Cloudflare y usa tu cuenta de ChatGPT. Los datos de tu sitio, tu base y tu sesión de ChatGPT quedan en tu cuenta, salvo los textos de las páginas, que se envían a ChatGPT sin datos personales para analizarlos.
+Argoz se instala en tu propia cuenta de Cloudflare y usa tu cuenta de ChatGPT o la clave del proveedor de IA que elijas. Los datos de tu sitio, tu base, tu sesión de ChatGPT y tu clave quedan en tu cuenta, salvo los textos de las páginas, que se envían a esa IA sin datos personales para analizarlos.
 
 | Dato | Lugar |
 |---|---|
 | Elementos, recetas y estadísticas | Base D1 de tu cuenta de Cloudflare |
 | Caché de recetas y capturas de elementos nuevos | KV de tu cuenta de Cloudflare |
-| Tokens de ChatGPT | Tu base, cifrados |
+| Tokens de ChatGPT y clave del proveedor de IA | Tu base, cifrados |
 | Textos de las páginas | La IA, sin datos personales: se borran correos, teléfonos y nombres antes de enviarlos |
 | `ADMIN_TOKEN` | Secreto del Worker en tu cuenta |
 

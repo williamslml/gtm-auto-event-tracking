@@ -30,9 +30,7 @@ const h = await get('/api/health?site=demo', { 'x-admin-token': tok });
 if (h.status === 200) {
   const j = await h.json();
   ok(true, 'Dashboard accesible con tu clave');
-  ok(
-    String(j.ai).startsWith('chatgpt'),
-    String(j.ai).startsWith('chatgpt') ? 'ChatGPT conectado' : 'ChatGPT sin conectar: conéctalo en el dashboard → Ajustes'
-  );
+  const none = /^(sin proveedor|mock)/.test(String(j.ai));
+  ok(!none, none ? 'Sin IA: conecta ChatGPT o guarda una clave en el dashboard → Ajustes' : 'IA: ' + j.ai);
   if (j.error) console.log('  ⚠ Último error de la IA:', j.error);
 } else ok(false, 'Acceso con tu clave → ' + h.status + ' (revisa ADMIN_TOKEN)');

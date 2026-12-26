@@ -17,6 +17,9 @@ let inst = 'gtm',
   CFG = {},
   CAT = null,
   CG = {},
+  AI = {},
+  aiNew = '',
+  aiModels = [],
   PAGES = { rules: [], paths: [] },
   FLOWS = [],
   ALERTS = [],
@@ -390,7 +393,7 @@ function onboarding() {
   return `<div class="page" style="max-width:640px;padding-top:56px">
     <div class="head"><h2>Inicio</h2></div>
     <div class="card">
-      ${step(CG.connected, 1, 'Conecta ChatGPT', 'Para analizar tu sitio.', `<button class="btn primary" onclick="go('settings')">Conectar</button>`)}
+      ${step(CG.connected || AI.active, 1, 'Conecta una IA', 'Con tu cuenta de ChatGPT o la clave de otro proveedor.', `<button class="btn primary" onclick="go('settings')">Conectar</button>`)}
       ${step(items.length > 0, 2, 'Instala el script', 'Una línea, en el código o en GTM.', `<button class="btn" onclick="go('settings')">Instalar</button>`)}
       ${step(
         items.some(i => i.event),
@@ -419,8 +422,8 @@ function rEvents() {
   const rd = HE && HE.__site && HE.__site.redesign;
   const warn = rd
     ? notice('info', 'Posible rediseño', `${HE.__site.down} eventos dejaron de aparecer. Argoz los recupera solo.`)
-    : !CG.connected
-      ? notice('action', 'ChatGPT desconectado', 'Argoz no analizará acciones nuevas.', `<a onclick="go('settings')">Conectar</a>`)
+    : !CG.connected && !AI.active
+      ? notice('action', 'Sin IA conectada', 'Argoz no analizará acciones nuevas.', `<a onclick="go('settings')">Conectar</a>`)
       : HEALTH.error
         ? notice('problem', 'Falló el último análisis', 'Se reintentará solo.')
         : bad
@@ -1305,6 +1308,8 @@ function rSettings() {
       }
     </div></div>
 
+    ${aiCard()}
+
     <div class="card"><div class="card-h"><h3>Instalación${tip('Se instala una sola vez. Para probarlo, abre tu sitio con ?argoz_debug=1 y verás lo que Argoz detecta.')}</h3></div><div class="card-b">
       ${(() => {
         const s = HEALTH.install || {},
@@ -1523,7 +1528,7 @@ function spark(v) {
 
 // ===== ChatGPT =====
 async function cgLoad() {
-  CG = await (await F('/api/chatgpt/status')).json();
+  [CG, AI] = await Promise.all(['/api/chatgpt/status', '/api/ai'].map(async p => (await F(p)).json()));
   $('aiDot').className = 'dot ' + (CG.connected && CG.plan ? (CG.error || CG.paused_until > Date.now() ? 'amber' : 'green') : '');
   const m = (CG.models || []).find(x => x.slug === CG.model);
   $('aiTxt').textContent = CG.connected
@@ -1531,6 +1536,66 @@ async function cgLoad() {
       ? 'En pausa'
       : 'Conectado' + (m ? ' · ' + m.name : '')
     : 'Desconectado';
+  // Si responde la clave de otro proveedor, la barra lateral lo dice.
+  $('aiName').textContent = AI.active === 'key' ? AI.name : 'ChatGPT';
+  if (AI.active !== 'key') return;
+  $('aiDot').className = 'dot green';
+  $('aiTxt').textContent = AI.model;
+}
+
+// ===== Otros proveedores de IA: una clave por instalación, junto a ChatGPT =====
+function aiCard() {
+  const list = `<datalist id="aiModels">${aiModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</datalist>`,
+    head = `<div class="card"><div class="card-h"><h3>Otros proveedores${tip('Usa la clave de API de otro proveedor, además de ChatGPT o en su lugar. El uso se cobra en tu cuenta de ese proveedor, y los textos de tu sitio que hacen falta para clasificar se envían allí, ya sin datos personales.')}</h3></div><div class="card-b">`;
+  if (AI.provider)
+    return `${head}<div class="set-row"><span class="dot ${AI.model ? 'green' : 'amber'}"></span><span class="grow"><b>${esc(AI.name)}</b>${AI.provider === 'custom' ? ' · ' + esc(AI.host) : ''}</span><button class="btn ghost danger" onclick="aiOff()">Quitar</button></div>
+      <label for="aiModel" class="lbl" style="display:block;margin-top:14px">Modelo</label>
+      <div class="set-row"><input id="aiModel" class="input grow" list="aiModels" autocomplete="off" placeholder="Elige o escribe un modelo" value="${esc(AI.model || '')}" onfocus="aiList()"><button class="btn ${AI.model ? '' : 'primary'}" onclick="aiSave({ model: $('aiModel').value.trim() }, 'Modelo guardado')">Guardar</button></div>${list}
+      ${
+        CG.connected
+          ? `<div class="set-row" style="margin-top:14px"><label for="aiFirst" class="grow">Usar primero${tip('Si el primero no está disponible, por ejemplo por el límite del plan, responde el otro.')}</label><select id="aiFirst" class="input" onchange="aiSave({ first: this.value }, 'Orden guardado')">${[
+              ['chatgpt', 'ChatGPT'],
+              ['key', AI.name]
+            ]
+              .map(([k, l]) => `<option value="${k}" ${k === AI.first ? 'selected' : ''}>${esc(l)}</option>`)
+              .join('')}</select></div>`
+          : ''
+      }</div></div>`;
+  return `${head}${AI.lost ? callout('problem', 'Guarda la clave otra vez', 'La clave de cifrado cambió y la que había ya no se puede leer.') : ''}
+      <div class="set-row"><label for="aiProv" class="grow">Proveedor</label><select id="aiProv" class="input" onchange="aiNew=this.value;rSettings()"><option value="">Ninguno</option>${(AI.providers || []).map(p => `<option value="${esc(p.id)}" ${p.id === aiNew ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      ${
+        !aiNew
+          ? ''
+          : `${aiNew === 'custom' ? '<label for="aiUrl" class="lbl" style="display:block;margin-top:14px">Dirección de la API</label><input id="aiUrl" class="input" style="width:100%" type="url" autocomplete="off" placeholder="https://ia.ejemplo.com/v1">' : ''}
+      <label for="aiKey" class="lbl" style="display:block;margin-top:14px">Clave de API</label>
+      <div class="set-row"><input id="aiKey" class="input grow" type="password" autocomplete="off"><button class="btn primary" onclick="aiKeySave()">Guardar</button></div>`
+      }</div></div>`;
+}
+async function aiSave(patch, msg) {
+  const r = await (await F('/api/ai', { method: 'PUT', body: JSON.stringify(patch) })).json();
+  if (r.error) return toast(r.error, true);
+  if (r.models) aiModels = r.models;
+  await cgLoad();
+  toast(msg);
+  rSettings();
+}
+async function aiKeySave() {
+  const url = $('aiUrl') ? $('aiUrl').value.trim() : undefined;
+  await aiSave({ provider: aiNew, key: $('aiKey').value.trim(), url }, 'Clave guardada. Comprueba el modelo.');
+}
+// La lista de modelos se pide al ir a cambiarlo, no en cada visita.
+async function aiList() {
+  if (aiModels.length) return;
+  const r = await (await F('/api/ai_models')).json().catch(() => null);
+  if (!Array.isArray(r)) return;
+  aiModels = r;
+  $('aiModels').innerHTML = r.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+}
+async function aiOff() {
+  if (!confirm('¿Quitar la clave de ' + AI.name + '?')) return;
+  aiNew = '';
+  aiModels = [];
+  await aiSave({ provider: null }, 'Clave quitada');
 }
 async function cgStart() {
   const r = await (await F('/api/chatgpt/start', { method: 'POST' })).json();
@@ -1554,7 +1619,7 @@ async function cgModel(m) {
   toast('Modelo cambiado');
 }
 async function cgOff() {
-  if (!confirm('¿Desconectar ChatGPT? Se detendrá el análisis.')) return;
+  if (!confirm('¿Desconectar ChatGPT?' + (AI.model ? '' : ' Se detendrá el análisis.'))) return;
   await F('/api/chatgpt/disconnect', { method: 'POST' });
   await cgLoad();
   render();

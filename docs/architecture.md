@@ -52,7 +52,16 @@ flowchart LR
   sites --> pages
   sites --> http
   ai --> pages
-  ai --> chatgpt
+  ai --> aikey["src/aikey.js"]
+  repair --> aikey
+  api --> aikey
+  aikey --> providers["src/providers.js"]
+  aikey --> chatgpt
+  aikey --> seal
+  llm --> providers
+  providers --> http
+  providers --> chatgpt
+  alerts --> http
   ai --> catalog
   ai --> llm["src/llm.js"]
   ai --> recipe["src/recipe.js"]
@@ -71,7 +80,6 @@ flowchart LR
   templates --> pages
   templates --> store
   repair --> pages
-  repair --> chatgpt
   repair --> catalog
   repair --> llm
   repair --> recipe
@@ -90,7 +98,9 @@ flowchart LR
 | `src/http.js` | Cabeceras, respuestas JSON, formatos que se validan y comparación de claves |
 | `src/ai.js` | Clasificación por lotes: bloqueo por sitio, herencia por similitud, propuesta de la IA con doble pasada y guardado |
 | `src/prompt.js` | Prompt del sistema que recibe la IA |
-| `src/llm.js` | Proveedor de IA: ChatGPT, API con clave o reglas de prueba (`AI_MOCK`) |
+| `src/llm.js` | Pregunta a la IA elegida: ChatGPT, un proveedor con clave, `LLM_KEY` o reglas de prueba (`AI_MOCK`) |
+| `src/aikey.js` | Clave del proveedor de IA puesta en el dashboard, y qué IA responde |
+| `src/providers.js` | Tabla de proveedores de IA y sus dos formatos de llamada |
 | `src/recipe.js` | Recetas: normalización, validación (problemas que vuelven a la IA) y limpieza |
 | `src/similarity.js` | Palabras de un elemento y similitud entre elementos |
 | `src/examples.js` | Ejemplos: recetas aprobadas a mano parecidas al elemento |

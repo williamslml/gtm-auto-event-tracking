@@ -1,6 +1,7 @@
 // Avisos fuera del dashboard: un webhook opcional por sitio recibe un mensaje cuando un evento activo cae.
 import { readJson, trace } from './pages.js';
 import { outName } from './sites.js';
+import { publicUrl } from './http.js';
 import { siteHealth } from './health.js';
 import { seal, open } from './seal.js';
 
@@ -13,19 +14,7 @@ const read = async (env, k) => (await env.DB.prepare('select v from ai_state whe
 const write = (env, k, v) => env.DB.prepare('insert or replace into ai_state(k,v) values(?,?)').bind(k, v).run();
 const loadState = async (env, id) => readJson(await read(env, stateKey(id)), {});
 
-// Solo https y un nombre de dominio público: ni direcciones IP, ni puertos, ni usuario y clave en la dirección.
-export function validHook(x) {
-  if (typeof x !== 'string' || x.length > 1000) return false;
-  try {
-    const u = new URL(x);
-    const named =
-      /^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(u.hostname) && !/\.(local|localhost|internal|test|example|invalid)$/i.test(u.hostname);
-    return u.protocol === 'https:' && !u.port && !u.username && !u.password && named;
-  } catch {
-    return false;
-  }
-}
-
+export const validHook = publicUrl;
 // La dirección es un secreto: se guarda cifrada y nunca vuelve al navegador, solo su dominio. base: el dashboard al que enlaza el aviso.
 export const saveHook = async (env, id, url, base) => {
   await write(env, hookKey(id), await seal(env, { url, base }));

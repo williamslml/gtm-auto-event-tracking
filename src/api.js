@@ -7,6 +7,7 @@ import { FP, ORIGIN, J, isObj, arr, same } from './http.js';
 import { getSite, outName } from './sites.js';
 import { capToken } from './capture.js';
 import { siteHealth } from './health.js';
+import * as aikey from './aikey.js';
 import { validHook, saveHook, removeHook, hookStatus, testHook } from './alerts.js';
 
 // Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
@@ -63,7 +64,9 @@ const METHODS = {
   catalog: EDIT,
   config: EDIT,
   pages: EDIT,
-  webhook: ['GET', 'PUT', 'POST']
+  webhook: ['GET', 'PUT', 'POST'],
+  ai: EDIT,
+  ai_models: READ
 };
 
 export async function api(req, env, url) {
@@ -310,6 +313,28 @@ export async function api(req, env, url) {
       const { byFp, redesign } = await siteHealth(db, siteId);
       return J(redesign ? { ...byFp, __site: { redesign: true, down: redesign } } : byFp);
     },
+    // IA con clave propia. PUT acepta una cosa cada vez: { provider, key, url } guarda la clave, { model } elige el modelo,
+    // { first } dice cuál va primero y { provider: null } quita la clave.
+    ai: async () => {
+      if (method !== 'PUT') return J(await aikey.aiStatus(env));
+      try {
+        let models;
+        if (body.provider === null) await aikey.removeKey(env);
+        else if (body.provider !== undefined) models = await aikey.saveKey(env, body);
+        else if (body.model !== undefined) await aikey.setModel(env, body.model);
+        else await aikey.setFirst(env, body.first);
+        return J({ ...(await aikey.aiStatus(env)), ...(models ? { models } : {}) });
+      } catch (e) {
+        return J({ error: e.message }, 400);
+      }
+    },
+    ai_models: async () => {
+      try {
+        return J(await aikey.models(env));
+      } catch (e) {
+        return J({ error: e.message }, 502);
+      }
+    },
     // Webhook de avisos: GET dice a qué servicio avisa, PUT guarda la dirección (vacía la quita) y POST envía un mensaje de prueba.
     webhook: async () => {
       if (method === 'PUT') {
@@ -354,7 +379,8 @@ export async function api(req, env, url) {
     },
     health: async () => {
       const c = (await db.prepare('select status,count(*) n from elements where site=? group by status').bind(siteId).all()).results;
-      const cg = await chatgpt.status(env).catch(() => ({}));
+      const cg = await chatgpt.status(env).catch(() => ({})),
+        own = await aikey.aiStatus(env);
       const seen = readJson(
         (
           await db
@@ -397,11 +423,13 @@ export async function api(req, env, url) {
         error: (await db.prepare("select v from ai_state where k='error'").first())?.v || null,
         ai: cg.connected
           ? 'chatgpt' + (cg.email ? ' (' + cg.email + ')' : '')
-          : env.LLM_KEY
-            ? 'llm'
-            : env.AI_MOCK
-              ? 'mock (solo pruebas)'
-              : 'sin proveedor'
+          : own.active === 'key'
+            ? `${own.name} (${own.model})`
+            : env.LLM_KEY
+              ? 'llm'
+              : env.AI_MOCK
+                ? 'mock (solo pruebas)'
+                : 'sin proveedor'
       });
     }
     // Conexión con ChatGPT (docs/specs/argoz/spec.md, 6.6)

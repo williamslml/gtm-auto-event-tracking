@@ -31,6 +31,8 @@ const MODULES = [
   'src/seal.js',
   'src/health.js',
   'src/alerts.js',
+  'src/providers.js',
+  'src/aikey.js',
   'schema.sql'
 ].map(f => ({ type: f.endsWith('.sql') ? 'Text' : 'ESModule', path: join(root, f), contents: readFileSync(join(root, f), 'utf8') }));
 export const TOKEN = 'clave-de-prueba';
@@ -43,9 +45,11 @@ export const llm = o => Response.json({ choices: [{ message: { content: typeof o
 
 // ai(input, n, req): lo que responde el proveedor. Un objeto es la respuesta del modelo; un Response se devuelve tal cual.
 // hook(mensaje, dirección): lo que responde el servicio de avisos (por defecto, 200). Los mensajes quedan en w.hooks.
-export async function worker({ ai, hook, bindings = {}, setup } = {}) {
+// net(url, petición, cuerpo): lo que responde un proveedor de IA con clave propia. Las peticiones quedan en w.net.
+export async function worker({ ai, hook, net, bindings = {}, setup } = {}) {
   const calls = [],
-    hooks = [];
+    hooks = [],
+    seen = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: MODULES,
@@ -56,7 +60,12 @@ export async function worker({ ai, hook, bindings = {}, setup } = {}) {
       bindings: { ADMIN_TOKEN: TOKEN, ...(ai ? { LLM_KEY: 'x', LLM_URL: 'https://ia.test/v1' } : {}), ...bindings },
       serviceBindings: { ASSETS: () => new Response('demo') },
       async outboundService(req) {
-        const b = await req.json();
+        const text = await req.text(),
+          b = text ? JSON.parse(text) : null;
+        if (net && !req.url.startsWith('https://ia.test/')) {
+          seen.push({ url: req.url, headers: Object.fromEntries(req.headers), body: b });
+          return net(req.url, b);
+        }
         if (/^https:\/\/(hooks\.|discord\.)/.test(req.url)) {
           hooks.push({ url: req.url, ...b });
           return (hook && (await hook(b, req.url))) || new Response('ok');
@@ -82,6 +91,7 @@ export async function worker({ ai, hook, bindings = {}, setup } = {}) {
     kv,
     calls,
     hooks,
+    net: seen,
     fetch: (path, init) => mf.dispatchFetch('http://localhost' + path, init),
     async api(path, { method = 'GET', body, token = TOKEN, site = 'demo' } = {}) {
       const r = await w.fetch('/api/' + path + (path.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(site), {

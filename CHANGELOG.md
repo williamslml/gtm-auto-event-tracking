@@ -5,6 +5,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- Otros proveedores de IA además de ChatGPT: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok o cualquiera compatible con OpenAI, con tu clave (Ajustes → Otros proveedores).
 - Avisos por webhook: un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en el sitio (Ajustes → Avisos).
 - "Ver en el sitio" abre también el panel de depuración, minimizado, para probar el evento en el mismo paso.
 - Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.

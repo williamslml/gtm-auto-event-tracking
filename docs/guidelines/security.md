@@ -39,6 +39,7 @@ Las reglas de seguridad de este proyecto.
   - Al servidor, del almacenamiento del navegador y de los mensajes de iframes solo viajan claves y tipos (y el nombre del evento, en los mensajes).
   - Un `transaction_id` o `item_id` largo se conserva. Si la página lo muestra como teléfono, o viene escrito como tal, no se envía. Un teléfono sin ninguna pista en la página no se distingue de un id.
   - Del `dataLayer` del sitio solo se guardan nombres de eventos y de parámetros, nunca sus valores.
-  - Los tokens de ChatGPT y la dirección del webhook de avisos se guardan cifrados con AES-GCM (clave `TOKEN_KEY` o derivada de `ADMIN_TOKEN`). La dirección no vuelve al navegador: el dashboard solo muestra su dominio.
+  - Los tokens de ChatGPT, la clave del proveedor de IA y la dirección del webhook de avisos se guardan cifrados con AES-GCM (clave `TOKEN_KEY` o derivada de `ADMIN_TOKEN`). Ni la clave ni la dirección vuelven al navegador.
+  - La clave de IA solo se envía a la dirección fija de su proveedor o, en "Otro", a un dominio público por `https`. No se siguen redirecciones.
   - El webhook solo acepta `https` con un dominio público y no sigue redirecciones. El mensaje lleva el evento, la página y el motivo, nunca datos de visitantes, y no puede mencionar a nadie.
   - Todo queda en la cuenta de Cloudflare de quien lo instala.
