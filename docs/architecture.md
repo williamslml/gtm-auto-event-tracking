@@ -9,7 +9,11 @@
 flowchart LR
   script["public/argoz.js"] -- "/collect · /recipes · /report · /capture" --> index
   debug["public/argoz-debug.js"] --> script
-  dashboard["public/dashboard.html"] -- "/api/*" --> index
+  html["public/dashboard.html"] --> css["public/dashboard.css"]
+  html --> dashboard["public/dashboard.js"]
+  dashboard -- "/api/*" --> index
+  dashboard -- "?demo=1" --> demo["public/dashboard-demo.js"]
+  demo --> data["public/demo-data.json"]
   index["src/index.js"] --> ai["src/ai.js"]
   index --> chatgpt["src/chatgpt.js"]
   index --> pages["src/pages.js"]
@@ -89,7 +93,10 @@ flowchart LR
 | `src/schema.js` · `schema.sql` | Crea y actualiza la base sola |
 | `public/argoz.js` | Script que se instala en el sitio: observa, ejecuta recetas y envía al `dataLayer` |
 | `public/argoz-debug.js` | Panel de depuración (`?argoz_debug=1`) |
-| `public/dashboard.html` | Dashboard |
+| `public/dashboard.html` | Dashboard: el marcado; carga los estilos y el código |
+| `public/dashboard.css` | Dashboard: los estilos |
+| `public/dashboard.js` | Dashboard: el código (vistas, acciones y llamadas a `/api/*`) |
+| `public/dashboard-demo.js` · `public/demo-data.json` | Modo demo del dashboard (`?demo=1`): responde a `/api/*` con datos de ejemplo |
 
 ## Reglas de dependencia
 

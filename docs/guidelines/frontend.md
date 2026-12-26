@@ -5,7 +5,9 @@ Cómo se construye la interfaz de este proyecto.
 ## Componentes
 
 <!-- Dónde viven los componentes compartidos y cuándo se crea uno nuevo. -->
-- Sin framework. El dashboard es un único archivo, `public/dashboard.html`, con sus estilos y su código dentro; los datos de ejemplo están en `public/dashboard-demo.js` y `public/demo-data.json`.
+- Sin framework. El dashboard son tres archivos: `public/dashboard.html` (solo el marcado), `public/dashboard.css` (todos los estilos) y `public/dashboard.js` (todo el código). No se escriben `<style>` ni `<script>` con contenido dentro del HTML.
+- `dashboard.js` es un script clásico, cargado al final del `<body>`: sus funciones son globales porque los manejadores en línea del marcado (`onclick="go('settings')"`) las llaman por su nombre. No se carga con `type="module"`.
+- Los datos de ejemplo están en `public/dashboard-demo.js` y `public/demo-data.json`; `dashboard.js` los pide solo en modo demo.
 - El script del sitio (`public/argoz.js`) es JavaScript sin dependencias, cargado con `async`.
 
 ## Estado

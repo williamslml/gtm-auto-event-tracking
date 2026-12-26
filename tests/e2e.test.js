@@ -1,20 +1,15 @@
 // El recorrido completo con el código real: visitante → Worker → IA simulada → dashboard → dataLayer.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { launch, site, close, page, evt } from './helpers/browser.js';
-import { worker, button, TOKEN } from './helpers/worker.js';
+import { site, close, page, evt } from './helpers/browser.js';
+import { worker, button } from './helpers/worker.js';
+import { dashboard, pass } from './helpers/dashboard.js';
 
 after(close);
 const ms = (s, t) => s.page.waitForTimeout(t);
 // Espera a que se cumpla una condición, sin plazo fijo: para lo que el dashboard guarda en el Worker.
 const until = async (f, what, max = 5000) => { for (const end = Date.now() + max; Date.now() < end;) { if (await f()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail('no ocurrió a tiempo: ' + what); };
 const config = async w => (await w.api('config')).body;
-const pass = async (w, req, res, body) => {
-  const r = await w.fetch(req.url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || 'text/plain', 'x-admin-token': req.headers['x-admin-token'] || '' }, body: req.method === 'GET' ? undefined : body });
-  res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain' }).end(Buffer.from(await r.arrayBuffer()));
-};
 
 test('un clic nuevo se detecta, la IA lo propone, se aprueba y desde ahí llega al dataLayer', async () => {
   const w = await worker({ ai: i => i.element.tag === 'button' ? { event: 'button_click', confidence: 1, params: { option: { source: 'element' } } } : { event: 'ignore', confidence: 1, params: {} } });
@@ -29,19 +24,7 @@ test('un clic nuevo se detecta, la IA lo propone, se aprueba y desde ahí llega 
   } finally { await s.stop(); await w.stop(); }
 });
 
-// El dashboard real contra el Worker real.
-async function dashboard(w, f) {
-  const srv = await new Promise(r => {
-    const x = createServer(async (q, a) => {
-      let b = ''; for await (const c of q) b += c;
-      if (q.url.startsWith('/api/')) return pass(w, q, a, b);
-      a.setHeader('content-type', 'text/html').end(await readFile(new URL('../public/dashboard.html', import.meta.url)));
-    }).listen(0, '127.0.0.1', () => r(x));
-  });
-  const ctx = await (await launch()).newContext(), pg = await ctx.newPage(), errors = []; pg.on('pageerror', e => errors.push(e.message));
-  await ctx.addInitScript(t => localStorage.setItem('argoz_tok', t), TOKEN);
-  try { await pg.goto(`http://127.0.0.1:${srv.address().port}/dashboard?site=demo`); await pg.waitForSelector('#nav button', { state: 'attached' }); await f(pg); assert.deepEqual(errors, []); } finally { await ctx.close(); srv.closeAllConnections(); srv.close(); }
-}
+// El dashboard real contra el Worker real: `dashboard()` está en helpers/dashboard.js.
 const open = async (pg, v) => { await pg.click(`#nav button[onclick="go('${v}')"]`); await pg.waitForTimeout(250); };
 
 test('datos maliciosos en /collect se muestran como texto en el dashboard, nunca se ejecutan', async () => {
