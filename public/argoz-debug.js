@@ -367,7 +367,8 @@
       });
       if (PE.length > 40) PE.pop();
       PSEL = PE[0];
-      if (first && ustate() !== '1') pmin(false);
+      // Desde "Ver en el sitio" sigue como pastilla: abierto taparía el elemento marcado.
+      if (first && ustate() !== '1' && !/[?&]argoz_find=/.test(location.search)) pmin(false);
       prender();
     } catch (e) {}
   }

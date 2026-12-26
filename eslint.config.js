@@ -62,5 +62,5 @@ export default [
     languageOptions: { globals: names('process Buffer') },
     rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }] }
   },
-  { files: ['tests/**/*.js'], languageOptions: { globals: { ...browser, ...names('argozFlush l b0') } } }
+  { files: ['tests/**/*.js'], languageOptions: { globals: { ...browser, ...names('argozFlush l b0 items openSite') } } }
 ];

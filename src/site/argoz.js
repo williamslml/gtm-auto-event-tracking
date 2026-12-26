@@ -3558,7 +3558,9 @@
     function notice(msg, btn) {
       var barEl = document.createElement('div');
       barEl.style.cssText =
-        'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);background:#171717;color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 14px;border-radius:8px;max-width:92vw;display:flex;gap:12px;align-items:center';
+        'position:fixed;z-index:2147483647;left:50%;' +
+        (debugOn ? 'top' : 'bottom') + // arriba si abajo está el panel de depuración
+        ':24px;transform:translateX(-50%);background:#171717;color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 14px;border-radius:8px;max-width:92vw;display:flex;gap:12px;align-items:center';
       var textEl = document.createElement('span');
       textEl.textContent = msg;
       barEl.appendChild(textEl);
@@ -3595,11 +3597,18 @@
     }
     // Captura desde este navegador (solo si el dashboard dio permiso). El navegador pide permiso para compartir la pestaña.
     function capture(el, ui) {
+      // Ni la barra ni el panel de depuración deben salir en la imagen.
+      function showUi(on) {
+        ui.style.visibility = on ? '' : 'hidden';
+        if (panelNode) {
+          panelNode.style.visibility = on ? '' : 'hidden';
+        }
+      }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
         ui.firstChild.textContent = 'Argoz: este navegador no permite capturar.';
         return;
       }
-      ui.style.visibility = 'hidden';
+      showUi(false);
       navigator.mediaDevices
         .getDisplayMedia({
           video: { displaySurface: 'browser' },
@@ -3634,7 +3643,7 @@
               stream.getTracks().forEach(function (mediaTrack) {
                 mediaTrack.stop();
               });
-              ui.style.visibility = '';
+              showUi(true);
               var img = canvas.toDataURL('image/jpeg', 0.8);
               if (
                 !confirm(
@@ -3657,7 +3666,7 @@
             });
         })
         .catch(function () {
-          ui.style.visibility = '';
+          showUi(true);
           ui.firstChild.textContent = 'Argoz: captura cancelada.';
         });
     }

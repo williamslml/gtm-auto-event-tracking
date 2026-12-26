@@ -564,7 +564,9 @@ function viewBtn(i, small) {
     return `<span data-tip="Aún no se conoce la dirección del sitio: aparecerá cuando el script envíe datos"><button class="btn ghost ${small ? 'sm' : ''}" disabled>Ver ↗</button></span>`;
   const note = viewNote(i),
     t =
-      (i.ctx && i.ctx.tag === 'route' ? 'Abre esta página' : 'Abre la página con el elemento marcado. Desde ahí puedes capturarla.') +
+      (i.ctx && i.ctx.tag === 'route'
+        ? 'Abre esta página con el panel de depuración.'
+        : 'Abre la página con el elemento marcado y el panel de depuración. Desde ahí puedes probar el evento y capturarla.') +
       (note ? ' ' + note : '');
   return `<button class="btn ghost ${small ? 'sm' : ''}" data-tip="${esc(t)}" onclick="openSite('${esc(i.fp)}')">${small ? 'Ver ↗' : 'Ver en el sitio ↗'}</button>`;
 }
@@ -576,6 +578,7 @@ async function openSite(fp) {
   const p = realPath(i),
     u = new URL(org + p),
     sec = i.ctx && i.ctx.tag === 'route' ? i.section : secOfPath((i.ctx || {}).path);
+  u.searchParams.set('argoz_debug', '1'); // el panel muestra si el evento se dispara y con qué datos; dura lo que esa pestaña
   if (!(i.ctx && i.ctx.tag === 'route')) {
     u.searchParams.set('argoz_find', i.fp);
     u.searchParams.set('argoz_path', p);
