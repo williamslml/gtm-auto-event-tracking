@@ -101,7 +101,7 @@ export async function collect(req, env) {
 }
 
 // Aviso del script: una receta activa ya no lee un dato obligatorio. Se guarda uno por elemento, con las sesiones que lo vieron y su
-// contexto actual. Es pública: nunca cambia la receta, solo hace que la IA proponga otra (src/ai.js, repair).
+// contexto actual. Es pública: nunca cambia la receta, solo hace que la IA proponga otra (src/repair.js).
 export async function report(req, env) {
   try {
     const text = await readBody(req, MAX_BODY);
