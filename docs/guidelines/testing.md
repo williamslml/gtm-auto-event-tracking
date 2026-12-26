@@ -35,6 +35,7 @@ Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js`
 - Cada cambio lleva su prueba, y cada error corregido una prueba que lo reproduce.
 - Una prueba por comportamiento, con un nombre que lo describa.
 - Sin red real ni servicios externos en las unitarias.
+- Para esperar a que algo ocurra (una respuesta, un dato guardado) se espera esa condición, no un tiempo. La espera fija queda para demostrar que algo no ocurre, o que no se repite, dentro de un plazo del propio script.
 - Se prueba el código real, nunca una copia de sus funciones.
 - Las huellas de `script-values.test.js` no se cambian: si esa prueba falla, las recetas ya aprobadas dejarían de funcionar.
 - Comando: `npm test`. Un solo archivo: `node --test tests/worker.test.js`.
