@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // Los módulos reales, sin empaquetar: el primero es la entrada.
-const MODULES = ['src/index.js', 'src/ai.js', 'src/chatgpt.js', 'src/pages.js', 'src/schema.js', 'src/catalog.js', 'schema.sql']
+const MODULES = ['src/index.js', 'src/ai.js', 'src/chatgpt.js', 'src/pages.js', 'src/schema.js', 'src/catalog.js', 'src/body.js', 'schema.sql']
   .map(f => ({ type: f.endsWith('.sql') ? 'Text' : 'ESModule', path: join(root, f), contents: readFileSync(join(root, f), 'utf8') }));
 export const TOKEN = 'clave-de-prueba';
 export const SITE = 'https://tienda.test';

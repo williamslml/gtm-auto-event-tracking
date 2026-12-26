@@ -194,6 +194,20 @@ describe('capturas', () => {
     const t = (await x.w.api('captoken?fp=cap1')).body.t;
     assert.equal(await send({ t, img: 'data:text/html;base64,PGI+' }), 400); assert.equal(await send({ t, img: 'data:image/jpeg;base64,' + 'A'.repeat(820004) }), 400);
   });
+  test('la imagen más grande permitida se guarda', async () => {
+    const t = (await x.w.api('captoken?fp=cap1')).body.t;
+    assert.equal(await send({ t, img: 'data:image/jpeg;base64,' + 'A'.repeat(820000) }), 204);
+  });
+  // Por encima de 1 MB no se lee el contenido, así que tampoco se llega a comprobar el permiso.
+  test('un cuerpo de más de 1 MB se rechaza sin guardarlo, con o sin content-length y con o sin permiso', async () => {
+    const t = (await x.w.api('captoken?fp=cap1')).body.t;
+    for (const token of [t, 'malo']) {
+      const body = JSON.stringify({ site: 'demo', fp: 'cap1', t: token, img: 'data:image/jpeg;base64,' + 'A'.repeat(2000000) });
+      const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(body)); c.close(); } });
+      assert.equal((await x.w.fetch('/capture', { method: 'POST', body })).status, 400);
+      assert.equal((await x.w.fetch('/capture', { method: 'POST', body: stream, duplex: 'half' })).status, 400);
+    }
+  });
 });
 
 describe('base de datos', () => {
@@ -245,5 +259,55 @@ describe('/report y orígenes', () => {
     await put({ dedupe_site: false }); assert.equal((await cfg()).dedupe_site, false);
     await put({ duplicate_policy: 'adopt', allowed_frame_origins: ['https://pagos.test'] }); c = await cfg(); assert.equal(c.duplicate_policy, 'adopt'); assert.ok(!('dedupe_site' in c)); assert.deepEqual(c.allowed_frame_origins, ['https://pagos.test']);
     await put({ duplicate_policy: 'replace' }); assert.equal((await cfg()).dedupe_site, false);
+  });
+});
+
+describe('tamaño del cuerpo en /collect y /report', () => {
+  const x = make();
+  const pack = (fp, pad) => JSON.stringify({ site: 'peso', sid: 's1', items: [{ fp, ctx: button('Comprar') }], pad });
+  // Sin content-length: el cuerpo llega como flujo, en trozos.
+  const stream = text => {
+    const bytes = new TextEncoder().encode(text);
+    return new ReadableStream({
+      start(c) { for (let i = 0; i < bytes.length; i += 65536) c.enqueue(bytes.subarray(i, i + 65536)); c.close(); }
+    });
+  };
+  const post = (path, text, streamed) => x.w.fetch(path, { method: 'POST', body: streamed ? stream(text) : text, ...(streamed ? { duplex: 'half' } : {}) });
+  const saved = async fp => !!(await x.w.el(fp, 'peso'));
+
+  for (const streamed of [false, true]) {
+    const how = streamed ? 'sin content-length' : 'con content-length';
+    test(`${how}: un paquete de 400 KB se guarda`, async () => {
+      assert.equal((await post('/collect', pack('ok' + +streamed, 'x'.repeat(400000)), streamed)).status, 204);
+      assert.equal(await saved('ok' + +streamed), true);
+    });
+    test(`${how}: un paquete de 600 KB se descarta y responde 204`, async () => {
+      assert.equal((await post('/collect', pack('big' + +streamed, 'x'.repeat(600000)), streamed)).status, 204);
+      assert.equal(await saved('big' + +streamed), false);
+    });
+  }
+
+  test('sin content-length: un paquete de 3 MB se descarta y el Worker sigue respondiendo', async () => {
+    assert.equal((await post('/collect', pack('huge', 'x'.repeat(3000000)), true)).status, 204);
+    assert.equal(await saved('huge'), false);
+    assert.equal((await post('/collect', pack('after', ''), false)).status, 204);
+    assert.equal(await saved('after'), true);
+  });
+
+  // El límite cuenta bytes cuando hay content-length y caracteres cuando no lo hay: 300.000 "ñ" son 600 KB.
+  test('un paquete de 300.000 caracteres y 600 KB se guarda sin content-length y se descarta con él', async () => {
+    await post('/collect', pack('wide1', 'ñ'.repeat(300000)), true);
+    assert.equal(await saved('wide1'), true);
+    await post('/collect', pack('wide0', 'ñ'.repeat(300000)), false);
+    assert.equal(await saved('wide0'), false);
+  });
+
+  test('/report: un aviso de 600 KB sin content-length se descarta y responde 204', async () => {
+    await x.w.approved('rep1', button('Agregar'), { event: 'add_to_cart', params: {} }, { site: 'peso' });
+    const body = JSON.stringify({ site: 'peso', fp: 'rep1', sid: 's1', missing: ['value'], pad: 'x'.repeat(600000) });
+    assert.equal((await post('/report', body, true)).status, 204);
+    assert.equal(await x.w.one("select 1 from ai_state where k='report:peso:rep1'"), null);
+    assert.equal((await post('/report', body.replace(/"pad":"x+"/, '"pad":""'), true)).status, 204);
+    assert.ok(await x.w.one("select 1 from ai_state where k='report:peso:rep1'"));
   });
 });

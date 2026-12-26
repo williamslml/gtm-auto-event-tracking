@@ -15,6 +15,7 @@ flowchart LR
   index --> pages["src/pages.js"]
   index --> schema["src/schema.js"]
   index --> catalog["src/catalog.js"]
+  index --> body["src/body.js"]
   ai --> pages
   ai --> chatgpt
   ai --> catalog
@@ -27,6 +28,7 @@ flowchart LR
 | `src/ai.js` | Clasificación con IA, validación y reparación de recetas |
 | `src/chatgpt.js` | Sign in with ChatGPT y cifrado de sus tokens |
 | `src/pages.js` | Reglas por página (prioridad, vigilar, ignorar) con comodines |
+| `src/body.js` | Lectura con tope del cuerpo de las rutas públicas |
 | `src/catalog.js` | Catálogo de eventos y parámetros (estándar de GA4 y propios del sitio) |
 | `src/schema.js` · `schema.sql` | Crea y actualiza la base sola |
 | `public/argoz.js` | Script que se instala en el sitio: observa, ejecuta recetas y envía al `dataLayer` |
