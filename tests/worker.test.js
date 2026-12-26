@@ -55,6 +55,12 @@ describe('/collect', () => {
     for (const [origin, fp] of [['https://malo.test', 'o1'], ['https://qa.test', 'o2'], [SITE, 'o3']]) await w.collect({ site: 'orig', items: [{ fp, ctx: button(fp) }] }, { origin });
     assert.deepEqual((await w.all("select fp from elements where site='orig'")).map(r => r.fp), ['o3']);
   });
+  // La lista de orígenes filtra navegadores, no es una barrera: fuera de un navegador la cabecera Origin se omite o se inventa.
+  test('una señal sin cabecera Origin se guarda aunque el sitio limite sus orígenes', async () => {
+    const { w } = x;
+    await w.collect({ site: 'orig', items: [{ fp: 'o4', ctx: button('o4') }] });
+    assert.ok(await w.el('o4', 'orig'));
+  });
 
   test('una huella inválida o una página ignorada se descarta', async () => {
     const { w } = x; await w.api('pages', { method: 'PUT', body: { rules: [{ pattern: '/admin*', ignore: true }] }, site: 'ign' });

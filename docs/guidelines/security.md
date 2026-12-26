@@ -20,6 +20,7 @@ Las reglas de seguridad de este proyecto.
 <!-- Cómo se autentica y cómo se comprueban los permisos. -->
 - La API del dashboard (`/api/*`, salvo `/api/ping`) exige la cabecera `x-admin-token` igual a `ADMIN_TOKEN`. Sin `ADMIN_TOKEN` configurado, solo responde en local.
 - `/collect`, `/recipes`, `/report` y `/capture` son públicas porque las llama el script del sitio. `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora. `/report` nunca cambia una receta activa: hace que la IA proponga otra, como mucho una vez por semana y elemento, y decide una persona.
+- La lista `origins` de un sitio descarta las señales de `/collect` y `/report` que un navegador envía desde otro dominio. No es una barrera de seguridad: una petición hecha fuera de un navegador puede omitir la cabecera `Origin` o inventarla, y una petición sin ella se acepta. Lo que llega por esas rutas se trata siempre como no fiable: se valida y nunca cambia una receta activa.
 - Iframes: solo se leen valores de mensajes, y solo se aceptan eventos, de los dominios de `allowed_frame_origins`. Página e iframe comprueban cada uno el dominio del otro. Un dominio de la lista puede escribir en el `dataLayer`: añade solo los propios o de plena confianza.
 - Recomendado: proteger el dashboard además con Cloudflare Access (Zero Trust → Access → Applications).
 
