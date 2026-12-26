@@ -19,6 +19,7 @@ Algo no obvio que costó tiempo y puede repetirse. Un archivo por lección, `tit
 | [El límite de tamaño cuenta bytes o caracteres según llegue la cabecera](el-limite-de-tamano-cuenta-bytes-o-caracteres.md) | Al poner o probar un límite de tamaño en una ruta | 1 |
 | [En Git Bash, un argumento que empieza por / se convierte en ruta de Windows](en-git-bash-un-argumento-con-barra-se-convierte-en-ruta.md) | Al pasar a `gh` un texto que empieza por `/` desde Git Bash | 1 |
 | [`node --test` con comodines necesita Node 21 o superior](node-test-con-comodines-necesita-node-21.md) | Al elegir la versión de Node.js de la CI o de un equipo | 1 |
+| [El minificado de esbuild depende de los nombres del fuente](esbuild-elige-nombres-segun-el-fuente.md) | Al renombrar variables de un fuente que se sirve minificado | 1 |
 
 ## Adoptadas
 

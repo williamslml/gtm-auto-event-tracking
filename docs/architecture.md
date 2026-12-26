@@ -7,6 +7,7 @@
 
 ```mermaid
 flowchart LR
+  source["src/site/argoz.js"] -- "npm run build (scripts/build.mjs)" --> script
   script["public/argoz.js"] -- "/collect · /recipes · /report · /capture" --> index
   debug["public/argoz-debug.js"] --> script
   html["public/dashboard.html"] --> css["public/dashboard.css"]
@@ -91,7 +92,9 @@ flowchart LR
 | `src/body.js` | Lectura con tope del cuerpo de las rutas públicas |
 | `src/catalog.js` | Catálogo de eventos y parámetros (estándar de GA4 y propios del sitio) |
 | `src/schema.js` · `schema.sql` | Crea y actualiza la base sola |
-| `public/argoz.js` | Script que se instala en el sitio: observa, ejecuta recetas y envía al `dataLayer` |
+| `src/site/argoz.js` | Fuente del script que se instala en el sitio: observa, ejecuta recetas y envía al `dataLayer` |
+| `public/argoz.js` | El mismo script, minificado: es lo que se sirve. Lo genera `npm run build` desde `src/site/argoz.js`; no se edita a mano |
+| `scripts/build.mjs` | Genera `public/argoz.js` con esbuild |
 | `public/argoz-debug.js` | Panel de depuración (`?argoz_debug=1`) |
 | `public/dashboard.html` | Dashboard: el marcado; carga los estilos y el código |
 | `public/dashboard.css` | Dashboard: los estilos |

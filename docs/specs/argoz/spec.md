@@ -740,7 +740,7 @@ src/
   body.js               # lectura con tope del cuerpo de las rutas públicas
   pages.js              # reglas por página, lectura tolerante de JSON y registros
 public/
-  argoz.js              # script del sitio
+  argoz.js              # script del sitio: generado y minificado con npm run build (fuente: src/site/argoz.js)
   argoz-debug.js        # panel de depuración
   dashboard.html        # dashboard: marcado
   dashboard.css         # dashboard: estilos

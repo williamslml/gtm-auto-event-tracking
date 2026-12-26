@@ -15,5 +15,5 @@
 <!-- Los comandos o pasos, y su resultado. -->
 
 - [ ] `npm test` pasa
-- [ ] Si toca `public/argoz.js`: también con `BROWSER=firefox` y `BROWSER=webkit`
+- [ ] Si toca `src/site/argoz.js`: `npm run build`, y también con `BROWSER=firefox` y `BROWSER=webkit`
 - [ ] Los documentos que este cambio deja incorrectos están actualizados

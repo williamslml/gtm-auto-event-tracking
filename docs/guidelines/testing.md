@@ -5,7 +5,7 @@ Qué se prueba en este proyecto y cómo.
 ## Qué se prueba
 
 <!-- Qué lleva prueba siempre (lógica de negocio, rutas de la API) y qué no (código generado, configuración). -->
-Siempre: la lectura de valores (números, datos personales, identificadores), las rutas del Worker, la clasificación y lo que el script deja en el `dataLayer`, comprobado con su contenido exacto. No llevan prueba la configuración ni los scripts de `scripts/`.
+Siempre: la lectura de valores (números, datos personales, identificadores), las rutas del Worker, la clasificación y lo que el script deja en el `dataLayer`, comprobado con su contenido exacto. No llevan prueba la configuración ni los scripts de `scripts/`, salvo `build.mjs`: `tests/build.test.js` lo ejecuta para comprobar que el script servido sale de su fuente.
 
 `npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`. Para repetir las del navegador en Firefox o en el motor de Safari: `npx playwright install firefox webkit` y `npm test` con la variable `BROWSER` en `firefox` o `webkit`.
 
@@ -28,8 +28,9 @@ Para probar a mano:
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
+| `public/argoz.js` coincide con lo que genera `npm run build` desde `src/site/argoz.js` | `tests/build.test.js` | `node:test` y esbuild |
 
-Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script, `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
+Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script que se sirve (`public/argoz.js`, el minificado), `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
 
 ## Reglas
 
