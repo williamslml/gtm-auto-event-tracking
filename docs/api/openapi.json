@@ -3,7 +3,7 @@
   "info": {
     "title": "Argoz",
     "version": "0.1.0",
-    "description": "Contrato de la API del Worker de Argoz. Está escrito a mano desde `src/index.js` y se actualiza en el mismo cambio que modifica la API.\n\nLas rutas no llevan versión. Salvo `/report`, `/capture` y las de `/api/chatgpt/` (menos `status`), el Worker no comprueba el método: aquí figura el que usan el script del sitio y el dashboard. Las rutas de `/api/` leen el cuerpo como JSON, sin mirar la cabecera `content-type`. Cualquier ruta responde `204` a `OPTIONS`, y todas las respuestas en JSON llevan `access-control-allow-origin: *`."
+    "description": "Contrato de la API del Worker de Argoz. Está escrito a mano desde `src/index.js` y se actualiza en el mismo cambio que modifica la API.\n\nLas rutas no llevan versión. Las rutas de `/api/` solo aceptan el método que figura aquí: las que cambian datos, `POST`; las de ajustes (`catalog`, `config`, `pages`), `GET` y `PUT`; las demás, `GET`. Con otro método responden `405` con `{ \"error\": \"método no permitido\" }` y la cabecera `allow`. `/collect` y `/recipes` no comprueban el método. Las rutas de `/api/` leen el cuerpo como JSON, sin mirar la cabecera `content-type`. Cualquier ruta responde `204` a `OPTIONS`, y todas las respuestas en JSON llevan `access-control-allow-origin: *`."
   },
   "servers": [
     {

@@ -12,6 +12,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Si una receta activa deja de leer un dato obligatorio, la IA propone otra y la decides en el dashboard.
 
 ### Changed
+- Las rutas de `/api/` que cambian datos ya no se ejecutan con `GET`: cada ruta solo acepta su método y responde `405` con otro.
 - `/capture` rechaza con `400` cualquier cuerpo de más de 1 MB sin leer su contenido; antes, con un permiso inválido respondía `403`.
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 

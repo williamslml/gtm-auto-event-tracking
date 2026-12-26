@@ -209,12 +209,24 @@ async function captureIn(req, env) {
   } catch (e) { return new Response('error', { status: 400, headers: H }); }
 }
 
+// Método de cada ruta de la API: las que cambian datos no se ejecutan con GET. Las de /api/chatgpt/ lo comprueban aparte.
+const READ = ['GET'], WRITE = ['POST'], EDIT = ['GET', 'PUT'];
+const METHODS = {
+  sites: READ, elements: READ, changes: READ, flows: READ, alerts: READ, health_events: READ, activity: READ, health: READ,
+  captoken: READ, captures: READ, capture: READ,
+  status: WRITE, approve_all: WRITE, review: WRITE, rename: WRITE, classify: WRITE,
+  catalog: EDIT, config: EDIT, pages: EDIT
+};
+
 async function api(req, env, url) {
   if (url.pathname === '/api/ping') return J({ ok: 1 });
   // Cerrada por defecto: sin ADMIN_TOKEN solo se permite en local (wrangler dev).
   if (!env.ADMIN_TOKEN) { if (!['localhost', '127.0.0.1'].includes(url.hostname)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503); }
   else if (!await same(req.headers.get('x-admin-token'), env.ADMIN_TOKEN)) return J({ error: 'unauthorized' }, 401);
-  const p = url.pathname, q = url.searchParams, siteId = q.get('site') || 'demo', site = await getSite(env, siteId), db = env.DB;
+  const p = url.pathname, q = url.searchParams, siteId = q.get('site') || 'demo', db = env.DB;
+  const method = req.method === 'HEAD' ? 'GET' : req.method, allow = Object.hasOwn(METHODS, p.slice(5)) && METHODS[p.slice(5)];
+  if (allow && !allow.includes(method)) return J({ error: 'método no permitido' }, 405, { allow: allow.join(', ') });
+  const site = await getSite(env, siteId);
   if (!site) return J({ error: 'sitio inválido' }, 400);
   const raw = req.method === 'GET' ? null : await req.json().catch(() => null), body = isObj(raw) ? raw : {};
   if (req.method === 'PUT' && !isObj(raw)) return J({ error: 'cuerpo inválido' }, 400);   // un cuerpo ilegible nunca vacía la configuración
