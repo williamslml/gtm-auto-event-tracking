@@ -329,7 +329,10 @@ describe('mensajes e iframes de orígenes permitidos', P, () => {
   test('adopt: el evento del iframe llega a la página aunque navegue enseguida', pair({ child: '<a id="pay" href="/nada">Pagar</a>' }, async (p, c) => { c.config.duplicate_policy = p.config.duplicate_policy = 'adopt'; await use(p, c); await ms(p, 1800); assert.deepEqual(await p.dl(), evt('button_click', { option: 'Pagar' })); }));
   test('la página no acepta eventos de un iframe que no está en su lista', pair({ child: inner, list: p => [p.url], childList: (p, c) => [p.url, c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
   test('el iframe no entrega nada a una página que no está en su lista', pair({ child: inner, childList: (p, c) => [c.url] }, async (p, c) => { await use(p, c); assert.deepEqual(await p.dl(), []); }));
-  test('un mensaje que imita a Argoz desde un origen no permitido no llega al dataLayer', pair({ child: "<script>parent.postMessage({__argoz:'demo',t:'push',ev:'purchase',obj:{event:'falso'},data:{}},'*')</script>", list: () => ['https://otro.test'] }, async p => { await p.go(); assert.deepEqual(await p.dl(), []); }));
+  // El mismo mensaje, bien formado, desde un origen de la lista y desde uno que no lo está: solo cambia el origen.
+  const fake = "<script>parent.postMessage({__argoz:'demo',t:'push',fp:'abc',ev:'purchase',obj:{event:'falso'},data:{}},'*')</script>";
+  test('un mensaje con forma de evento de Argoz desde un origen permitido llega al dataLayer', pair({ child: fake }, async p => { await p.go(); assert.deepEqual(await p.dl(), [{ event: 'falso' }, CLEAR]); }));
+  test('un mensaje que imita a Argoz desde un origen no permitido no llega al dataLayer', pair({ child: fake, list: () => ['https://otro.test'] }, async p => { await p.go(); assert.deepEqual(await p.dl(), []); }));
 });
 
 describe('aviso de receta que ya no resuelve', P, () => {
@@ -338,5 +341,5 @@ describe('aviso de receta que ya no resuelve', P, () => {
     assert.equal(s.reports.length, 1); const r = s.reports[0]; assert.equal(r.fp, fp); assert.deepEqual(r.missing, ['value']); assert.equal(r.ctx.tag, 'button'); assert.ok(r.ctx.view.length); assert.ok(!JSON.stringify(r).includes('ana@'));
   }));
   test('sin consentimiento no se avisa de lo que completa la memoria del embudo', run({ pages: { '/': page('<h1>Pago</h1>', "<script>window.dataLayer=[];(function(){dataLayer.push(arguments)})('consent','default',{analytics_storage:'denied'})</script>") } }, async s => { s.route('/', { event: 'begin_checkout', kind: 'ecommerce' }); await s.go('/', { wait: 5800 }); await s.flush(); assert.ok(s.sent.some(p => Object.values(p.unresolved).includes(1))); assert.deepEqual(s.reports, []); }));
-  test('una receta que funciona no avisa', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await ms(s, 300); assert.deepEqual(s.reports, []); }));
+  test('una receta que funciona no avisa', run({ pages: { '/': page(product) } }, async s => { await s.learn('/', '#add', ecommerce('add_to_cart')); await s.go(); await s.page.click('#add'); await ms(s, 300); assert.deepEqual(await s.dl(), add()); assert.deepEqual(s.reports, []); }));
 });
