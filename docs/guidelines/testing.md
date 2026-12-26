@@ -27,6 +27,7 @@ Para probar a mano:
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
+| Avisos por webhook cuando un evento cae; el servicio lo simula la prueba | `tests/alerts.test.js` | Miniflare |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
 | Lo que se sirve (`public/argoz.js`, `dashboard.js` y `dashboard.css`) coincide con lo que genera `npm run build` desde `src/site/` | `tests/build.test.js` | `node:test` y esbuild |
 

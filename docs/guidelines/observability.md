@@ -23,7 +23,7 @@ Cómo se sabe qué está pasando en producción y quién se entera cuando algo f
 |---|---|---|
 | Evento que no se envía | Más del 50 % de los intentos sin enviar por falta de datos | Dashboard |
 | Receta que dejó de leer un dato | Tres sesiones sin un dato obligatorio | Dashboard ("Por decidir", con la receta nueva) |
-| Elemento desaparecido | La página se visita pero el elemento ya no aparece | Dashboard |
+| Elemento desaparecido (evento caído) | La página se visita pero el elemento ya no aparece, tres visitas seguidas | Dashboard y, si se configuró, webhook (Ajustes, "Avisos"): una vez por caída |
 | Script sin cargar | Sin señal del sitio en 24 horas | Dashboard (Ajustes, "Última señal") |
 
 ## Objetivos

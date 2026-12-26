@@ -11,6 +11,7 @@ let catGroup = 'all',
   catQuery = '';
 let inst = 'gtm',
   HE = {},
+  HOOK = {},
   CAPS = new Set(),
   items = [],
   CFG = {},
@@ -1328,6 +1329,15 @@ function rSettings() {
     <div class="card"><div class="card-h"><h3>Exportar${tip('Descarga un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar.')}</h3></div><div class="card-b">
       <div class="set-row"><label for="ga4" class="muted">ID de GA4</label><input id="ga4" class="input" placeholder="G-XXXXXXXXXX" value="${esc(localStorage.getItem('argoz_ga4_' + site) || '')}" style="width:200px"><button class="btn primary" onclick="exportGTM()">Descargar archivo</button></div></div></div>
 
+    <div class="card"><div class="card-h"><h3>Avisos${tip('Un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en tu sitio. Se revisa cada 10 minutos y avisa una vez por caída.')}</h3></div><div class="card-b">
+      ${HOOK.error ? callout('problem', 'No se pudo avisar', HOOK.error) : ''}
+      ${
+        HOOK.host
+          ? `<div class="set-row"><span class="dot ${HOOK.error ? 'red' : 'green'}"></span><span class="grow">Avisa en <b>${esc(HOOK.host)}</b></span><button class="btn ghost danger" onclick="saveHook('')">Quitar</button><button class="btn" onclick="testHook()">Enviar prueba</button></div>`
+          : `<label for="hook" class="lbl">Dirección del webhook</label>
+      <div class="set-row"><input id="hook" class="input grow" type="url" autocomplete="off" placeholder="https://hooks.slack.com/services/…"><button class="btn primary" onclick="saveHook($('hook').value.trim())">Guardar</button></div>`
+      }</div></div>
+
     <div class="card"><div class="card-h"><h3>Duplicados${tip('Qué hace Argoz cuando el sitio ya envía el mismo evento por su cuenta.')}</h3></div><div class="card-b">
       <div class="set-row"><label for="dup" class="grow">Si el sitio ya envía el evento</label><select id="dup" class="input" onchange="saveCfgPatch({duplicate_policy:this.value})">${[
         ['skip', 'No repetirlo'],
@@ -1356,6 +1366,24 @@ async function saveCfgPatch(patch, msg) {
   await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) });
   toast(msg || 'Ajuste guardado');
   rSettings();
+}
+// Webhook de avisos: la dirección no vuelve al navegador, solo el servicio al que avisa.
+async function saveHook(url) {
+  if (!url && !HOOK.host) return toast('Pega la dirección del webhook', true);
+  const r = await (await F(A('webhook'), { method: 'PUT', body: JSON.stringify({ url }) })).json();
+  if (r.error && !r.host) return toast(r.error, true);
+  HOOK = r;
+  toast(url ? 'Avisos activados. Envía una prueba.' : 'Avisos desactivados');
+  rSettings();
+}
+async function testHook() {
+  const r = await (await post('webhook')).json();
+  if (r.error) toast(r.error, true);
+  else {
+    HOOK = r;
+    toast('Mensaje enviado: revisa el canal');
+    rSettings();
+  }
 }
 function saveFrames() {
   const l = $('frames')
@@ -1535,11 +1563,14 @@ async function cgOff() {
 // ===== Carga =====
 async function loadAll() {
   let caps;
-  [items, CFG, CAT, PAGES, FLOWS, ALERTS, HEALTH, HE, caps] = await Promise.all(
-    ['elements', 'config', 'catalog', 'pages', 'flows', 'alerts', 'health', 'health_events', 'captures'].map(p => getJ(p).catch(() => null))
+  [items, CFG, CAT, PAGES, FLOWS, ALERTS, HEALTH, HE, caps, HOOK] = await Promise.all(
+    ['elements', 'config', 'catalog', 'pages', 'flows', 'alerts', 'health', 'health_events', 'captures', 'webhook'].map(p =>
+      getJ(p).catch(() => null)
+    )
   );
   items = items || [];
   HE = HE || {};
+  HOOK = HOOK || {};
   CAPS = new Set(Array.isArray(caps) ? caps : []);
   render();
 }

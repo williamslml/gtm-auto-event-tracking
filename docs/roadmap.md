@@ -407,13 +407,15 @@ mayúsculas y mostrar el nombre tal como lo envía el sitio.
 **Riesgo.** Diferenciar `login` de `sign_up`: usar el texto del botón y la página de destino; si no se puede, dejar la duda a la persona que revisa.
 
 ## 25. Avisar fuera del panel cuando un evento cae
-**Estado:** Pendiente · **Riesgo si se ignora:** Medio
+**Estado:** Hecho · **Riesgo si se ignora:** Medio
 
 **Problema.** La salud de cada evento (punto 3) solo se ve en el dashboard. Si el botón de compra se cae un viernes, nadie se entera hasta que alguien entra.
 
 **Propuesta.** Un webhook opcional en Ajustes (Slack u otra herramienta): el cron envía un aviso cuando un evento pasa a "Caído", con el evento, la página, el motivo y el enlace al dashboard. Uno solo por caída, y uno solo si es un rediseño que afecta a muchos.
 
 **Riesgo.** Falsas alarmas: avisar solo en "Caído", no en "Inestable". La URL del webhook es un secreto: guardarla cifrada, aceptar solo `https` y no enviar datos de visitantes.
+
+> **Cómo quedó.** Ajustes → Avisos: una dirección por sitio, de Slack, Discord u otro servicio que acepte `{ "text": … }`. Teams no, porque sus flujos piden otro formato. Se revisa cada 10 minutos. Un evento que cae, vuelve y cae otra vez el mismo día no repite el aviso. Si el servicio falla se reintenta en la siguiente pasada y el dashboard dice por qué.
 
 ## 26. "Ver en el sitio" abre también el panel de depuración
 **Estado:** Hecho · **Riesgo si se ignora:** Bajo

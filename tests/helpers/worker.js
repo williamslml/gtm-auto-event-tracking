@@ -28,6 +28,9 @@ const MODULES = [
   'src/repair.js',
   'src/conversion.js',
   'src/store.js',
+  'src/seal.js',
+  'src/health.js',
+  'src/alerts.js',
   'schema.sql'
 ].map(f => ({ type: f.endsWith('.sql') ? 'Text' : 'ESModule', path: join(root, f), contents: readFileSync(join(root, f), 'utf8') }));
 export const TOKEN = 'clave-de-prueba';
@@ -39,8 +42,10 @@ export { h36 } from '../../src/templates.js';
 export const llm = o => Response.json({ choices: [{ message: { content: typeof o === 'string' ? o : JSON.stringify(o) } }] });
 
 // ai(input, n, req): lo que responde el proveedor. Un objeto es la respuesta del modelo; un Response se devuelve tal cual.
-export async function worker({ ai, bindings = {}, setup } = {}) {
-  const calls = [];
+// hook(mensaje, dirección): lo que responde el servicio de avisos (por defecto, 200). Los mensajes quedan en w.hooks.
+export async function worker({ ai, hook, bindings = {}, setup } = {}) {
+  const calls = [],
+    hooks = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: MODULES,
@@ -51,8 +56,12 @@ export async function worker({ ai, bindings = {}, setup } = {}) {
       bindings: { ADMIN_TOKEN: TOKEN, ...(ai ? { LLM_KEY: 'x', LLM_URL: 'https://ia.test/v1' } : {}), ...bindings },
       serviceBindings: { ASSETS: () => new Response('demo') },
       async outboundService(req) {
-        const b = await req.json(),
-          input = JSON.parse(b.messages[1].content);
+        const b = await req.json();
+        if (/^https:\/\/(hooks\.|discord\.)/.test(req.url)) {
+          hooks.push({ url: req.url, ...b });
+          return (hook && (await hook(b, req.url))) || new Response('ok');
+        }
+        const input = JSON.parse(b.messages[1].content);
         calls.push({ input, system: b.messages[0].content });
         const r = await ai(input, calls.length, req);
         return r instanceof Response ? r : llm(r);
@@ -72,6 +81,7 @@ export async function worker({ ai, bindings = {}, setup } = {}) {
     db,
     kv,
     calls,
+    hooks,
     fetch: (path, init) => mf.dispatchFetch('http://localhost' + path, init),
     async api(path, { method = 'GET', body, token = TOKEN, site = 'demo' } = {}) {
       const r = await w.fetch('/api/' + path + (path.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(site), {
