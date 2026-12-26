@@ -24,13 +24,13 @@ Cómo se construye la interfaz de este proyecto.
 
 <!-- Presupuesto de tamaño, carga diferida de rutas e imágenes. -->
 - Peso del script servido (`public/argoz.js`), medido el 2026-12-26: 56 354 bytes (55,0 KiB) sin comprimir y 20 936 bytes (20,4 KiB) con gzip. Antes de minificarlo eran 81 691 bytes y 31 604 con gzip.
-- Presupuesto de tamaño: Por definir.
+- Presupuesto de tamaño: `public/argoz.js` pesa como mucho 25 kB con gzip, porque lo descarga cada visitante. `tests/build.test.js` falla si se pasa.
 
 ## Compatibilidad
 
 <!-- Navegadores y versiones que se soportan. -->
 - No hay una lista de navegadores y versiones soportados. Lo que se sabe es dónde corren las pruebas.
-- Las pruebas del script y del dashboard corren en Chromium, en la CI y en local. En local se repiten en Firefox y en WebKit, el motor de Safari, con la variable `BROWSER` ([testing](testing.md)).
+- Las pruebas del script y del dashboard corren en la CI en Chromium, Firefox y WebKit, el motor de Safari. En local se elige con la variable `BROWSER` ([testing](testing.md)).
 - Las versiones son las que instala Playwright (la versión está en `package.json`). No se prueba en navegadores más antiguos.
 - El script del sitio (`public/argoz.js`) está escrito con `var` y `function`, sin funciones flecha, `let`, `const` ni plantillas de texto.
 - El dashboard usa sintaxis y CSS modernos (funciones flecha, `100dvh`, `container-type`): necesita un navegador actual.
