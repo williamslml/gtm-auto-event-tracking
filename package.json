@@ -12,7 +12,8 @@
     "doctor": "node scripts/doctor.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "deploy:test": "wrangler deploy -c wrangler.test.toml"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

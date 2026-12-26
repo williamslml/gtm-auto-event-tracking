@@ -1,0 +1,23 @@
+# Argoz · entorno de prueba: otro Worker, otra base y otro KV, para no tocar producción. Se usa con: npm run deploy:test
+# No lleva ids: al desplegar por primera vez, Cloudflare crea la base y el KV.
+name = "argoz-test"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/index.html"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "argoz-test"
+
+[[kv_namespaces]]
+binding = "CACHE"
+
+[vars]
+MODEL_FAMILY = "luna"
+
+[triggers]
+crons = ["*/10 * * * *", "0 3 * * *"]
