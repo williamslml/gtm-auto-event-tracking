@@ -7,10 +7,42 @@
 // Encima, cada sitio puede tener su catálogo propio (site.config.catalog) para añadir o extender eventos y parámetros.
 
 // Tipos de página para "section" (regla fija para que no haya valores libres).
-export const SECTIONS = ['home', 'listado', 'producto', 'carrito', 'checkout', 'confirmacion', 'articulo', 'contacto', 'cuenta', 'busqueda', 'otra'];
+export const SECTIONS = [
+  'home',
+  'listado',
+  'producto',
+  'carrito',
+  'checkout',
+  'confirmacion',
+  'articulo',
+  'contacto',
+  'cuenta',
+  'busqueda',
+  'otra'
+];
 
 // Campos de items[] (GA4). Los del knowledge: item_id, item_name, item_category, price, quantity; el resto son opcionales de GA4.
-export const ITEM_FIELDS = ['item_id', 'item_name', 'item_category', 'price', 'quantity', 'item_brand', 'item_variant', 'item_category2', 'item_category3', 'item_category4', 'item_category5', 'item_list_id', 'item_list_name', 'discount', 'coupon', 'index', 'affiliation', 'promotion_id', 'promotion_name'];
+export const ITEM_FIELDS = [
+  'item_id',
+  'item_name',
+  'item_category',
+  'price',
+  'quantity',
+  'item_brand',
+  'item_variant',
+  'item_category2',
+  'item_category3',
+  'item_category4',
+  'item_category5',
+  'item_list_id',
+  'item_list_name',
+  'discount',
+  'coupon',
+  'index',
+  'affiliation',
+  'promotion_id',
+  'promotion_name'
+];
 
 // Parámetros (32 del knowledge + opcionales GA4 de ecommerce + percent_scrolled). scope 'user' = describen al usuario: nunca van en eventos.
 export const STD_PARAMS = {
@@ -55,7 +87,8 @@ export const STD_PARAMS = {
   percent_scrolled: { type: 'number', desc: 'Porcentaje de scroll alcanzado' }
 };
 
-const S = ['section', 'sub_section'], SO = ['section', 'sub_section', 'option'];
+const S = ['section', 'sub_section'],
+  SO = ['section', 'sub_section', 'option'];
 const EC = ['currency', 'value', 'items'];
 // group: custom (editable y borrable) · ga4 (editable, no borrable) · ecommerce (fijo) · saas · additional · argoz (añadidos).
 // req: obligatorios (solo los de GA4 en ecommerce). conversion: lo que cuenta como resultado de negocio (se confirma antes de enviarse).
@@ -76,13 +109,21 @@ export const STD_EVENTS = {
   media_play: { group: 'custom', params: [...SO, 'content_type', 'status'], desc: 'Interacción con un reproductor de audio o video' },
   embed_action: { group: 'custom', params: SO, desc: 'Al interactuar con un elemento embebido' },
   card_view: { group: 'custom', params: [...S, 'description'], desc: 'Cuando aparece una tarjeta en pantalla' },
-  filter: { group: 'custom', params: [...SO, 'sub_option', 'content_type', 'method'], desc: 'Aplicar o modificar un filtro sobre una lista' },
+  filter: {
+    group: 'custom',
+    params: [...SO, 'sub_option', 'content_type', 'method'],
+    desc: 'Aplicar o modificar un filtro sobre una lista'
+  },
   file_download: { group: 'custom', params: [...SO, 'target_url'], desc: 'Al descargar un archivo' },
   // Estándar GA4 (13)
   login: { group: 'ga4', params: ['method', ...S, 'status'], desc: 'Cuando un usuario intenta o logra iniciar sesión' },
   sign_up: { group: 'ga4', params: ['method', ...S, 'status'], conversion: true, desc: 'Cuando un usuario intenta o completa el registro' },
   search: { group: 'ga4', params: ['search_term', 'section'], desc: 'Cuando el usuario realiza una búsqueda' },
-  view_search_results: { group: 'ga4', params: ['search_term', 'section', 'content_type'], desc: 'El usuario ve los resultados de una búsqueda' },
+  view_search_results: {
+    group: 'ga4',
+    params: ['search_term', 'section', 'content_type'],
+    desc: 'El usuario ve los resultados de una búsqueda'
+  },
   share: { group: 'ga4', params: ['content_type', 'item_id', 'method', ...SO], desc: 'Cuando el usuario comparte contenido' },
   select_content: { group: 'ga4', params: ['content_type', 'content_id', ...SO], desc: 'El usuario selecciona contenido o un elemento' },
   generate_lead: { group: 'ga4', params: ['value', 'currency'], conversion: true, desc: 'Cuando el usuario genera un lead' },
@@ -91,62 +132,155 @@ export const STD_EVENTS = {
   join_group: { group: 'ga4', params: [], desc: 'Cuando el usuario se une a un grupo o comunidad' },
   invite: { group: 'ga4', params: ['method'], desc: 'Cuando el usuario invita a otra persona' },
   earn_virtual_currency: { group: 'ga4', params: ['value', 'virtual_currency_name'], desc: 'Cuando el usuario obtiene moneda virtual' },
-  spend_virtual_currency: { group: 'ga4', params: ['value', 'virtual_currency_name', 'item_name'], desc: 'Cuando el usuario gasta moneda virtual' },
+  spend_virtual_currency: {
+    group: 'ga4',
+    params: ['value', 'virtual_currency_name', 'item_name'],
+    desc: 'Cuando el usuario gasta moneda virtual'
+  },
   // Ecommerce GA4 (15): items[] con item_id/item_name (al menos uno), item_category, price, quantity
-  view_item_list: { group: 'ecommerce', req: ['items'], params: ['item_list_name', 'item_list_id', 'items'], desc: 'El usuario visualiza una lista de productos' },
-  select_item: { group: 'ecommerce', req: ['items'], params: ['item_list_name', 'item_list_id', 'items'], desc: 'Cuando selecciona un producto dentro de una lista' },
+  view_item_list: {
+    group: 'ecommerce',
+    req: ['items'],
+    params: ['item_list_name', 'item_list_id', 'items'],
+    desc: 'El usuario visualiza una lista de productos'
+  },
+  select_item: {
+    group: 'ecommerce',
+    req: ['items'],
+    params: ['item_list_name', 'item_list_id', 'items'],
+    desc: 'Cuando selecciona un producto dentro de una lista'
+  },
   view_item: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando visualiza el detalle de un producto' },
   add_to_cart: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando agrega un producto al carrito' },
   remove_from_cart: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando elimina un producto del carrito' },
   add_to_wishlist: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando agrega un producto a favoritos/wishlist' },
-  remove_from_wishlist: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando quita un producto de favoritos/wishlist (no es estándar GA4)' },
+  remove_from_wishlist: {
+    group: 'ecommerce',
+    req: EC,
+    params: EC,
+    desc: 'Cuando quita un producto de favoritos/wishlist (no es estándar GA4)'
+  },
   view_cart: { group: 'ecommerce', req: EC, params: EC, desc: 'Cuando visualiza el carrito' },
   begin_checkout: { group: 'ecommerce', req: EC, params: [...EC, 'coupon'], desc: 'Cuando inicia el proceso de checkout' },
-  add_shipping_info: { group: 'ecommerce', req: EC, params: [...EC, 'shipping_tier', 'coupon'], desc: 'Cuando proporciona información de envío' },
-  add_payment_info: { group: 'ecommerce', req: EC, params: [...EC, 'payment_type', 'coupon'], desc: 'Cuando proporciona información de pago' },
-  purchase: { group: 'ecommerce', req: ['transaction_id', ...EC], params: ['transaction_id', ...EC, 'tax', 'shipping', 'coupon'], conversion: true, desc: 'Cuando completa una compra' },
-  refund: { group: 'ecommerce', req: ['transaction_id', ...EC], params: ['transaction_id', ...EC, 'tax', 'shipping', 'coupon'], desc: 'Cuando se registra una devolución o reembolso' },
-  view_promotion: { group: 'ecommerce', req: [], params: ['promotion_id', 'promotion_name', 'items'], desc: 'Cuando visualiza una promoción' },
-  select_promotion: { group: 'ecommerce', req: [], params: ['promotion_id', 'promotion_name', 'items'], desc: 'Cuando interactúa/selecciona una promoción' },
+  add_shipping_info: {
+    group: 'ecommerce',
+    req: EC,
+    params: [...EC, 'shipping_tier', 'coupon'],
+    desc: 'Cuando proporciona información de envío'
+  },
+  add_payment_info: {
+    group: 'ecommerce',
+    req: EC,
+    params: [...EC, 'payment_type', 'coupon'],
+    desc: 'Cuando proporciona información de pago'
+  },
+  purchase: {
+    group: 'ecommerce',
+    req: ['transaction_id', ...EC],
+    params: ['transaction_id', ...EC, 'tax', 'shipping', 'coupon'],
+    conversion: true,
+    desc: 'Cuando completa una compra'
+  },
+  refund: {
+    group: 'ecommerce',
+    req: ['transaction_id', ...EC],
+    params: ['transaction_id', ...EC, 'tax', 'shipping', 'coupon'],
+    desc: 'Cuando se registra una devolución o reembolso'
+  },
+  view_promotion: {
+    group: 'ecommerce',
+    req: [],
+    params: ['promotion_id', 'promotion_name', 'items'],
+    desc: 'Cuando visualiza una promoción'
+  },
+  select_promotion: {
+    group: 'ecommerce',
+    req: [],
+    params: ['promotion_id', 'promotion_name', 'items'],
+    desc: 'Cuando interactúa/selecciona una promoción'
+  },
   // SaaS y suscripciones (7)
-  plan_selected: { group: 'saas', params: ['item_id', 'item_name', 'price', 'currency'], desc: 'El usuario elige un plan antes de contratarlo' },
+  plan_selected: {
+    group: 'saas',
+    params: ['item_id', 'item_name', 'price', 'currency'],
+    desc: 'El usuario elige un plan antes de contratarlo'
+  },
   trial_start: { group: 'saas', params: ['item_id', 'item_name'], conversion: true, desc: 'Cuando el usuario inicia una prueba gratuita' },
-  trial_conversion: { group: 'saas', params: ['item_id', 'item_name', 'price', 'currency'], conversion: true, desc: 'La prueba gratuita se convierte en plan pago' },
-  subscription_upgrade: { group: 'saas', params: ['item_id', 'item_name', 'price', 'currency', 'value'], conversion: true, desc: 'Cuando el usuario mejora su plan de suscripción' },
-  subscription_downgrade: { group: 'saas', params: ['item_id', 'item_name', 'price', 'currency', 'value'], desc: 'Cuando el usuario baja de plan de suscripción' },
+  trial_conversion: {
+    group: 'saas',
+    params: ['item_id', 'item_name', 'price', 'currency'],
+    conversion: true,
+    desc: 'La prueba gratuita se convierte en plan pago'
+  },
+  subscription_upgrade: {
+    group: 'saas',
+    params: ['item_id', 'item_name', 'price', 'currency', 'value'],
+    conversion: true,
+    desc: 'Cuando el usuario mejora su plan de suscripción'
+  },
+  subscription_downgrade: {
+    group: 'saas',
+    params: ['item_id', 'item_name', 'price', 'currency', 'value'],
+    desc: 'Cuando el usuario baja de plan de suscripción'
+  },
   payment_failed: { group: 'saas', params: ['item_id', 'item_name', 'error_type'], desc: 'Falla un cobro de la suscripción' },
   subscription_cancel: { group: 'saas', params: ['item_id', 'item_name'], desc: 'Cuando el usuario cancela su suscripción' },
   // Adicionales (3)
-  check_availability: { group: 'additional', params: ['section', 'item_id', 'item_name', 'content_type', 'method'], desc: 'Consulta de disponibilidad de un producto' },
+  check_availability: {
+    group: 'additional',
+    params: ['section', 'item_id', 'item_name', 'content_type', 'method'],
+    desc: 'Consulta de disponibilidad de un producto'
+  },
   cookie_consent: { group: 'additional', params: ['section', 'status'], desc: 'El usuario acepta o rechaza las cookies' },
   error: { group: 'additional', params: ['section', 'error_type', 'description'], desc: 'Cuando ocurre un error visible para el usuario' },
   // Añadido por Argoz (ajuste 5)
   scroll: { group: 'argoz', params: ['section', 'percent_scrolled'], desc: 'Scroll profundo en contenido (lectura)' }
 };
-const kindOf = g => g === 'ecommerce' ? 'ecommerce' : g === 'ga4' ? 'standard' : 'custom';
+const kindOf = g => (g === 'ecommerce' ? 'ecommerce' : g === 'ga4' ? 'standard' : 'custom');
 
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 // Catálogo efectivo del sitio: base + propio. Lo propio puede añadir eventos/parámetros o sumar parámetros a un evento base
 // (el ecommerce no admite parámetros fuera de GA4). "disabled" desactiva eventos base que no sean de ecommerce.
 export function catalogFor(cfg) {
-  const c = cfg?.catalog || {}, events = Object.create(null), params = Object.create(null);   // sin prototipo: "constructor" no es un evento
+  const c = cfg?.catalog || {},
+    events = Object.create(null),
+    params = Object.create(null); // sin prototipo: "constructor" no es un evento
   for (const [k, p] of Object.entries(STD_PARAMS)) if (p.scope !== 'user') params[k] = p;
-  for (const [k, p] of Object.entries(c.params || {})) if (NAME.test(k) && !STD_PARAMS[k]) params[k] = { type: p.type === 'number' ? 'number' : 'text', desc: p.desc || '', values: Array.isArray(p.values) ? p.values.map(String) : undefined, custom: true };
+  for (const [k, p] of Object.entries(c.params || {}))
+    if (NAME.test(k) && !STD_PARAMS[k])
+      params[k] = {
+        type: p.type === 'number' ? 'number' : 'text',
+        desc: p.desc || '',
+        values: Array.isArray(p.values) ? p.values.map(String) : undefined,
+        custom: true
+      };
   const disabled = new Set(c.disabled || []);
-  for (const [k, e] of Object.entries(STD_EVENTS)) if (!disabled.has(k) || e.group === 'ecommerce') events[k] = { ...e, kind: kindOf(e.group), params: [...e.params], std: true };
+  for (const [k, e] of Object.entries(STD_EVENTS))
+    if (!disabled.has(k) || e.group === 'ecommerce') events[k] = { ...e, kind: kindOf(e.group), params: [...e.params], std: true };
   for (const [k, e] of Object.entries(c.events || {})) {
     if (!NAME.test(k)) continue;
     const extra = (e.params || []).filter(p => params[p] && p !== 'items');
-    if (events[k]) { if (events[k].group !== 'ecommerce') events[k].params = [...new Set([...events[k].params, ...extra])]; if (e.desc) events[k].note = e.desc; }
-    else events[k] = { group: 'site', kind: 'custom', params: extra, desc: e.desc || '', conversion: e.conversion === true, custom: true };
+    if (events[k]) {
+      if (events[k].group !== 'ecommerce') events[k].params = [...new Set([...events[k].params, ...extra])];
+      if (e.desc) events[k].note = e.desc;
+    } else
+      events[k] = { group: 'site', kind: 'custom', params: extra, desc: e.desc || '', conversion: e.conversion === true, custom: true };
   }
   return { events, params };
 }
 
 // Versión compacta para el prompt.
 export function catalogPrompt(cat) {
-  const ev = Object.entries(cat.events).map(([k, e]) => `${k}${e.conversion ? ' [conversion]' : ''}: ${e.desc}${e.note ? ' — ' + e.note : ''} | params: ${e.params.join(', ') || '(none)'}${e.req?.length ? ' | required: ' + e.req.join(', ') : ''}`).join('\n');
-  const own = Object.entries(cat.params).filter(([, p]) => p.custom || p.values).map(([k, p]) => `${k} (${p.type}): ${p.desc}${p.values ? ' | allowed values: ' + p.values.join(', ') : ''}`).join('\n');
+  const ev = Object.entries(cat.events)
+    .map(
+      ([k, e]) =>
+        `${k}${e.conversion ? ' [conversion]' : ''}: ${e.desc}${e.note ? ' — ' + e.note : ''} | params: ${e.params.join(', ') || '(none)'}${e.req?.length ? ' | required: ' + e.req.join(', ') : ''}`
+    )
+    .join('\n');
+  const own = Object.entries(cat.params)
+    .filter(([, p]) => p.custom || p.values)
+    .map(([k, p]) => `${k} (${p.type}): ${p.desc}${p.values ? ' | allowed values: ' + p.values.join(', ') : ''}`)
+    .join('\n');
   return `EVENT CATALOG (the ONLY allowed event names):\n${ev}\n${own ? 'PARAMS WITH RULES:\n' + own + '\n' : ''}items[] fields (GA4; each item needs item_id or item_name): ${ITEM_FIELDS.join(', ')}
 HOUSE CONVENTION: section = page type, ALWAYS {"source":"section"} (Argoz fills it per page); sub_section = zone of the click, ALWAYS {"source":"zone"}; option = text/name of the clicked element, usually {"source":"element"}.`;
 }
@@ -154,7 +288,8 @@ HOUSE CONVENTION: section = page type, ALWAYS {"source":"section"} (Argoz fills 
 // Hace cumplir el catálogo: quita parámetros no permitidos para el evento, campos de items no GA4 y valores no permitidos.
 // section y sub_section siempre se leen con sus fuentes fijas.
 export function enforce(event, params, cat) {
-  const e = cat.events[event]; if (!e) return null;
+  const e = cat.events[event];
+  if (!e) return null;
   const out = {};
   for (const [k, v] of Object.entries(params || {})) {
     if (!e.params.includes(k)) continue;
@@ -180,13 +315,17 @@ export function validateCustom(c) {
   if (!c || typeof c !== 'object') return ['el catálogo debe ser un objeto'];
   for (const k of Object.keys(c.events || {})) if (!NAME.test(k)) errs.push(`nombre de evento inválido: ${k} (snake_case, hasta 40)`);
   for (const k of Object.keys(c.params || {})) if (!NAME.test(k)) errs.push(`nombre de parámetro inválido: ${k}`);
-  for (const [k, x] of [...Object.entries(c.events || {}), ...Object.entries(c.params || {})]) if (!x || typeof x !== 'object' || (x.params && !Array.isArray(x.params))) return [...errs, `definición inválida: ${k}`];
+  for (const [k, x] of [...Object.entries(c.events || {}), ...Object.entries(c.params || {})])
+    if (!x || typeof x !== 'object' || (x.params && !Array.isArray(x.params))) return [...errs, `definición inválida: ${k}`];
   const known = new Set([...Object.keys(STD_PARAMS).filter(k => STD_PARAMS[k].scope !== 'user'), ...Object.keys(c.params || {})]);
-  for (const [k, e] of Object.entries(c.events || {})) for (const p of e.params || []) {
-    if (STD_PARAMS[p]?.scope === 'user') errs.push(`${p} describe al usuario: no puede ir en el evento ${k}`);
-    else if (!known.has(p)) errs.push(`el evento ${k} usa el parámetro ${p}, que no está en el catálogo`);
-  }
-  for (const k of Object.keys(c.events || {})) if (STD_EVENTS[k]?.group === 'ecommerce' && (c.events[k].params || []).length) errs.push(`${k} es de ecommerce GA4: su estructura no se cambia`);
+  for (const [k, e] of Object.entries(c.events || {}))
+    for (const p of e.params || []) {
+      if (STD_PARAMS[p]?.scope === 'user') errs.push(`${p} describe al usuario: no puede ir en el evento ${k}`);
+      else if (!known.has(p)) errs.push(`el evento ${k} usa el parámetro ${p}, que no está en el catálogo`);
+    }
+  for (const k of Object.keys(c.events || {}))
+    if (STD_EVENTS[k]?.group === 'ecommerce' && (c.events[k].params || []).length)
+      errs.push(`${k} es de ecommerce GA4: su estructura no se cambia`);
   for (const k of c.disabled || []) if (STD_EVENTS[k]?.group === 'ecommerce') errs.push(`${k} es de ecommerce GA4: no se puede desactivar`);
   return errs;
 }

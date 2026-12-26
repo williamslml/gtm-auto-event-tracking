@@ -52,7 +52,10 @@ const toast = pg => pg.locator('#toast.on');
 test('cada vista del menú se pinta con su título y su contenido, sin errores', async () => {
   await demo(async pg => {
     const labels = await pg.locator('#nav button .lb').allTextContents();
-    assert.deepEqual(labels, VIEWS.map(v => v[1]));
+    assert.deepEqual(
+      labels,
+      VIEWS.map(v => v[1])
+    );
     for (const [view, title, fragment] of VIEWS) {
       await show(pg, view);
       assert.equal(await pg.textContent('#title'), title);
@@ -124,23 +127,30 @@ test('elegir un evento de la lista muestra su detalle', async () => {
 });
 
 test('el detalle cambia entre los parámetros y el dataLayer', async () => {
-  await demo(async pg => {
-    assert.equal(await pg.locator('#det .kv3').count(), 1);
-    assert.equal(await pg.locator('#det pre.dlj').count(), 0);
+  await demo(
+    async pg => {
+      assert.equal(await pg.locator('#det .kv3').count(), 1);
+      assert.equal(await pg.locator('#det pre.dlj').count(), 0);
 
-    await pg.click('#det .tabs2 button:has-text("dataLayer")');
-    const json = JSON.parse(await pg.textContent('#det pre.dlj'));
-    assert.equal(json.event_name, 'scroll');
-    assert.equal(await pg.locator('#det .kv3').count(), 0);
+      await pg.click('#det .tabs2 button:has-text("dataLayer")');
+      const json = JSON.parse(await pg.textContent('#det pre.dlj'));
+      assert.equal(json.event_name, 'scroll');
+      assert.equal(await pg.locator('#det .kv3').count(), 0);
 
-    await pg.click('#det .tabs2 button:has-text("Parámetros")');
-    assert.equal(await pg.locator('#det .kv3').count(), 1);
-  }, { rest: '&site=blog-test' });
+      await pg.click('#det .tabs2 button:has-text("Parámetros")');
+      assert.equal(await pg.locator('#det .kv3').count(), 1);
+    },
+    { rest: '&site=blog-test' }
+  );
 });
 
 test('las pestañas de Eventos muestran tantos eventos como dice su contador', async () => {
   await demo(async pg => {
-    for (const [label, count] of [['Activos', 4], ['Descartados', 4], ['Pendientes', 3]]) {
+    for (const [label, count] of [
+      ['Activos', 4],
+      ['Descartados', 4],
+      ['Pendientes', 3]
+    ]) {
       const tab = pg.locator('.ltabs button', { hasText: label });
       await tab.click();
       assert.equal(await pg.locator('.ltabs button.on .cnt').textContent(), String(count));
@@ -209,11 +219,14 @@ test('cambiar de sitio carga sus datos y lo recuerda en la dirección', async ()
 });
 
 test('la dirección abre directamente el sitio y la vista que indica', async () => {
-  await demo(async pg => {
-    assert.equal(await pg.textContent('#crumbSite'), 'tienda-test');
-    assert.equal(await pg.textContent('#title'), 'Ajustes');
-    assert.ok((await pg.innerText('#content')).includes('data-site="tienda-test"'));
-  }, { rest: '&site=tienda-test#settings' });
+  await demo(
+    async pg => {
+      assert.equal(await pg.textContent('#crumbSite'), 'tienda-test');
+      assert.equal(await pg.textContent('#title'), 'Ajustes');
+      assert.ok((await pg.innerText('#content')).includes('data-site="tienda-test"'));
+    },
+    { rest: '&site=tienda-test#settings' }
+  );
 });
 
 test('en Knowledge, las pestañas y el buscador filtran los eventos del catálogo', async () => {
@@ -269,22 +282,25 @@ test('pasar el ratón por una ayuda muestra su explicación', async () => {
 });
 
 test('en un móvil, el menú pasa a la barra inferior y el detalle se abre y se cierra', async () => {
-  await demo(async pg => {
-    assert.equal(await pg.locator('#nav').isVisible(), false);
-    assert.equal(await pg.locator('#tabbar').isVisible(), true);
-    assert.equal(await pg.locator('#det').isVisible(), false);
+  await demo(
+    async pg => {
+      assert.equal(await pg.locator('#nav').isVisible(), false);
+      assert.equal(await pg.locator('#tabbar').isVisible(), true);
+      assert.equal(await pg.locator('#det').isVisible(), false);
 
-    await pg.locator('.it').nth(1).click();
-    assert.equal(await pg.locator('#det').isVisible(), true);
-    assert.equal(await pg.textContent('#det h2'), 'media_play');
+      await pg.locator('.it').nth(1).click();
+      assert.equal(await pg.locator('#det').isVisible(), true);
+      assert.equal(await pg.textContent('#det h2'), 'media_play');
 
-    await pg.click('#det button.back');
-    assert.equal(await pg.locator('#det').isVisible(), false);
+      await pg.click('#det button.back');
+      assert.equal(await pg.locator('#det').isVisible(), false);
 
-    await pg.click(`#tabbar button[onclick="go('pages')"]`);
-    assert.equal(await pg.textContent('#title'), 'Páginas');
-    assert.equal(await pg.locator('#tabbar button.on').getAttribute('aria-current'), 'page');
-  }, { viewport: { width: 390, height: 800 } });
+      await pg.click(`#tabbar button[onclick="go('pages')"]`);
+      assert.equal(await pg.textContent('#title'), 'Páginas');
+      assert.equal(await pg.locator('#tabbar button.on').getAttribute('aria-current'), 'page');
+    },
+    { viewport: { width: 390, height: 800 } }
+  );
 });
 
 test('el dashboard carga sus estilos y su código de archivos propios, en el orden de siempre', async () => {
@@ -310,6 +326,9 @@ test('el dashboard carga sus estilos y su código de archivos propios, en el ord
 
     // Los estilos se aplican y las funciones siguen siendo globales, como esperan los manejadores en línea.
     assert.equal(await pg.locator('.app').evaluate(el => getComputedStyle(el).display), 'grid');
-    assert.equal(await pg.evaluate(() => typeof window.go + ' ' + typeof window.setSite + ' ' + typeof window.pick), 'function function function');
+    assert.equal(
+      await pg.evaluate(() => typeof window.go + ' ' + typeof window.setSite + ' ' + typeof window.pick),
+      'function function function'
+    );
   });
 });

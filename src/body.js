@@ -4,11 +4,21 @@
 // Un carácter ocupa como mucho 3 bytes, así que lo que cabe en max caracteres nunca pasa de 3 × max bytes.
 export async function readBody(req, max, bytes = max * 3) {
   const big = new Error('paquete demasiado grande');
-  if (+req.headers.get('content-length') > max) { await req.body?.pipeTo(new WritableStream()); throw big; }
+  if (+req.headers.get('content-length') > max) {
+    await req.body?.pipeTo(new WritableStream());
+    throw big;
+  }
   // Sin content-length se cuenta mientras llega: al pasar el tope se suelta lo guardado y el resto solo se cuenta.
-  const parts = []; let size = 0;
-  if (req.body) for await (const part of req.body) { size += part.byteLength; if (size > bytes) parts.length = 0; else parts.push(part); }
+  const parts = [];
+  let size = 0;
+  if (req.body)
+    for await (const part of req.body) {
+      size += part.byteLength;
+      if (size > bytes) parts.length = 0;
+      else parts.push(part);
+    }
   if (size > bytes) throw big;
-  const text = await new Blob(parts).text(); if (text.length > max) throw big;
+  const text = await new Blob(parts).text();
+  if (text.length > max) throw big;
   return text;
 }

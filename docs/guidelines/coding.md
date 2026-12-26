@@ -7,6 +7,13 @@ Las reglas de código de este proyecto. Mandan sobre las preferencias de cualqui
 - Funciones, variables y tablas en inglés (`classify`, `catalogFor`, `elements`); comentarios y mensajes al usuario en español.
 - JavaScript en módulos ES (`import`/`export`), sin framework ni dependencias en tiempo de ejecución.
 
+## Formato
+
+- Prettier da el formato y ESLint busca errores: `npm run format` lo aplica y `npm run lint` comprueba los dos. La CI falla si `npm run lint` falla.
+- Líneas de hasta 140 caracteres. Una sentencia por línea; el SQL largo, en varias líneas.
+- Las reglas están en `.prettierrc.json` y `eslint.config.js`. No se formatea lo que genera `npm run build` ni los datos.
+- ESLint solo lleva reglas que detectan errores, escritas en su configuración para no añadir más dependencias.
+
 ## Errores
 
 <!-- Cómo se lanzan, se propagan y se muestran los errores. Un ejemplo de qué sí y qué no. -->

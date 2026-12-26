@@ -18,7 +18,7 @@
 
 ## Instalación
 
-Necesitas una cuenta de Cloudflare (sirve la gratis), una cuenta de ChatGPT y, para instalar desde la terminal, Node.js 22.12 o superior.
+Necesitas una cuenta de Cloudflare (sirve la gratis), una cuenta de ChatGPT y, para instalar desde la terminal, Node.js 22.13 o superior.
 
 ```bash
 git clone https://github.com/williamslml/gtm-auto-event-tracking.git
