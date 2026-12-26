@@ -9,6 +9,8 @@ Siempre: la lectura de valores (números, datos personales, identificadores), la
 
 `npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`. Para repetir las del navegador en Firefox o en el motor de Safari: `npx playwright install firefox webkit` y `npm test` con la variable `BROWSER` en `firefox` o `webkit`.
 
+En GitHub, la CI (`.github/workflows/ci.yml`) ejecuta `npm test` con Chromium y Node.js 22 en cada solicitud de cambios y en la rama principal. Firefox y WebKit se siguen ejecutando en local.
+
 Para probar a mano:
 
 - Para arrancar en local: `npm ci`, `copy .dev.vars.example .dev.vars` (y completar `.dev.vars` a partir de [.dev.vars.example](../../.dev.vars.example)) y `npm run dev`.
