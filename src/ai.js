@@ -328,7 +328,7 @@ function doubt(run, { ctx, out }, r, b) {
   // Si la primera ignoró y la segunda propone algo, se propone (para no perder un evento) y se muestra la duda.
   if (r.event === 'ignore') return { r: b, alt: { event: 'ignore', reason: r.reason || null } };
   const clean = x => (x.event === 'ignore' ? {} : finalParams(x.event, x.params, ctx, out, run.cfg.currency, run.cat));
-  const alt = { event: b.event, params: clean(b), conversion: b.conversion === true, reason: b.reason || null };
+  const alt = { event: b.event, params: clean(b), conversion: run.cat.events[b.event]?.conversion === true, reason: b.reason || null };
   // Tras limpiar, si la alternativa queda igual a la propuesta no hay duda real que mostrar.
   const same = alt.event === r.event && JSON.stringify(alt.params) === JSON.stringify(clean(r));
   return { r, alt: same ? null : alt };
