@@ -21,7 +21,7 @@ Cada archivo tiene un único sitio. Antes de crear uno, comprueba que encaja aqu
 - Reglas del proyecto: `docs/guidelines/` (código, seguridad, pruebas y Git, entre otras). Léelas antes de escribir código; mandan sobre cualquier skill.
 - Términos del negocio: `docs/glossary.md`. Usa siempre esos nombres.
 - Decisiones: `docs/adr/`. Especificaciones y planes: `docs/specs/<funcionalidad>/`. El diseño completo del sistema está en `docs/specs/argoz/spec.md`.
-- Mapa de módulos: `docs/architecture.md`, al día en el mismo cambio que añade, quita o cambia las dependencias de un módulo, con la skill `archify` si el proyecto la tiene. Contrato: `docs/api/openapi.json`, generado con un comando que está Por definir, en el mismo cambio que modifica la API.
+- Mapa de módulos: `docs/architecture.md`, al día en el mismo cambio que añade, quita o cambia las dependencias de un módulo, con la skill `archify` si el proyecto la tiene. Contrato: `docs/api/openapi.json`, mantenido a mano (no hay framework del que generarlo), en el mismo cambio que modifica la API.
 - En la raíz, solo `README.md`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md` y `LICENSE`, además de la configuración de las herramientas. El roadmap va en `docs/roadmap.md`, y los documentos de la comunidad en `.github/`.
 
 ### Reglas

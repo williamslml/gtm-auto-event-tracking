@@ -1,0 +1,2851 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Argoz",
+    "version": "0.1.0",
+    "description": "Contrato de la API del Worker de Argoz. Está escrito a mano desde `src/index.js` y se actualiza en el mismo cambio que modifica la API.\n\nLas rutas no llevan versión. Salvo `/report`, `/capture` y las de `/api/chatgpt/` (menos `status`), el Worker no comprueba el método: aquí figura el que usan el script del sitio y el dashboard. Las rutas de `/api/` leen el cuerpo como JSON, sin mirar la cabecera `content-type`. Cualquier ruta responde `204` a `OPTIONS`, y todas las respuestas en JSON llevan `access-control-allow-origin: *`."
+  },
+  "servers": [
+    {
+      "url": "https://argoz.{subdominio}.workers.dev",
+      "variables": {
+        "subdominio": {
+          "default": "TU-SUBDOMINIO",
+          "description": "Subdominio de workers.dev de la cuenta donde está instalado."
+        }
+      }
+    },
+    {
+      "url": "http://localhost:8787",
+      "description": "Local (`npm run dev`)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Script",
+      "description": "Rutas públicas. Las llama el script del sitio (`public/argoz.js`)."
+    },
+    {
+      "name": "Dashboard",
+      "description": "Rutas de `/api/`. Piden la cabecera `x-admin-token`, salvo `/api/ping`. Sin `ADMIN_TOKEN` configurado solo responden en local."
+    },
+    {
+      "name": "ChatGPT",
+      "description": "Conexión con ChatGPT. Mismo acceso que el resto de `/api/`."
+    }
+  ],
+  "paths": {
+    "/collect": {
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "summary": "Recibe las señales de una sesión",
+        "description": "Responde siempre `204`: con datos válidos, con un cuerpo ilegible o de más de 500.000 caracteres, con un sitio desconocido, con un origen no permitido y también si algo falla dentro. Crea el sitio si el id es válido y llega al menos un elemento válido con contexto.",
+        "requestBody": {
+          "required": true,
+          "description": "JSON enviado como `text/plain` (con `sendBeacon` o `fetch`).",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/Paquete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Siempre. Sin cuerpo."
+          }
+        }
+      }
+    },
+    "/recipes": {
+      "get": {
+        "tags": [
+          "Script"
+        ],
+        "summary": "Recetas activas y configuración de salida de un sitio",
+        "description": "Un sitio que no existe recibe la configuración por defecto, sin recetas y sin crearlo. La respuesta de un sitio conocido se guarda una hora en KV y se borra al cambiar algo.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "Con `1`, incluye las propuestas no sensibles, marcadas con `preview`, y no usa la caché. Lo envía el script en modo de depuración.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recetas del sitio.",
+            "headers": {
+              "cache-control": {
+                "description": "`public, max-age=30`; con `preview=1` o un sitio desconocido, `no-store`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recetas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/report": {
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "summary": "Avisa de que una receta activa ya no lee un dato obligatorio",
+        "description": "Responde siempre `204`. Nunca cambia la receta: guarda el aviso, y solo si el elemento está activo y tiene receta. Con otro método que no sea `POST`, la ruta no existe (`404`).",
+        "requestBody": {
+          "required": true,
+          "description": "JSON enviado como `text/plain`. Hasta 500.000 caracteres.",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/Aviso"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Siempre. Sin cuerpo."
+          }
+        }
+      }
+    },
+    "/capture": {
+      "post": {
+        "tags": [
+          "Script"
+        ],
+        "summary": "Guarda la captura de un elemento",
+        "description": "Solo con un permiso firmado (`t`), que el dashboard pide en `/api/captoken` y caduca en una hora. Un cuerpo de más de 1 MB responde `400` sin comprobar el permiso. Con otro método que no sea `POST`, la ruta no existe (`404`).",
+        "requestBody": {
+          "required": true,
+          "description": "JSON enviado como `text/plain`.",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/Captura"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Captura guardada. Sin cuerpo."
+          },
+          "400": {
+            "description": "Cuerpo de más de 1 MB, imagen que no es JPEG en base64 o de más de 820.000 caracteres (`bad image`), o cuerpo ilegible (`error`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "bad image"
+              }
+            }
+          },
+          "403": {
+            "description": "Huella, sitio o permiso inválidos, o permiso caducado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "forbidden"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ping": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Comprueba que el Worker responde",
+        "description": "No pide `x-admin-token` y nunca crea un sitio. El dashboard no la usa hoy.",
+        "responses": {
+          "200": {
+            "description": "`{ \"ok\": 1 }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          }
+        }
+      }
+    },
+    "/api/sites": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Lista los sitios",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todos los sitios, de más a menos elementos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "elements": {
+                        "type": "integer",
+                        "description": "Número de elementos del sitio."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "elements"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/elements": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Lista los elementos de un sitio con su receta",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todos los elementos, salvo los de estado `merged`, de más a menos vistos. Sin paginación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Elemento"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Historial del plan de medición",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Los últimos 50 cambios, del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "$ref": "#/components/schemas/Cambio"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Aprueba, descarta o restaura un elemento",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fp": {
+                    "$ref": "#/components/schemas/Huella"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected",
+                      "ignored",
+                      "pending"
+                    ]
+                  }
+                },
+                "required": [
+                  "fp",
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, o `{ \"error\": \"estado o huella inválidos\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/approve_all": {
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Aprueba en bloque las propuestas",
+        "description": "No incluye las recetas sensibles ni las que tienen una duda por resolver. El dashboard no la usa hoy.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/review": {
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Resuelve la duda de una propuesta",
+        "description": "Con `use: \"alternative\"` la receta pasa a ser la alternativa; con cualquier otro valor se queda la actual. En los dos casos la duda se borra.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fp": {
+                    "$ref": "#/components/schemas/Huella"
+                  },
+                  "use": {
+                    "type": "string",
+                    "description": "El dashboard envía `alternative`, `current` o `ignore`."
+                  }
+                },
+                "required": [
+                  "fp"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, o `{ \"error\": \"huella inválida\" }`: la huella no es válida o el elemento no tiene receta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/rename": {
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Cambia el nombre de salida de un evento",
+        "description": "El nombre interno no cambia. Con `out` vacío se quita el nombre propio. El dashboard no la usa hoy.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "description": "Nombre interno del evento."
+                  },
+                  "out": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^[A-Za-z][\\w]*$",
+                    "description": "Nombre de salida. Vacío para quitarlo."
+                  }
+                },
+                "required": [
+                  "event"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, evento inválido o nombre que no cumple el formato de GA4.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "409": {
+            "description": "Otro evento ya sale con ese nombre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Lee la configuración del sitio",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La configuración, con los valores por defecto en lo que el sitio no ha cambiado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Cambia la configuración del sitio",
+        "description": "Solo cambia las claves que recibe; las demás quedan como estaban. Las claves que no conoce se ignoran.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Config"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, cuerpo que no es un objeto JSON (`cuerpo inválido`) o claves con un valor no aceptado (`configuración inválida: <claves>`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/catalog": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Lee el catálogo de eventos y parámetros",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catálogo fijo, propio del sitio y resultante.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "standard": {
+                      "type": "object",
+                      "description": "El catálogo fijo.",
+                      "properties": {
+                        "events": {
+                          "type": "object"
+                        },
+                        "params": {
+                          "type": "object"
+                        },
+                        "item_fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "custom": {
+                      "$ref": "#/components/schemas/CatalogoPropio"
+                    },
+                    "effective": {
+                      "type": "object",
+                      "description": "El que usa la IA: el fijo más el propio del sitio."
+                    }
+                  },
+                  "required": [
+                    "standard",
+                    "custom",
+                    "effective"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Guarda el catálogo propio del sitio",
+        "description": "El dashboard tiene la función que la llama (`saveCatalog`), pero hoy ninguna pantalla la usa.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogoPropio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, cuerpo que no es un objeto JSON o catálogo no válido (los motivos, separados por ` · `).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/classify": {
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Fuerza una pasada de clasificación",
+        "description": "El dashboard no la usa hoy.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado de la pasada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "classified": {
+                      "type": "integer",
+                      "description": "Elementos resueltos en la pasada. `0` si ya había otra en curso."
+                    }
+                  },
+                  "required": [
+                    "classified"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/flows": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Transiciones más frecuentes entre acciones",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Las 30 más frecuentes, de más a menos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "a": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Acción de origen: su evento, su texto o su ruta."
+                      },
+                      "b": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Acción siguiente."
+                      },
+                      "n": {
+                        "type": "integer",
+                        "description": "Veces que se vio."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/pages": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Reglas por página y rutas vistas",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todas las reglas y todas las rutas, de más a menos elementos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReglaPagina"
+                      }
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "elements": {
+                            "type": "integer"
+                          },
+                          "by": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Patrones de otras reglas que cubren esta ruta."
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "rules",
+                    "paths"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Guarda las reglas por página",
+        "description": "Sustituye todas las reglas. Las que no traen `pattern` se descartan.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReglaPagina"
+                    }
+                  }
+                },
+                "required": [
+                  "rules"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Sitio inválido, cuerpo que no es un objeto JSON o `{ \"error\": \"reglas inválidas\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Avisos de los eventos de las páginas vigiladas",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`caida` trae `yesterday` y `avg`; `sin_resolver` trae `unresolved` y `fires`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "caida",
+                          "sin_resolver"
+                        ]
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "out": {
+                        "type": "string"
+                      },
+                      "yesterday": {
+                        "type": "integer"
+                      },
+                      "avg": {
+                        "type": "number"
+                      },
+                      "unresolved": {
+                        "type": "integer"
+                      },
+                      "fires": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "event",
+                      "out"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/health_events": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Salud de cada evento activo",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado y motivo de cada evento activo, con los intentos de los últimos 14 días.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Una clave por huella. Si muchos eventos caen a la vez, añade `__site` con `{ \"redesign\": true, \"down\": <número> }`.",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "problemas",
+                          "caido"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/activity": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Envíos por día de los últimos 7 días",
+        "description": "El dashboard no la usa hoy.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Días (hoy incluido) y envíos por huella.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "array",
+                      "minItems": 7,
+                      "maxItems": 7,
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "by": {
+                      "type": "object",
+                      "description": "Una clave por huella.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "fires": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            },
+                            "description": "Envíos de cada día, en el orden de `days`."
+                          },
+                          "unresolved": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "by"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/captoken": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Permiso firmado para guardar una captura",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "$ref": "#/components/parameters/fp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Permiso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "string",
+                      "description": "Permiso para `/capture`. Caduca en una hora."
+                    }
+                  },
+                  "required": [
+                    "t"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o `{ \"error\": \"huella inválida\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/captures": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Huellas que tienen captura",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Huellas con captura en el sitio.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Huella"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/capture": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Imagen de una captura",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "$ref": "#/components/parameters/fp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La imagen, con `cache-control: no-store`.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "404": {
+            "description": "`{ \"error\": \"sin captura\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Estado de la instalación, de la IA y de los elementos",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado del sitio.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/status": {
+      "get": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Estado de la conexión con ChatGPT",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado de la conexión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGPTStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/start": {
+      "post": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Empieza la conexión",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dirección que abre el dashboard en otra pestaña.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Dirección de inicio de sesión de ChatGPT."
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo de ChatGPT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "405": {
+            "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/finish": {
+      "post": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Completa la conexión",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "La dirección a la que volvió el navegador (`http://127.0.0.1:1455/auth/callback?…`)."
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado de la conexión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGPTStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo de ChatGPT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "405": {
+            "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/model": {
+      "post": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Elige el modelo",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "Un `slug` de la lista `models`."
+                  }
+                },
+                "required": [
+                  "model"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado de la conexión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGPTStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo de ChatGPT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "405": {
+            "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/models": {
+      "post": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Vuelve a pedir la lista de modelos",
+        "description": "El dashboard no la usa hoy.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado de la conexión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGPTStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo de ChatGPT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "405": {
+            "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    },
+    "/api/chatgpt/disconnect": {
+      "post": {
+        "tags": [
+          "ChatGPT"
+        ],
+        "summary": "Desconecta ChatGPT",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado de la conexión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGPTStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sitio inválido, o el mensaje del fallo de ChatGPT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "405": {
+            "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "adminToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-admin-token",
+        "description": "Igual al secreto `ADMIN_TOKEN`."
+      }
+    },
+    "parameters": {
+      "site": {
+        "name": "site",
+        "in": "query",
+        "description": "Identificador del sitio. Si falta, se usa `demo`. En las rutas de `/api/` (salvo `/api/ping`), un sitio que no existe se crea si el id es válido.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[\\w-]{1,64}$",
+          "default": "demo"
+        }
+      },
+      "fp": {
+        "name": "fp",
+        "in": "query",
+        "required": true,
+        "description": "Huella del elemento.",
+        "schema": {
+          "$ref": "#/components/schemas/Huella"
+        }
+      }
+    },
+    "responses": {
+      "Ok": {
+        "description": "Hecho: `{ \"ok\": 1 }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": 1
+                }
+              },
+              "required": [
+                "ok"
+              ]
+            }
+          }
+        }
+      },
+      "SitioInvalido": {
+        "description": "El id del sitio no es válido: `{ \"error\": \"sitio inválido\" }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NoAutorizado": {
+        "description": "Falta `x-admin-token` o no coincide: `{ \"error\": \"unauthorized\" }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ErrorInterno": {
+        "description": "Fallo interno: `{ \"error\": \"error interno\" }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "SinAdminToken": {
+        "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local: `{ \"error\": \"ADMIN_TOKEN no configurado\" }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Qué pasó."
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Huella": {
+        "type": "string",
+        "pattern": "^[a-z0-9]{1,16}$",
+        "description": "Identificador de un elemento, calculado por el script."
+      },
+      "Contadores": {
+        "type": "object",
+        "description": "Una clave por huella, con un número.",
+        "additionalProperties": {
+          "type": "number"
+        }
+      },
+      "Paquete": {
+        "type": "object",
+        "description": "Señales de una sesión. Todos los campos son opcionales; lo mal formado se descarta sin afectar al resto.",
+        "properties": {
+          "site": {
+            "type": "string",
+            "description": "Identificador del sitio. Si falta, `demo`."
+          },
+          "sid": {
+            "type": "string",
+            "description": "Sesión anónima. Se recorta a 40 caracteres."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fp": {
+                  "$ref": "#/components/schemas/Huella"
+                },
+                "ctx": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Contexto del elemento. Necesita `tag` y `path`; como mucho 64.000 caracteres."
+                },
+                "outcome": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Qué pasó tras la acción."
+                }
+              },
+              "required": [
+                "fp"
+              ]
+            }
+          },
+          "fires": {
+            "$ref": "#/components/schemas/Contadores",
+            "description": "Eventos enviados, por huella."
+          },
+          "unresolved": {
+            "$ref": "#/components/schemas/Contadores",
+            "description": "Eventos no enviados por falta de un dato, por huella."
+          },
+          "covered": {
+            "$ref": "#/components/schemas/Contadores",
+            "description": "Eventos que ya cubrió el sitio, por huella."
+          },
+          "vals": {
+            "type": "object",
+            "description": "Valores vistos: por huella, una lista de valores por parámetro. Se guardan hasta 20 por parámetro.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {}
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Orden de las acciones en la sesión. Se leen los 100 primeros.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fp": {
+                  "$ref": "#/components/schemas/Huella"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "fp",
+                "n"
+              ]
+            }
+          },
+          "dl": {
+            "type": "array",
+            "description": "Eventos que el sitio ya envía: solo el nombre, o el nombre (`n`) y los nombres de sus parámetros (`k`). Nunca valores.",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "n": {
+                      "type": "string"
+                    },
+                    "k": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "n"
+                  ]
+                }
+              ]
+            }
+          },
+          "pres": {
+            "type": "array",
+            "description": "Presencia en la página de los elementos de eventos activos. Se leen los 10 primeros.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seen": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Huella"
+                  }
+                },
+                "miss": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Huella"
+                  }
+                }
+              }
+            }
+          },
+          "inv": {
+            "type": "object",
+            "description": "Inventario de la página."
+          }
+        }
+      },
+      "Aviso": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "fp": {
+            "$ref": "#/components/schemas/Huella"
+          },
+          "sid": {
+            "type": "string",
+            "description": "Sesión anónima."
+          },
+          "missing": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Parámetros que no se pudieron leer. Se leen los 10 primeros.",
+            "items": {
+              "type": "string",
+              "pattern": "^\\w{1,40}$"
+            }
+          },
+          "ctx": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Contexto actual del elemento."
+          }
+        },
+        "required": [
+          "site",
+          "fp",
+          "missing"
+        ]
+      },
+      "Captura": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "fp": {
+            "$ref": "#/components/schemas/Huella"
+          },
+          "t": {
+            "type": "string",
+            "description": "Permiso de `/api/captoken`."
+          },
+          "img": {
+            "type": "string",
+            "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/=]+$",
+            "description": "Imagen JPEG en base64, de hasta 820.000 caracteres."
+          }
+        },
+        "required": [
+          "site",
+          "fp",
+          "t",
+          "img"
+        ]
+      },
+      "Recetas": {
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "object",
+            "description": "Una clave por huella.",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "type": "string",
+                  "description": "Nombre interno."
+                },
+                "out": {
+                  "type": "string",
+                  "description": "Nombre de salida."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "standard",
+                    "ecommerce",
+                    "custom"
+                  ]
+                },
+                "params": {
+                  "type": "object",
+                  "description": "De dónde leer cada parámetro."
+                },
+                "confirm": {
+                  "type": "object",
+                  "description": "Cuándo se envía una conversión. Solo si la receta lo tiene."
+                },
+                "preview": {
+                  "const": 1,
+                  "description": "Propuesta sin aprobar: se simula, no se envía."
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "act": {
+                  "const": 1,
+                  "description": "El elemento es una acción (clic o envío), no una página, lista, scroll, vídeo o cambio."
+                }
+              },
+              "required": [
+                "event",
+                "out",
+                "kind",
+                "params"
+              ]
+            }
+          },
+          "saturated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Huella"
+            },
+            "description": "Huellas que el script ya no tiene que enviar."
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "object"
+              },
+              "clear_after": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "templates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "consent": {
+                "const": "strict"
+              },
+              "dedupe_site": {
+                "const": false
+              },
+              "duplicate_policy": {
+                "const": "adopt"
+              },
+              "allowed_frame_origins": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ignore": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Patrones de las páginas ignoradas."
+              },
+              "sections": {
+                "type": "object",
+                "description": "Tipo de página por huella de ruta.",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "recipes",
+          "saturated",
+          "config"
+        ]
+      },
+      "Elemento": {
+        "type": "object",
+        "properties": {
+          "fp": {
+            "$ref": "#/components/schemas/Huella"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ctx": {
+            "type": "object",
+            "description": "Contexto del elemento."
+          },
+          "outcome": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "proposed",
+              "approved",
+              "healed",
+              "rejected",
+              "ignored"
+            ]
+          },
+          "alias_of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vals": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "last_present": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "misses": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "present_ever": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Id de la receta. Los campos siguientes son `null` si el elemento no tiene receta."
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rkind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "params": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sensitive": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirm": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "review": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Propuesta alternativa por decidir."
+          },
+          "approved_how": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "out": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nombre de salida del evento."
+          }
+        },
+        "required": [
+          "fp",
+          "status"
+        ]
+      },
+      "Cambio": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "description": "Momento, en milisegundos."
+          },
+          "fp": {
+            "type": "string"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReglaPagina": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Ruta, con `*` como comodín. Hasta 200 caracteres."
+          },
+          "priority": {
+            "type": "boolean"
+          },
+          "watch": {
+            "type": "boolean"
+          },
+          "ignore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      },
+      "CatalogoPropio": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "object"
+          },
+          "params": {
+            "type": "object"
+          },
+          "disabled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Config": {
+        "type": "object",
+        "description": "Configuración del sitio. En `PUT`, todas las claves son opcionales.",
+        "properties": {
+          "template": {
+            "type": "object",
+            "description": "Plantilla de salida: un objeto por tipo (`standard`, `custom`, `ecommerce`); `custom` es obligatorio."
+          },
+          "clear_after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "case": {
+            "type": "string",
+            "enum": [
+              "snake",
+              "camel",
+              "kebab"
+            ]
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Nombre de salida por nombre interno."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReglaPagina"
+            }
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "auto_approve": {
+            "type": "boolean"
+          },
+          "dedupe_site": {
+            "type": "boolean"
+          },
+          "consent_strict": {
+            "type": "boolean"
+          },
+          "double_check": {
+            "type": "boolean"
+          },
+          "auto_threshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "saturation_samples": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_event_names": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duplicate_policy": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "adopt",
+              "replace"
+            ]
+          },
+          "allowed_frame_origins": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^https?://[\\w.-]+(:\\d+)?$"
+            }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogoPropio"
+          }
+        }
+      },
+      "Salud": {
+        "type": "object",
+        "properties": {
+          "install": {
+            "type": "object",
+            "properties": {
+              "last": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Última señal, en milisegundos."
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "origin": {
+                  "type": "string"
+                },
+                "last": {
+                  "type": "integer"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "site_events": {
+            "type": "array",
+            "description": "Eventos que el sitio ya envía.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "string"
+                },
+                "k": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Último error de la clasificación."
+          },
+          "ai": {
+            "type": "string",
+            "description": "Proveedor de IA en uso: `chatgpt`, `llm`, `mock (solo pruebas)` o `sin proveedor`."
+          }
+        },
+        "required": [
+          "install",
+          "origins",
+          "site_events",
+          "elements",
+          "error",
+          "ai"
+        ]
+      },
+      "ChatGPTStatus": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "plan": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "paused_until": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connected",
+          "plan",
+          "models",
+          "pending"
+        ]
+      }
+    }
+  }
+}

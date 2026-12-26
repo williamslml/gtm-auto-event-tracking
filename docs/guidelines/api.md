@@ -1,6 +1,6 @@
 # API
 
-Las reglas de la API de este proyecto. El contrato está en `docs/api/openapi.json`.
+Las reglas de la API de este proyecto. El contrato está en [openapi.json](../api/openapi.json). Se mantiene a mano, en el mismo cambio que modifica la API: no hay framework del que generarlo.
 
 ## Rutas
 
@@ -20,9 +20,34 @@ Las reglas de la API de este proyecto. El contrato está en `docs/api/openapi.js
 ## Versiones
 
 <!-- Cómo se versiona (/v1 en la ruta o en una cabecera) y cuándo un cambio es incompatible. -->
-Por definir. Hoy las rutas no llevan versión.
+- Las rutas no llevan versión, ni en la ruta ni en una cabecera. Hay una sola API, y el script y el dashboard se despliegan junto con el Worker.
+- Es un cambio incompatible: quitar o renombrar una ruta, quitar o renombrar un campo de una petición o de una respuesta, y cambiar un código de respuesta.
+- Añadir una ruta o un campo opcional no lo es.
+- Un cambio incompatible se anuncia en `CHANGELOG.md`, en "Changed" o "Removed", en el mismo cambio. Ejemplo: `/capture` pasó de `403` a `400` para un cuerpo de más de 1 MB.
 
 ## Listados
 
 <!-- Paginación, orden y filtros, con un ejemplo de petición. -->
-Por definir. Hoy no hay paginación: los listados devuelven todo o un límite fijo (el historial, los últimos 50 cambios).
+No hay paginación ni parámetros de orden o de filtro. El único parámetro es `?site=<id>`. Cada listado devuelve todo, o un límite fijo:
+
+| Ruta | Devuelve | Orden |
+|---|---|---|
+| `/api/changes` | Los últimos 50 cambios | Del más reciente al más antiguo |
+| `/api/flows` | Las 30 transiciones más frecuentes | De más a menos frecuente |
+| `/api/elements` | Todos los elementos del sitio, salvo los sustituidos por otro (`merged`) | De más a menos visto |
+| `/api/sites` | Todos los sitios | De más a menos elementos |
+| `/api/pages` | Todas las reglas y todas las rutas vistas | De más a menos elementos |
+| `/api/alerts` | Todos los avisos de las páginas vigiladas | Sin orden fijo |
+| `/api/captures` | Las huellas con captura que KV lista en una sola llamada | El de KV |
+| `/api/health_events` | Todos los eventos activos, con los intentos de los últimos 14 días | No es una lista: un objeto con una clave por huella |
+| `/api/activity` | Los últimos 7 días, hoy incluido | No es una lista: un objeto con una clave por huella |
+
+Ejemplo de petición:
+
+```sh
+curl -H "x-admin-token: $ADMIN_TOKEN" "https://argoz.TU-SUBDOMINIO.workers.dev/api/changes?site=mi-sitio"
+```
+
+```json
+[{ "t": 1798156800000, "fp": "k3x9a1", "event": "add_to_cart", "action": "aprobado", "detail": null }]
+```

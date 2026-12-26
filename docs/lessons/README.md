@@ -14,6 +14,11 @@ Algo no obvio que costó tiempo y puede repetirse. Un archivo por lección, `tit
 
 | Lección | Aplica | Apariciones |
 |---|---|---|
+| [Una prueba negativa necesita un control positivo](una-prueba-negativa-necesita-un-control-positivo.md) | Al escribir una prueba que afirma que algo no ocurre | 1 |
+| [Una espera fija puede ser la prueba](una-espera-fija-puede-ser-la-prueba.md) | Al quitar esperas fijas de las pruebas | 1 |
+| [El límite de tamaño cuenta bytes o caracteres según llegue la cabecera](el-limite-de-tamano-cuenta-bytes-o-caracteres.md) | Al poner o probar un límite de tamaño en una ruta | 1 |
+| [En Git Bash, un argumento que empieza por / se convierte en ruta de Windows](en-git-bash-un-argumento-con-barra-se-convierte-en-ruta.md) | Al pasar a `gh` un texto que empieza por `/` desde Git Bash | 1 |
+| [`node --test` con comodines necesita Node 21 o superior](node-test-con-comodines-necesita-node-21.md) | Al elegir la versión de Node.js de la CI o de un equipo | 1 |
 
 ## Adoptadas
 
