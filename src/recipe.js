@@ -169,13 +169,16 @@ function dryRunProblems(p, ctx) {
     else if (v.pick === 'index') res = pool[v.n || 0]?.t;
     else if (v.pick === 'number') res = pool.filter(x => /\d/.test(x.t))[v.n || 0]?.t;
     else return; // los patrones se prueban en el navegador
-    const nameLike = /(^|_)(name|title|id|brand|category|variant)$/.test(k);
+    const nameLike = /(^|_)(name|title|brand|category|variant)$/.test(k);
+    const idLike = /(^|_)id$/.test(k); // un id puede ser solo números
     const numLike = /(^|_)(value|price|quantity|amount|count|qty)$/.test(k);
     if (res == null) out.push(`param "${k}": ${v.pick}${v.n ? ' n=' + v.n : ''} finds nothing in the captured texts`);
     else if (nameLike && !nameOK(res))
       out.push(
         `param "${k}" would read "${res}" (no letters) — pick the text that is actually the name (check fs/fw and order in the texts)`
       );
+    else if (idLike && !/[a-z0-9]/i.test(res))
+      out.push(`param "${k}" would read "${res}" (no letters or digits) — pick the text that is actually the id`);
     else if (numLike && !/\d/.test(res)) out.push(`param "${k}" would read "${res}" (no digits) — pick the text with the number`);
   });
   return out;
@@ -270,7 +273,8 @@ export function problems(r, ctx, out0, { known, cat } = {}) {
 
 // ---- Limpieza final (determinista) ----
 // Corrección determinista con los textos capturados: si un nombre leería un texto sin letras ("$") o un precio uno sin números,
-// se apunta al texto más destacado que sí cumple. Dentro de filas (rows) se usa una fila de muestra.
+// se apunta al texto más destacado que sí cumple. Las cantidades y los ids no se corrigen, solo se señalan a la IA: el texto más
+// destacado con números suele ser el precio, y el que tiene letras, el nombre. Dentro de filas (rows) se usa una fila de muestra.
 const prom = (a, b) => (b.fs || 0) - (a.fs || 0) || (b.fw || 400) - (a.fw || 400);
 function fixPick(k, v, pool) {
   if (!v || !['item', 'page'].includes(v.source) || !['prominent', 'index', 'number'].includes(v.pick) || !pool.length) return v;

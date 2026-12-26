@@ -61,10 +61,16 @@ async function duplicated(db, site, isRoute, ctx, out, ev, rid) {
 // clasificada con el MISMO evento, la conversión se cuenta en la página (solo existe si el envío funcionó)
 // y la acción pasa a ser un intento: form_send (catálogo). No depende del nombre de la URL.
 export async function dedupe(db, site, isRoute, ctx, out, ev, rid, cat) {
+  const attempts = !!cat?.events?.form_send;
   for (const a of await duplicated(db, site, isRoute, ctx, out, ev, rid)) {
     // La acción pasa a ser un intento: form_send (catálogo) si es un formulario y está en el catálogo; si no, se ignora.
-    if (a.tag !== 'form' || !cat?.events?.form_send) {
-      await db.prepare("update elements set status='ignored', recipe_id=null where site=? and recipe_id=?").bind(site, a.rid).run();
+    if (a.tag !== 'form' || !attempts) {
+      // Un formulario que comparte la receta con este botón no se ignora: queda como intento.
+      const others = attempts ? " and json_extract(ctx,'$.tag')!='form'" : '';
+      await db
+        .prepare(`update elements set status='ignored', recipe_id=null where site=? and recipe_id=?${others}`)
+        .bind(site, a.rid)
+        .run();
       continue;
     }
     const stored = a.params || (await db.prepare('select params from recipes where id=?').bind(a.rid).first()).params;

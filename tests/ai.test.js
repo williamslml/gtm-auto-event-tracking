@@ -603,6 +603,21 @@ describe('receta que ya no resuelve', () => {
       assert.deepEqual([r.a.params.value, r.b.params.value], [neu, old]);
       assert.ok((await recipe(w, 'b')).review);
     }));
+  test('un aviso guardado sin sus datos no impide reparar los demás del sitio', () =>
+    run({ ai: good }, async w => {
+      for (const fp of ['a', 'b']) {
+        await w.approved(fp, button('Agregar'), rec);
+        await report(w, 3, fp);
+      }
+      // El dañado va primero: el otro ya se intentó una vez.
+      await w.db.prepare("update ai_state set v=json_remove(v,'$.missing') where k='report:demo:a'").run();
+      await w.db.prepare("update ai_state set v=json_set(v,'$.tried',1) where k='report:demo:b'").run();
+      await classify(w);
+      assert.equal((await recipe(w, 'a')).review, null);
+      assert.ok((await recipe(w, 'b')).review);
+      await classify(w);
+      assert.equal(w.calls.length, 1, 'el dañado no se vuelve a intentar en cada pasada');
+    }));
   test('un fallo del proveedor se reintenta en la siguiente pasada', () => {
     let n = 0;
     return run({ ai: () => (n++ ? good() : new Response('', { status: 500 })) }, async w => {
@@ -1106,11 +1121,12 @@ describe('conversiones', () => {
       await pair(w, 'f');
       const sent = await w.one("select * from recipes where event='form_send'");
       assert.deepEqual([sent.params, sent.reason, sent.confirm], [JSON.stringify(SEC), SENT, null]);
-      // El botón compartía la receta del formulario: al ignorarlo, se ignoran los dos.
+      // El botón compartía la receta del formulario: se ignora solo el botón y el formulario queda como intento.
       assert.deepEqual(
-        [await status(w, 'f'), await status(w, 'b'), await status(w, 'p'), (await recipe(w, 'p')).confirm],
-        ['ignored', 'ignored', 'proposed', '{"from":true}']
+        [await status(w, 'f'), (await recipe(w, 'f')).event, await status(w, 'b'), (await w.el('b')).recipe_id],
+        ['proposed', 'form_send', 'ignored', null]
       );
+      assert.deepEqual([await status(w, 'p'), (await recipe(w, 'p')).confirm], ['proposed', '{"from":true}']);
       assert.deepEqual(w.calls[0].input.relation, { leads_to_page: { path: '/gracias', status: 'pending', event: null } });
       assert.deepEqual(w.calls[2].input.relation, {
         reached_after: [
@@ -1119,6 +1135,37 @@ describe('conversiones', () => {
         ]
       });
     }));
+});
+
+describe('ids numéricos', () => {
+  const ctx = {
+    tag: 'button',
+    text: 'Elegir',
+    path: '/',
+    item: {
+      twins: 3,
+      texts: [
+        { t: 'Mat Pro', fs: 20 },
+        { t: '40123', fs: 12 },
+        { t: '#', fs: 10 }
+      ]
+    }
+  };
+  const ask = async (pick, f) =>
+    run(
+      { ai: () => ({ event: 'add_to_cart', confidence: 1, params: { items: { source: 'array', of: [{ item_id: pick }] } } }) },
+      async w => {
+        await single(w);
+        await add(w, 'a', ctx);
+        await classify(w);
+        f((w.calls[1]?.input.problems || []).filter(p => p.includes('"item_id"') && p.includes('would read')));
+      }
+    );
+  test('un id de solo números no se señala como error', () => ask({ source: 'item', pick: 'index', n: 1 }, p => assert.deepEqual(p, [])));
+  test('un id que leería solo un símbolo sí se señala', () =>
+    ask({ source: 'item', pick: 'index', n: 2 }, p =>
+      assert.deepEqual(p, ['param "item_id" would read "#" (no letters or digits) — pick the text that is actually the id'])
+    ));
 });
 
 describe('ejemplos aprobados', () => {
@@ -1326,6 +1373,19 @@ describe('doble pasada', () => {
       assert.deepEqual([r.event, r.review, r.approved_how, await status(w, 'a')], ['button_click', null, 'auto', 'approved']);
     }));
   const tab = { event: 'tab_click', params: { option: el }, confidence: 1, reason: 'pestaña' };
+  test('si la alternativa es una conversión lo dice el catálogo, no la IA', () =>
+    run(
+      {
+        ai: (i, n) => (n % 2 ? { ...click, conversion: true } : { event: 'generate_lead', params: {}, confidence: 1, conversion: false })
+      },
+      async w => {
+        await add(w, 'a', button('Pestaña'));
+        await classify(w);
+        const r = await recipe(w, 'a'),
+          alt = JSON.parse(r.review);
+        assert.equal(alt.conversion, alt.event === 'generate_lead');
+      }
+    ));
   test('si proponen eventos distintos, la alternativa se guarda ya limpia y decide una persona', () =>
     run({ ai: (i, n) => (i.problems ? tab : n % 2 ? click : { ...tab, params: { option: el, robo: fixed('x') } }) }, async w => {
       await w.api('config', { method: 'PUT', body: { auto_approve: true } });

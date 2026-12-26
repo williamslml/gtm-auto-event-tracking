@@ -37,6 +37,12 @@ async function repairOne({ env, db, site, cfg, cat, cg, now }, row) {
     ctx = rep.ctx || readJson(row.ctx, {}),
     out = readJson(row.outcome),
     old = readJson(row.params, {});
+  // Un aviso guardado sin sus datos no dice qué arreglar: se da por atendido para que no ocupe el sitio de los demás.
+  if (!Array.isArray(rep.missing) || !rep.missing.length) {
+    trace('reparar', site.id, 'aviso sin los datos que faltan');
+    await db.prepare("update ai_state set v=json_set(v,'$.asked',?,'$.n',0) where k=?").bind(now, row.k).run();
+    return;
+  }
   const input = {
     element: ctx,
     outcome_after_action: out,
