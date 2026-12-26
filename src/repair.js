@@ -1,6 +1,6 @@
 // Reparación: una receta activa que ya no lee un dato obligatorio recibe una alternativa de la IA, que decide una persona.
 import { readJson, trace } from './pages.js';
-import { ready as chatgptReady } from './chatgpt.js';
+import { pickAI } from './aikey.js';
 import { catalogFor } from './catalog.js';
 import { askAI } from './llm.js';
 import { finalParams } from './recipe.js';
@@ -32,7 +32,7 @@ const broken = async (db, siteId, pre, now) =>
   ).results;
 
 // Pide a la IA otra receta para el elemento del aviso y, si arregla lo que falla, la deja como alternativa por revisar.
-async function repairOne({ env, db, site, cfg, cat, cg, now }, row) {
+async function repairOne({ env, db, site, cfg, cat, ai, now }, row) {
   const rep = readJson(row.v, {}),
     ctx = rep.ctx || readJson(row.ctx, {}),
     out = readJson(row.outcome),
@@ -54,7 +54,7 @@ async function repairOne({ env, db, site, cfg, cat, cg, now }, row) {
   };
   let a;
   try {
-    a = await askAI(env, cg, cat, input);
+    a = await askAI(env, ai, cat, input);
   } catch (e) {
     if (ACCESS.test(e.message)) throw e;
     trace('reparar', site.id, e);
@@ -95,11 +95,11 @@ export async function repair(env, site, beat) {
     now = Date.now();
   const rows = await broken(db, site.id, pre, now);
   if (!rows.length) return;
-  const cg = await chatgptReady(env),
+  const ai = await pickAI(env),
     cat = catalogFor(cfg);
-  if (!cg && !env.LLM_KEY) return;
+  if (!ai) return;
   for (const row of rows) {
     await beat();
-    await repairOne({ env, db, site, cfg, cat, cg, now }, row);
+    await repairOne({ env, db, site, cfg, cat, ai, now }, row);
   }
 }

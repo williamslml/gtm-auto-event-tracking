@@ -55,6 +55,32 @@ window.ArgozDemo = (function () {
       D.chatgpt.model = b.model;
       return res(D.chatgpt);
     }
+    if (p === '/api/ai' || p === '/api/ai_models') {
+      const names = {
+        anthropic: 'Claude (Anthropic)',
+        openai: 'OpenAI',
+        gemini: 'Gemini (Google)',
+        openrouter: 'OpenRouter',
+        mistral: 'Mistral',
+        deepseek: 'DeepSeek',
+        groq: 'Groq',
+        xai: 'Grok (xAI)',
+        custom: 'Otro compatible con OpenAI'
+      };
+      const models = [{ id: 'modelo-de-ejemplo', name: 'Modelo de ejemplo' }];
+      if (p === '/api/ai_models') return res(models);
+      const a = (D.ai = D.ai || { provider: null, model: null, first: 'chatgpt' });
+      if (m === 'PUT') Object.assign(a, b.provider === null ? { provider: null, model: null, first: 'chatgpt' } : { ...b, key: undefined });
+      return res({
+        ...a,
+        name: names[a.provider] || null,
+        host: a.provider ? 'ia.ejemplo.com' : null,
+        active: a.model && a.first === 'key' ? 'key' : 'chatgpt',
+        lost: false,
+        providers: Object.entries(names).map(([id, name]) => ({ id, name })),
+        models: b.provider ? models : undefined
+      });
+    }
     if (p.startsWith('/api/chatgpt/')) return res({ error: 'Modo demo: la conexión con ChatGPT no está disponible.' }, 400);
     if (p === '/api/elements') return res(s.elements.map(x => ({ ...x, out: x.event && outName(s.config, x.event) })));
     if (p === '/api/health') {

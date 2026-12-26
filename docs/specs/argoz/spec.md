@@ -290,7 +290,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 
 ### 6.6 Proveedor de IA
 
-Dos proveedores. `src/ai.js` usa ChatGPT si está conectado y sin pausa; si no, la API key de respaldo, si existe. Sin ninguno, el dashboard avisa de que falta el proveedor.
+`src/aikey.js` elige quién responde: ChatGPT si está conectado y sin pausa; si no, el proveedor con clave de Ajustes; si no, la clave del Worker (`LLM_KEY`). En Ajustes se puede poner la clave antes que ChatGPT. Sin ninguno, el dashboard avisa de que falta una IA.
 
 **A. Sign in with ChatGPT (principal)**
 - Autorización desde el dashboard. Scopes: identidad, `offline_access` y `resource.invoke` con `chatgpt.tokens.use.direct`.
@@ -301,8 +301,13 @@ Dos proveedores. `src/ai.js` usa ChatGPT si está conectado y sin pausa; si no, 
 - Manejo de errores: **429** por límite del plan (pausa de una hora y aviso); **401** (se renueva el token y se reintenta una vez); sesión caducada o revocada, como `invalid_grant` (se borran los tokens, se avisa y, si hay API key de respaldo, se usa).
 - Al implementar: confirmar el contrato exacto y las limitaciones del preview en developers.openai.com. El flujo está pensado para apps de código abierto.
 
-**B. API key (respaldo)**
-- Cualquier proveedor compatible con chat completions, con la clave en secretos (`LLM_KEY`, y opcionales `LLM_URL` y `LLM_MODEL`). Se usa cuando ChatGPT no está conectado o está en pausa.
+**B. Otro proveedor, con clave puesta en el dashboard**
+- Ajustes → Otros proveedores: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/providers.js`.
+- Al guardar la clave se comprueba pidiendo la lista de modelos, y después se elige uno. Con Claude se propone `claude-opus-5-6`.
+- La clave se guarda **cifrada** en D1, como los tokens de ChatGPT.
+
+**C. Clave del Worker (respaldo)**
+- Cualquier servicio compatible con chat completions, con la clave en secretos (`LLM_KEY`, y opcionales `LLM_URL` y `LLM_MODEL`). Se usa cuando no hay ninguna de las anteriores.
 
 ---
 
@@ -602,6 +607,8 @@ Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `s
 | `/api/alerts` | GET | Avisos de caída y de datos sin resolver en las páginas vigiladas |
 | `/api/health` | GET | Estado de la instalación, de la IA y de los elementos |
 | `/api/health_events` | GET | Salud de cada evento activo |
+| `/api/ai` | GET, PUT | IA con clave: ver cuál responde, guardar la clave, elegir modelo y orden, o quitarla |
+| `/api/ai_models` | GET | Modelos de texto que ofrece esa clave |
 | `/api/webhook` | GET, PUT, POST | Webhook de avisos: ver el servicio, guardarlo o quitarlo, y enviar una prueba |
 | `/api/activity` | GET | Envíos por día de los últimos 7 días |
 | `/api/captoken` | GET | Permiso firmado para guardar una captura |
@@ -735,6 +742,7 @@ src/
   repair.js             # reparación de recetas activas
   conversion.js         # confirmación de conversiones y duplicados
   store.js              # escrituras compartidas
+  providers.js, aikey.js   # proveedores de IA con clave propia
   chatgpt.js            # Sign in with ChatGPT y cifrado de sus tokens
   catalog.js            # catálogo de eventos y parámetros
   schema.js             # crea y actualiza la base sola

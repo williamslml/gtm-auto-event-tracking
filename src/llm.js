@@ -1,8 +1,9 @@
-// Proveedor de IA: ChatGPT conectado desde el dashboard, una API con clave (compatible con OpenAI) o reglas simples para pruebas.
+// Pregunta a la IA elegida: ChatGPT, un proveedor con clave puesta en el dashboard, la clave del Worker (LLM_KEY) o reglas de prueba.
 import { askChatGPT, modelJson, AI_MS } from './chatgpt.js';
 import { systemPrompt } from './prompt.js';
+import { askProvider } from './providers.js';
 
-// API con clave (LLM_KEY): responde un JSON con la clasificación.
+// API con la clave del Worker (LLM_KEY): responde un JSON con la clasificación.
 export async function ask(env, system, user) {
   const r = await fetch(env.LLM_URL || 'https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -21,8 +22,12 @@ export async function ask(env, system, user) {
   return modelJson((await r.json()).choices[0].message.content);
 }
 
-// Pregunta al proveedor disponible con el prompt del sistema y el catálogo del sitio. cg: ChatGPT está conectado y sin pausa.
-export const askAI = (env, cg, cat, input) => (cg ? askChatGPT(env, systemPrompt(cat), input) : ask(env, systemPrompt(cat), input));
+// ai: la que devuelve pickAI (src/aikey.js).
+export function askAI(env, ai, cat, input) {
+  const system = systemPrompt(cat);
+  if (ai.chatgpt) return askChatGPT(env, system, input);
+  return ai.env ? ask(env, system, input) : askProvider(ai, system, input);
+}
 
 const slug = s =>
   (s || '')

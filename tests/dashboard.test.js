@@ -22,13 +22,13 @@ const VIEWS = [
 // Depende de public/demo-data.json y de la hora fija de la prueba: si los datos de ejemplo se regeneran
 // (`npm run demo:snapshot`) o cambia a propósito lo que se ve en una vista, sus huellas se actualizan en ese mismo cambio.
 const SNAPSHOT = {
-  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '2dd5d2a2aa97'],
-  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', '8c789e4e403c'],
-  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', 'c6a94e4f602c'],
-  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', 'c162a00ca0d5'],
-  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '3e45276fda0c'],
-  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', '1c1bb634a53f'],
-  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', '36d7acb49014']
+  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '1cc2e1b12b58'],
+  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', 'ac0e668df422'],
+  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', '71717a9e907f'],
+  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '9c5552991325'],
+  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '73af9bad355e'],
+  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', 'f057378c2a5b'],
+  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', '1e35769b14a2']
 };
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -82,6 +82,39 @@ test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la direcc
       await pg.locator('#toast.on', { hasText: 'Mensaje enviado' }).waitFor();
       await pg.click('button[onclick="saveHook(\'\')"]');
       await pg.waitForSelector('#hook');
+    },
+    { rest: '#settings' }
+  );
+});
+
+test('en Ajustes se añade otro proveedor de IA, se elige modelo y orden, y se quita; ChatGPT sigue conectado', async () => {
+  await demo(
+    async pg => {
+      const dialogs = [];
+      pg.on('dialog', d => (dialogs.push(d.message()), d.accept()));
+      const names = await pg.locator('#aiProv option').allTextContents();
+      for (const n of ['Claude (Anthropic)', 'OpenAI', 'Gemini (Google)', 'OpenRouter', 'Mistral', 'DeepSeek', 'Groq', 'Grok (xAI)'])
+        assert.ok(names.includes(n), n);
+      await pg.selectOption('#aiProv', 'custom');
+      assert.equal(await pg.locator('#aiUrl').count(), 1);
+      await pg.selectOption('#aiProv', 'anthropic');
+      assert.equal(await pg.locator('#aiUrl').count(), 0);
+      assert.equal(await pg.getAttribute('#aiKey', 'type'), 'password');
+      await pg.fill('#aiKey', 'clave-secreta-123');
+      await pg.click('button[onclick="aiKeySave()"]');
+      await pg.fill('#aiModel', 'modelo-de-ejemplo');
+      assert.ok(!(await pg.content()).includes('clave-secreta-123'));
+      await pg.click('button[onclick^="aiSave({ model"]');
+      await pg.locator('#toast.on', { hasText: 'Modelo guardado' }).waitFor();
+      assert.equal(await pg.textContent('#aiName'), 'ChatGPT', 'ChatGPT va primero');
+      await pg.selectOption('#aiFirst', 'key');
+      await pg.locator('#aiName', { hasText: 'Claude (Anthropic)' }).waitFor();
+      assert.equal(await pg.textContent('#aiTxt'), 'modelo-de-ejemplo');
+      await pg.click('button[onclick="aiOff()"]');
+      await pg.locator('#aiName', { hasText: 'ChatGPT' }).waitFor();
+      await pg.waitForSelector('#aiProv');
+      assert.deepEqual(dialogs, ['¿Quitar la clave de Claude (Anthropic)?']);
+      assert.equal(await pg.locator('button[onclick="cgOff()"]').count(), 1, 'ChatGPT sigue conectado');
     },
     { rest: '#settings' }
   );

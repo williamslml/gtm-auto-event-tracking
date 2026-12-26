@@ -1,6 +1,6 @@
 // Clasificación por lotes: cada elemento pendiente hereda una receta ya decidida (auto-reparación) o recibe una propuesta de la IA.
 import { flag, anyPath, readJson, trace } from './pages.js';
-import { ready as chatgptReady } from './chatgpt.js';
+import { pickAI } from './aikey.js';
 import { catalogFor, SECTIONS } from './catalog.js';
 import { askAI, mock } from './llm.js';
 import { SENS, normParams, problems, finalParams, incomplete } from './recipe.js';
@@ -112,9 +112,9 @@ async function pass(env, site, limit, beat) {
   if (!rows.length) return 0;
   const appr = await references(db, site.id);
   const names = await eventNames(db, site.id);
-  // Estado de la pasada. cat: catálogo efectivo (GA4 estándar + propio del sitio). cg: ChatGPT conectado (se averigua al primer uso).
+  // Estado de la pasada. cat: catálogo efectivo (GA4 estándar + propio del sitio). ai: la IA que responde (se averigua al primer uso).
   // examples: recetas aprobadas a mano (se cargan al primer uso). bad: última respuesta inservible de la IA.
-  const run = { env, db, site, cfg, now, appr, names, cat: catalogFor(cfg), cg: null, examples: null, bad: null };
+  const run = { env, db, site, cfg, now, appr, names, cat: catalogFor(cfg), ai: undefined, examples: null, bad: null };
   let n = 0;
   for (const row of rows)
     try {
@@ -266,7 +266,7 @@ function inCatalog(run, x) {
 }
 
 async function callAI(run, input) {
-  const a = await askAI(run.env, run.cg, run.cat, input);
+  const a = await askAI(run.env, run.ai, run.cat, input);
   if (!a || typeof a.event !== 'string' || !a.event) throw Object.assign(new Error('La IA respondió sin evento'), { bad: true });
   return inCatalog(run, a);
 }
@@ -285,13 +285,13 @@ async function propose(run, { row, ctx, out }, { known, relation, exs }) {
     paths: paths(row),
     site: { currency: cfg.currency || null, frame_origins: cfg.allowed_frame_origins, only_events: full(run) ? names : undefined }
   };
-  if (run.cg === null) run.cg = await chatgptReady(env); // conectado y sin pausa por límite del plan
+  if (run.ai === undefined) run.ai = await pickAI(env);
   let r,
     alt = null;
-  if (run.cg || env.LLM_KEY) ({ r, alt } = await askTwice(run, { ctx, out }, input, known));
+  if (run.ai) ({ r, alt } = await askTwice(run, { ctx, out }, input, known));
   else if (env.AI_MOCK) r = mock(ctx, out);
   else {
-    await setError(db, 'Sin proveedor de IA: conecta ChatGPT desde el dashboard');
+    await setError(db, 'Sin proveedor de IA: conecta ChatGPT o guarda una clave en Ajustes');
     return null;
   }
   await db.prepare("delete from ai_state where k='error'").run();

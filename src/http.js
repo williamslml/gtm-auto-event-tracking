@@ -11,3 +11,15 @@ export const arr = x => (Array.isArray(x) ? x : []);
 const digest = s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
 export const same = async (a, b) =>
   typeof a === 'string' && typeof b === 'string' && crypto.subtle.timingSafeEqual(await digest(a), await digest(b));
+// Solo https y un nombre de dominio público: ni direcciones IP, ni puertos, ni usuario y clave en la dirección.
+export function publicUrl(x) {
+  if (typeof x !== 'string' || x.length > 1000) return false;
+  try {
+    const u = new URL(x);
+    const named =
+      /^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(u.hostname) && !/\.(local|localhost|internal|test|example|invalid)$/i.test(u.hostname);
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && named;
+  } catch {
+    return false;
+  }
+}
