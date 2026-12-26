@@ -26,4 +26,8 @@ Por definir.
 ## Compatibilidad
 
 <!-- Navegadores y versiones que se soportan. -->
-Por definir.
+- No hay una lista de navegadores y versiones soportados. Lo que se sabe es dónde corren las pruebas.
+- Las pruebas del script y del dashboard corren en Chromium, en la CI y en local. En local se repiten en Firefox y en WebKit, el motor de Safari, con la variable `BROWSER` ([testing](testing.md)).
+- Las versiones son las que instala Playwright (la versión está en `package.json`). No se prueba en navegadores más antiguos.
+- El script del sitio (`public/argoz.js`) está escrito con `var` y `function`, sin funciones flecha, `let`, `const` ni plantillas de texto.
+- El dashboard usa sintaxis y CSS modernos (funciones flecha, `100dvh`, `container-type`): necesita un navegador actual.

@@ -29,4 +29,4 @@ Cómo se sabe qué está pasando en producción y quién se entera cuando algo f
 ## Objetivos
 
 <!-- Los objetivos de servicio (SLO): por ejemplo, 99,9 % de peticiones correctas al mes y el 95 % en menos de 300 ms. -->
-Por definir.
+No hay: Argoz no mide peticiones, errores ni duración por ruta, así que no hay cifras con las que fijar un objetivo ni comprobarlo. Cada instalación corre en la cuenta de Cloudflare de quien la instala. Lo que sí se vigila es la salud de cada evento, con las alertas de arriba.

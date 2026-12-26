@@ -8,6 +8,13 @@ Una decisión por archivo, `NNNN-titulo-en-kebab-case.md`, numerado desde `0001`
 
 | Número | Decisión | Estado |
 |---|---|---|
+| [0001](0001-sin-framework-ni-dependencias-en-ejecucion.md) | Sin framework ni dependencias en tiempo de ejecución | Accepted |
+| [0002](0002-la-ia-escribe-recetas-nunca-valores.md) | La IA escribe recetas (de dónde leer cada dato), nunca valores | Accepted |
+| [0003](0003-la-base-se-crea-y-se-actualiza-sola.md) | La base se crea y se actualiza sola al arrancar, solo con cambios que suman | Accepted |
+| [0004](0004-collect-y-report-responden-siempre-204.md) | `/collect` y `/report` responden siempre `204` y fallan en silencio | Accepted |
+| [0005](0005-el-script-no-depende-del-stack-del-sitio.md) | El script no depende del stack del sitio: ni clases ni reglas por plataforma | Accepted |
+| [0006](0006-report-propone-y-decide-una-persona.md) | `/report` nunca cambia una receta activa: propone otra y decide una persona | Accepted |
+| [0007](0007-sign-in-with-chatgpt-con-tokens-cifrados.md) | Sign in with ChatGPT como proveedor de IA, con los tokens cifrados (AES-GCM) | Accepted |
 
 ## Reemplazadas
 

@@ -95,34 +95,43 @@ Usuario real
 
 | Pieza | Uso |
 |---|---|
-| **Worker** | Script, ingesta, recetas, API, dashboard y OAuth |
-| **D1** | Sitios, huellas, recetas, nombres de salida, estadísticas, alias, estado de la IA |
-| **KV** | Recetas activas y plantilla de salida por sitio |
-| **Cron Triggers** | Clasificación, auto-reparación, refresco del token, monitor y purga |
-| **Access** | Login del dashboard y de `/api/*` |
-| **Secrets** | Clave de cifrado de tokens, API key de respaldo, webhook de alertas |
+| **Worker** | Ingesta, recetas, capturas, API del dashboard y conexión con ChatGPT |
+| **Archivos estáticos** | `public/`: el script (`argoz.js`), el panel de depuración y el dashboard |
+| **D1** | Sitios (con su configuración y sus nombres de salida), huellas, recetas, estadísticas, pasos, historial, reparaciones y estado interno |
+| **KV** | Caché de las recetas de cada sitio (clave `r:<sitio>`, una hora) y capturas de elementos (clave `cap:`) |
+| **Cron Triggers** | Cada 10 minutos: clasificación, auto-reparación y renovación de la sesión de ChatGPT. A las 03:00: purga |
+| **Access** | Opcional y recomendado, delante del dashboard. La API se protege con la cabecera `x-admin-token` (sección 13.2) |
+| **Secrets** | `ADMIN_TOKEN` (clave del dashboard), `TOKEN_KEY` (cifrado de tokens, opcional) y `LLM_KEY` (API key de respaldo, opcional). Pendiente: webhook de alertas |
 
 D1 actúa como cola de trabajo (estado `pending`), así que no se necesita Queues.
 
-### wrangler.toml (esqueleto)
+### wrangler.toml
+
+No lleva ids: al desplegar, Cloudflare crea la base D1 y el KV en la cuenta de quien instala.
 
 ```toml
 name = "argoz"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/index.html"]   # "/" lleva al dashboard; la demo solo se sirve en local
+
 [[d1_databases]]
 binding = "DB"
 database_name = "argoz"
-database_id = "<id>"
 
 [[kv_namespaces]]
-binding = "RECIPES"
-id = "<id>"
+binding = "CACHE"
+
+[vars]
+MODEL_FAMILY = "luna"   # solo modelos de ChatGPT cuyo nombre contenga "luna"
 
 [triggers]
-crons = ["*/10 * * * *", "0 * * * *", "0 3 * * *"]
-# cada 10 min: clasificar y reparar · cada hora: monitor y refresco de token · 03:00: purga
+crons = ["*/10 * * * *", "0 3 * * *"]
+# cada 10 min: clasificar y reparar · 03:00: purga
 ```
 
 ---
@@ -154,7 +163,7 @@ Captura estructurada, sin interpretar:
 - **Elemento:** rol, texto (limpio de PII), tipo, destino del enlace reducido, campos de formulario como `nombre:tipo`, encabezado de la sección.
 - **Aspecto:** tamaño, posición vertical, color de fondo y tamaño de letra.
 - **Vecinos:** textos cercanos con su selector CSS.
-- **Captura de pantalla:** opcional y apagada por defecto, solo para baja confianza y con textos sensibles enmascarados. Requiere comprobar que el proveedor de IA admite imágenes.
+- **Captura de pantalla:** hoy solo manual. Quien revisa la toma desde el panel de depuración, con un permiso firmado que caduca en una hora, y se guarda con `/capture` para verla en el dashboard. Nunca se toma en el navegador de los visitantes ni se envía a la IA. Pendiente: captura opcional para la IA, apagada por defecto, solo para baja confianza y con textos sensibles enmascarados; requiere comprobar que el proveedor de IA admite imágenes.
 
 ### 5.3 Resultado de la acción y finalización
 
@@ -176,8 +185,9 @@ Tras cada acción, durante ~900 ms, se registra en bruto:
 ### 5.4 Funnels
 
 - Cada acción lleva un ID de sesión anónimo y aleatorio (sin cookies de terceros ni datos personales).
-- El backend arma el **grafo de transiciones** y la IA detecta los caminos que terminan en conversión, nombra las etapas y propone el funnel.
-- El dashboard muestra la tasa de paso y de abandono por etapa. Los eventos con nombres correctos también permiten armar embudos en GA4.
+- El backend guarda el orden de las acciones de cada sesión (tabla `steps`) y `/api/flows` devuelve las 30 transiciones más frecuentes.
+- Pendiente: que la IA detecte los caminos que terminan en conversión, nombre las etapas y proponga el funnel.
+- Pendiente: que el dashboard muestre la tasa de paso y de abandono por etapa. Los eventos con nombres correctos también permiten armar embudos en GA4.
 
 ### 5.5 Iframes y `postMessage`
 
@@ -229,30 +239,32 @@ Con `?argoz_debug` imprime cada captura y cada push en consola.
 ### 6.1 Ingesta (`/collect`)
 
 - Responde siempre 204, incluso ante errores.
-- Valida tamaño máximo, `site` conocido y origen permitido (CORS por sitio).
+- Valida el tamaño máximo (500 KB), cada elemento por separado y el origen, si el sitio tiene una lista de orígenes permitidos. Un sitio nuevo solo se crea con un id válido y al menos un elemento válido.
 - Acepta **paquetes por sesión** y los aplica en pocas escrituras (*upsert* con contador).
 - Actualiza las estadísticas diarias con los contadores del paquete.
-- Respeta la saturación: no persiste muestras de huellas ya aprendidas.
+- Las señales de un dominio marcado como de pruebas no se guardan ni se clasifican.
+- La saturación la aplica el script: deja de enviar las huellas ya aprendidas (sección 5.8).
 
 ### 6.2 Clasificador (IA)
 
-- **Entrada:** contexto del elemento, resultado observado, páginas donde aparece, nombres de evento ya existentes, las 5 huellas aprobadas más parecidas y el inventario de datos expuestos.
-- **Salida (JSON estricto):** `{ event, kind, params, confidence, reason }`, donde `kind` es `standard`, `ecommerce` o `custom`.
+- **Entrada:** contexto del elemento, resultado observado, eventos que el sitio ya tiene, hasta 3 recetas parecidas aprobadas a mano (de cualquier sitio) y el inventario de datos expuestos.
+- **Salida (JSON estricto):** `{ event, params, confidence, reason, conversion, section, success_text }`. El tipo (`standard`, `ecommerce` o `custom`) no lo decide la IA: sale del catálogo.
 - **Reglas del prompt:**
-  - Usar nombres estándar de GA4 como vocabulario sugerido cuando el comportamiento coincida.
+  - El nombre del evento tiene que estar en el catálogo: el estándar de GA4 más el propio del sitio (`src/catalog.js`). La IA no inventa nombres.
   - Reutilizar un nombre existente si el comportamiento se parece.
-  - Si nada encaja, crear un nombre nuevo en `snake_case` (40 caracteres o menos).
+  - Si ningún evento del catálogo encaja, devolver `ignore`. Un evento nuevo se añade antes al catálogo propio del sitio (`PUT /api/catalog`).
   - Devolver `ignore` para elementos sin valor analítico.
-  - Respetar `max_event_names`: al acercarse al tope, solo reutilizar nombres o devolver `ignore`. No crear variantes numeradas.
+  - Respetar `max_event_names`: al llegar al tope, solo reutilizar nombres o devolver `ignore`.
   - Nunca escribir valores: solo recetas con las fuentes permitidas.
-- **Validación del servidor:** formato de nombre, fuentes permitidas, esquema del evento si es de ecommerce, máximo de parámetros. Si falla, un reintento con el error y luego revisión manual.
-- **Lotes:** 10-20 huellas por pasada; el resto espera a la siguiente. Una sola pasada a la vez por sitio, aunque coincidan el cron y el botón Clasificar. Una respuesta inservible deja solo esa huella pendiente; un fallo del proveedor (o más de 90 segundos sin respuesta) detiene la pasada.
+- **Validación del servidor:** formato de nombre, fuentes permitidas, parámetros del catálogo, obligatorios del evento si es de ecommerce, y que la receta no fije un valor visto en la página. Si falla, un reintento con el error. Si aún falta un obligatorio, el elemento queda descartado y se puede restaurar.
+- **Doble pasada:** cada elemento se pregunta dos veces a la vez. Si las respuestas no coinciden, la propuesta queda con una duda que resuelve una persona. Se apaga con `double_check`.
+- **Lotes:** hasta 10 huellas por pasada; el resto espera a la siguiente. Una sola pasada a la vez por sitio, aunque coincidan el cron y el botón Clasificar. Una respuesta inservible deja solo esa huella pendiente; un fallo del proveedor (o más de 90 segundos sin respuesta) detiene la pasada.
 
 ### 6.3 Auto-reparación
 
 1. El script envía una huella nueva (cambió texto, clase o estructura).
 2. El cron calcula su **similitud** con las huellas aprobadas del sitio: tokens del texto, etiqueta y rol, destino, campos, encabezado, rutas compartidas y resultado observado. No hereda si cada lado tiene palabras o destinos que el otro no (Activar y Desactivar), ni entre formularios con campos distintos.
-3. **Similitud alta:** se crea un alias, hereda la receta y queda `healed`. Se activa de inmediato solo si el modo automático lo permite; si no, aparece como "reparado, confirmar".
+3. **Similitud alta (0,75 o más):** se crea un alias y hereda la receta. Si el original estaba activo, queda `healed` y activo de inmediato: la receta es la misma y lo que llega a GA4 no cambia. Si el original solo estaba propuesto, queda propuesto.
 4. **Similitud media o baja:** va al clasificador con los candidatos más parecidos para decidir si es el mismo evento.
 5. **Receta que ya no resuelve datos:** el script avisa en `/report`, una vez por sesión. Con tres sesiones, y si falla la mayoría de los intentos de sus dos últimos días con uso, se pide una receta nueva con el contexto actual, como mucho una vez por semana y elemento. La activa no cambia: la nueva queda "Por decidir" en el dashboard.
 6. Cada reparación queda en `heal_log`.
@@ -264,7 +276,8 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 - **Estadísticas:** disparos por receta y por día, alimentadas por los contadores del paquete de fin de sesión.
 - **Alerta si** una receta cae por debajo del 20 % de su línea base de 7 días con tráfico normal, o si los parámetros sin resolver superan un umbral.
 - **Otras alertas:** token de IA por caducar, límite del plan alcanzado, cola de pendientes que no baja, cercanía al tope de nombres, colisión de nombres de salida.
-- **Canales:** webhook genérico (Slack, Discord, Teams) y avisos en el dashboard.
+- **Salud:** por cada evento activo, el dashboard muestra si funciona, tiene problemas o está caído (`/api/health_events`): más de la mitad de los intentos de los últimos 14 días sin enviar, o un elemento que ya no aparece en su página.
+- **Canales:** hoy, avisos en el dashboard. Pendiente: webhook genérico (Slack, Discord, Teams).
 
 ### 6.5 Dashboard
 
@@ -277,83 +290,87 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 
 ### 6.6 Proveedor de IA
 
-Interfaz `AIProvider` con dos implementaciones; el cron elige la activa.
+Dos proveedores. `src/ai.js` usa ChatGPT si está conectado y sin pausa; si no, la API key de respaldo, si existe. Sin ninguno, el dashboard avisa de que falta el proveedor.
 
 **A. Sign in with ChatGPT (principal)**
 - Autorización desde el dashboard. Scopes: identidad, `offline_access` y `resource.invoke` con `chatgpt.tokens.use.direct`.
 - Conexión: **Ajustes → ChatGPT → Conectar** abre el inicio de sesión. La pestaña termina en `http://127.0.0.1:1455/auth/callback?...` y no carga, es lo esperado: esa dirección se copia en el dashboard y se pulsa **Completar**.
 - Llamadas a la Responses API con el token como bearer, `store: false` y `stream: true`.
-- Tokens **cifrados** en D1 con una clave guardada como secreto.
-- El refresh token se renueva con cada uso (dura unos 30 días según la documentación actual), así que el cron horario lo refresca antes de que caduque.
-- Manejo de errores: **429** por límite del plan (reintento posterior y aviso); **401/invalid_grant** (marca desconectado, alerta y cambia al respaldo).
+- Tokens **cifrados** en D1 (AES-GCM) con la clave `TOKEN_KEY` o, si falta, una derivada de `ADMIN_TOKEN`.
+- El token de acceso se renueva antes de usarlo si le quedan menos de 5 minutos. El refresh token dura unos 30 días según la documentación actual, así que el cron de cada 10 minutos lo renueva si lleva más de 7 días sin renovarse.
+- Manejo de errores: **429** por límite del plan (pausa de una hora y aviso); **401** (se renueva el token y se reintenta una vez); sesión caducada o revocada, como `invalid_grant` (se borran los tokens, se avisa y, si hay API key de respaldo, se usa).
 - Al implementar: confirmar el contrato exacto y las limitaciones del preview en developers.openai.com. El flujo está pensado para apps de código abierto.
 
 **B. API key (respaldo)**
-- Cualquier proveedor compatible con chat completions, con la clave en secretos. Se activa si A falla o manualmente.
+- Cualquier proveedor compatible con chat completions, con la clave en secretos (`LLM_KEY`, y opcionales `LLM_URL` y `LLM_MODEL`). Se usa cuando ChatGPT no está conectado o está en pausa.
 
 ---
 
 ## 7. Modelo de datos
 
+El esquema real está en `schema.sql`. El Worker lo aplica solo al arrancar (`src/schema.js`): crea lo que falta y añade las columnas nuevas a las bases creadas con versiones anteriores. El resumen por entidad está en [data-model](../../data-model.md).
+
 ```sql
-CREATE TABLE sites (
-  id TEXT PRIMARY KEY, name TEXT,
-  origins TEXT,                    -- JSON: orígenes permitidos para /collect
-  allowed_frame_origins TEXT,      -- JSON: orígenes permitidos para iframes y postMessage
-  consent_mode TEXT DEFAULT 'wait',
-  continuation_minutes INTEGER DEFAULT 30,
-  auto_approve INTEGER DEFAULT 0, auto_threshold REAL DEFAULT 0.9,
-  sample_rate REAL DEFAULT 1.0,
-  saturation_samples INTEGER DEFAULT 30,
-  max_event_names INTEGER DEFAULT 150,   -- GA4 limita los nombres distintos por propiedad (verificar cifra)
-  duplicate_policy TEXT DEFAULT 'skip',  -- skip | adopt | replace (sección 10.5)
-  webhook_url TEXT
-);
-
-CREATE TABLE elements (
-  site TEXT, fp TEXT, kind TEXT,         -- click | submit | route | scroll | media | frame
-  ctx TEXT NOT NULL,                     -- JSON de contexto
-  outcome TEXT, count INTEGER DEFAULT 1, paths TEXT,
-  recipe_id INTEGER, alias_of TEXT, saturated INTEGER DEFAULT 0,
-  status TEXT DEFAULT 'pending',         -- pending | proposed | approved | rejected | ignored | healed
-  first_seen INTEGER, last_seen INTEGER,
-  PRIMARY KEY (site, fp)
-);
-CREATE INDEX idx_el_status ON elements(site, status);
-
-CREATE TABLE recipes (
-  id INTEGER PRIMARY KEY, site TEXT,
-  event TEXT,                            -- nombre interno (canónico)
-  kind TEXT DEFAULT 'custom',            -- standard | ecommerce | custom
-  params TEXT,                           -- JSON receta
-  confidence REAL, reason TEXT, version INTEGER DEFAULT 1,
-  sensitive INTEGER DEFAULT 0,           -- usa storage/cookie/message: aprobación manual obligatoria
-  created_by TEXT,                       -- ai | user | healed
-  updated_at INTEGER
-);
-
-CREATE TABLE output_names (              -- nombres de salida (sección 10.1)
-  site TEXT, scope TEXT,                 -- event | param | key
-  canonical TEXT, output TEXT, changed_at INTEGER,
-  PRIMARY KEY (site, scope, canonical)
-);
-
-CREATE TABLE output_templates (          -- plantilla de salida por sitio (sección 10.3)
-  site TEXT PRIMARY KEY, template TEXT, clear_keys TEXT, clear_when TEXT DEFAULT 'after',  -- clear_keys: JSON, p. ej. ["event_data","ecommerce"]
- 
-  case_rule TEXT, prefix TEXT, suffix TEXT, updated_at INTEGER
-);
-
-CREATE TABLE event_names (site TEXT, name TEXT, uses INTEGER DEFAULT 0, PRIMARY KEY (site, name));
-CREATE TABLE stats (site TEXT, recipe_id INTEGER, day TEXT, fires INTEGER, unresolved INTEGER, covered INTEGER,
-  PRIMARY KEY (site, recipe_id, day));
-CREATE TABLE site_stats (site TEXT, day TEXT, pageviews INTEGER, PRIMARY KEY (site, day));
-CREATE TABLE steps (site TEXT, sid TEXT, fp TEXT, t INTEGER);      -- secuencia anónima (funnels)
-CREATE TABLE funnels (id INTEGER PRIMARY KEY, site TEXT, name TEXT, stages TEXT, updated_at INTEGER);
-CREATE TABLE heal_log (id INTEGER PRIMARY KEY, site TEXT, old_fp TEXT, new_fp TEXT, score REAL, at INTEGER);
-CREATE TABLE ai_state (k TEXT PRIMARY KEY, v TEXT);                -- tokens cifrados, proveedor activo, último error
-CREATE TABLE alerts (id INTEGER PRIMARY KEY, site TEXT, kind TEXT, msg TEXT, at INTEGER, seen INTEGER DEFAULT 0);
+create table if not exists sites(id text primary key, name text, config text);   -- config: JSON con los ajustes del sitio
+create table if not exists elements(
+  site text, fp text, kind text, ctx text, outcome text, count integer default 1, paths text,
+  recipe_id integer, alias_of text, status text default 'pending', first_seen integer, last_seen integer,
+  outcomes text,   -- JSON: hasta 4 resultados distintos vistos (p. ej. éxito y error)
+  section text,    -- páginas: tipo de página (home, listado, producto…) para el parámetro section
+  vals text,       -- JSON: valores distintos vistos por parámetro (máx. 20 c/u)
+  last_present integer, misses integer default 0, present_ever integer default 0,   -- salud: ¿sigue el elemento en su página?
+  primary key(site, fp));
+create table if not exists recipes(
+  id integer primary key autoincrement, site text, event text, kind text default 'custom', params text,
+  confidence real, reason text, sensitive integer default 0, created_by text, updated_at integer,
+  confirm text,    -- JSON: cuándo se envía una conversión
+  review text,     -- JSON: propuesta alternativa que decide una persona
+  approved_how text);   -- manual | bulk | auto | variant
+create table if not exists stats(site text, fp text, day text, fires integer default 0, unresolved integer default 0, covered integer default 0, primary key(site, fp, day));
+create table if not exists steps(site text, sid text, fp text, i integer, t integer);
+create table if not exists changes(site text, t integer, fp text, event text, action text, detail text);   -- historial del plan de medición
+create index if not exists idx_changes on changes(site, t);
+create table if not exists heal_log(id integer primary key autoincrement, site text, old_fp text, new_fp text, score real, at integer);
+create table if not exists ai_state(k text primary key, v text);
+create index if not exists idx_el on elements(site, status);
+create index if not exists idx_steps on steps(site, sid, i);
 ```
+
+Columnas que `src/schema.js` añade a una base anterior si faltan: en `elements`, `outcomes`, `section`, `vals`, `last_present`, `misses` y `present_ever`; en `recipes`, `confirm`, `review` y `approved_how`.
+
+Valores de `elements.status`: `pending`, `proposed`, `approved`, `healed`, `rejected`, `ignored` y `merged` (un elemento sustituido por el que lo reemplazó).
+
+**Configuración del sitio.** No hay una columna por ajuste: todo va en `sites.config`, como JSON. `PUT /api/config` solo acepta estas claves:
+
+| Clave | Contenido |
+|---|---|
+| `template`, `clear_after`, `source` | Plantilla de salida, claves que se limpian tras cada push y valor del parámetro `source` (sección 10.3) |
+| `prefix`, `suffix`, `case`, `names` | Reglas de nombres de salida y tabla `interno → salida` (sección 10.1) |
+| `pages` | Reglas por página: `pattern`, `priority`, `watch` e `ignore` |
+| `templates` | Plantillas de URL aprendidas |
+| `origins`, `test_origins`, `allowed_frame_origins` | Orígenes permitidos para `/collect`, dominios de pruebas y dominios de iframes |
+| `auto_approve`, `auto_threshold`, `double_check` | Aprobación automática, su umbral (0,9 por defecto) y doble pasada de la IA |
+| `saturation_samples`, `max_event_names` | Muestras hasta la saturación (30) y tope de nombres de evento (150) |
+| `duplicate_policy`, `dedupe_site` | Política de duplicados (sección 10.5); `dedupe_site` es el ajuste anterior |
+| `consent_strict` | Consentimiento estricto |
+| `currency` | Moneda del sitio, código de tres letras |
+| `catalog` | Catálogo propio del sitio; se guarda con `PUT /api/catalog` |
+
+**Estado interno (`ai_state`).** Clave y valor:
+
+| Clave | Contenido |
+|---|---|
+| `schema` | Versión del esquema aplicada |
+| `cg:tokens`, `cg:pending` | Tokens de ChatGPT y conexión en curso, cifrados |
+| `cg:client`, `cg:host`, `cg:model`, `cg:models`, `cg:paused`, `cg:error`, `cg:lock` | Registro, modelo elegido, pausa, último error y bloqueo de renovación de ChatGPT |
+| `error` | Último error de la clasificación |
+| `lock:classify:<sitio>` | Bloqueo: una sola pasada a la vez por sitio |
+| `report:<sitio>:<huella>` | Aviso de una receta que ya no lee un dato |
+| `origins:<sitio>`, `seen:<sitio>` | Dominios desde los que llegan señales y última señal |
+| `dl:<sitio>` | Eventos que el sitio ya envía: nombres y nombres de parámetros |
+| `inv:<sitio>` | Último inventario de página recibido |
+
+**Pendiente.** Lo que esta especificación promete y aún no tiene tabla ni ajuste: funnels propuestos por la IA (`funnels`), alertas guardadas (`alerts`), webhook de alertas (`webhook_url`), muestreo por sitio (`sample_rate`) y ventana de continuación configurable (`continuation_minutes`).
 
 ---
 
@@ -406,6 +423,13 @@ Una receta define **de dónde** sale cada dato, nunca el dato.
 | Fuente | Lee de | Notas |
 |---|---|---|
 | `const` | Valor fijo | Solo para datos que no cambian |
+| `element` | El elemento clicado: su texto o uno de sus atributos | |
+| `item` | Textos del bloque repetido (tarjeta, fila) donde está el elemento | Por prominencia, número, patrón o posición; no necesita selector |
+| `page` | Textos visibles de la página | Mismas opciones que `item` |
+| `rows` | Filas repetidas de la página, para `items` | Dentro, `item` se refiere a cada fila |
+| `memory` | Último valor que leyó un evento anterior de la misma sesión | Para los pasos siguientes del embudo |
+| `path`, `url` | Segmento de la ruta, o patrón sobre la URL | |
+| `section`, `zone` | Tipo de página y zona del clic | Los calcula Argoz, con valores fijos |
 | `dom` | Selector CSS (con `attr` opcional) | Admite `fallbacks` |
 | `meta` | Meta tags | |
 | `jsonld` | Ruta con puntos dentro del JSON-LD | |
@@ -418,6 +442,8 @@ Una receta define **de dónde** sale cada dato, nunca el dato.
 | `array` | Construye listas (`items`) a partir de sub-recetas | |
 
 `extract: "number"` convierte un texto como "89,90 €" en 89.9 (utilidad genérica, sin conocimiento de monedas).
+
+Cualquier parámetro puede llevar `or`: una lista de recetas que se prueban en orden cuando la fuente principal no da nada.
 
 ### Reglas para elegir selectores
 
@@ -488,10 +514,11 @@ Cada sitio define cómo se arma el objeto del `push`. La plantilla del sitio de 
 {
   "standard":  { "event": "atm_event",     "event_name": "{{event}}", "event_data": "{{params}}" },
   "custom":    { "event": "atm_event",     "event_name": "{{event}}", "event_data": "{{params}}" },
-  "ecommerce": { "event": "atm_ecommerce", "event_name": "{{event}}", "ecommerce":  "{{ecommerce}}" },
-  "clear_after_push": ["event_data", "ecommerce"]
+  "ecommerce": { "event": "atm_ecommerce", "event_name": "{{event}}", "ecommerce":  "{{ecommerce}}" }
 }
 ```
+
+Es la clave `template` de la configuración del sitio. La lista de claves que se limpian va aparte, en `clear_after`: `["event_data", "ecommerce"]`.
 
 Resultado para un evento normal y uno de ecommerce:
 
@@ -511,10 +538,10 @@ dataLayer.push({ event_data: null, ecommerce: null });   // sin clave "event": n
 
 - **Tres plantillas** (`standard`, `custom`, `ecommerce`) para que cada tipo use su envoltorio. Estándar y personalizado comparten forma.
 - **Modo plano:** una plantilla sin envoltorio para sitios que no lo usan.
-- **`clear_after_push`:** lista de claves que se ponen en `null` con un push extra **inmediatamente después** de cada evento (en este sitio, `event_data` y `ecommerce`). Como ese push no lleva la clave `event`, no dispara tags. Se puede configurar también en modo `before` si otro estándar lo exige, o dejarlo vacío para desactivarlo.
+- **`clear_after`:** lista de claves que se ponen en `null` con un push extra **inmediatamente después** de cada evento (en este sitio, `event_data` y `ecommerce`). Como ese push no lleva la clave `event`, no dispara tags. Vacía, no se limpia nada. Pendiente: un modo `before`, si otro estándar lo exige.
 - Los parámetros de los items siguen los campos estándar de GA4 (`item_id`, `item_name`, `price`, `quantity`, etc.).
 - Los marcadores aceptan los nombres de salida de 10.1 para claves y parámetros.
-- Parámetros opcionales dentro de `event_data`: `source: "argoz"` (para distinguir lo automático en GTM) y `event_id` estable por acción (para deduplicar con integraciones server-side).
+- Parámetro opcional dentro de `event_data`: `source: "argoz"`, para distinguir lo automático en GTM (clave `source` de la configuración; con `null` no se envía). Pendiente: un `event_id` estable por acción, para deduplicar con integraciones server-side.
 
 ### 10.4 Cómo se obtiene la plantilla
 
@@ -536,25 +563,57 @@ Política por sitio (`duplicate_policy`):
 
 ## 11. Endpoints
 
+Las rutas reales de `src/index.js`. El contrato completo, con parámetros, cuerpos y respuestas, está en [openapi.json](../../api/openapi.json), y sus reglas en [api](../../guidelines/api.md).
+
+**Archivos estáticos** (no pasan por el Worker, salvo `/`):
+
+| Ruta | Función |
+|---|---|
+| `/argoz.js` | Script del sitio |
+| `/argoz-debug.js` | Panel de depuración; solo se carga con `?argoz_debug=1` |
+| `/dashboard` | Interfaz. `/` redirige aquí; en local, `/` sirve la tienda de ejemplo |
+
+**Públicas** (las llama el script del sitio):
+
 | Ruta | Método | Función |
 |---|---|---|
-| `/argoz.js` | GET | Script (archivo estático con caché en el borde) |
-| `/collect` | POST | Ingesta de paquetes por sesión; responde 204 |
-| `/recipes?site=` | GET | Recetas activas, plantilla de salida y huellas saturadas (desde KV) |
-| `/report` | POST | Fallos de resolución de recetas |
-| `/oauth/start`, `/oauth/callback` | GET | Autorización con ChatGPT (protegidas) |
-| `/api/elements`, `/api/recipes` | GET | Datos del dashboard (protegidas) |
-| `/api/elements/:fp/status` | POST | Aprobar, rechazar o ignorar |
-| `/api/recipes/:id` | PUT | Editar receta |
-| `/api/output-names` | GET, PUT | Nombres de salida y reglas globales |
-| `/api/template` | GET, PUT | Plantilla de salida del sitio |
-| `/api/merge` | POST | Fusionar dos huellas |
-| `/api/classify` | POST | Forzar una pasada |
-| `/api/flows`, `/api/funnels` | GET | Transiciones observadas y funnels |
-| `/api/alerts`, `/api/health` | GET | Alertas y estado del sistema |
-| `/dashboard` | GET | Interfaz |
+| `/collect` | POST | Ingesta de paquetes por sesión; responde siempre 204 |
+| `/recipes?site=` | GET | Recetas activas, huellas saturadas y configuración de salida (con caché en KV). Con `preview=1`, también las propuestas no sensibles, para simular |
+| `/report` | POST | Aviso de una receta activa que ya no lee un dato obligatorio; responde siempre 204 |
+| `/capture` | POST | Guarda la captura de un elemento, solo con un permiso firmado |
 
-Cada cambio de receta, nombre o plantilla reescribe una sola clave de KV por sitio.
+**Del dashboard** (`/api/*`, con la cabecera `x-admin-token` y `?site=`; `/api/ping` no la pide):
+
+| Ruta | Método | Función |
+|---|---|---|
+| `/api/ping` | GET | Comprueba que el Worker responde |
+| `/api/sites` | GET | Sitios, con su número de elementos |
+| `/api/elements` | GET | Elementos del sitio con su receta |
+| `/api/status` | POST | Aprobar, descartar o restaurar un elemento |
+| `/api/approve_all` | POST | Aprobar en bloque las propuestas sin duda ni datos sensibles |
+| `/api/review` | POST | Resolver una duda: quedarse con la receta actual o con la alternativa |
+| `/api/rename` | POST | Cambiar el nombre de salida de un evento |
+| `/api/config` | GET, PUT | Configuración del sitio: plantilla de salida, reglas de nombres y ajustes |
+| `/api/catalog` | GET, PUT | Catálogo de eventos y parámetros: el estándar y el propio del sitio |
+| `/api/pages` | GET, PUT | Reglas por página y rutas vistas |
+| `/api/classify` | POST | Forzar una pasada de clasificación |
+| `/api/changes` | GET | Historial del plan: los últimos 50 cambios |
+| `/api/flows` | GET | Las 30 transiciones más frecuentes entre acciones |
+| `/api/alerts` | GET | Avisos de caída y de datos sin resolver en las páginas vigiladas |
+| `/api/health` | GET | Estado de la instalación, de la IA y de los elementos |
+| `/api/health_events` | GET | Salud de cada evento activo |
+| `/api/activity` | GET | Envíos por día de los últimos 7 días |
+| `/api/captoken` | GET | Permiso firmado para guardar una captura |
+| `/api/captures` | GET | Huellas que tienen captura |
+| `/api/capture` | GET | Imagen de una captura |
+| `/api/chatgpt/status` | GET | Estado de la conexión con ChatGPT |
+| `/api/chatgpt/start`, `/api/chatgpt/finish` | POST | Empezar y completar la conexión |
+| `/api/chatgpt/model`, `/api/chatgpt/models` | POST | Elegir el modelo y volver a pedir la lista |
+| `/api/chatgpt/disconnect` | POST | Desconectar |
+
+Cada cambio de receta, nombre o configuración borra la clave de KV del sitio (`r:<sitio>`); la siguiente petición a `/recipes` la vuelve a escribir.
+
+**Pendiente** (lo promete esta especificación y aún no tiene ruta): editar una receta a mano, fusionar dos huellas y funnels propuestos por la IA.
 
 ---
 
@@ -594,15 +653,17 @@ Renombrar un evento solo cambia el valor de `event_name`. Si cambias las claves 
 
 - Nunca se envían valores de campos; solo `nombre:tipo`.
 - Anti-PII (correos, teléfonos, números largos que parezcan documentos) en el navegador, antes de enviar al backend y antes del push.
-- Del inventario de datos expuestos, almacenes y `postMessage`, solo claves y formas; los valores solo se leen en el momento del evento y nunca se guardan en el backend.
+- Del inventario de datos expuestos, almacenes y `postMessage`, solo claves y formas; los valores solo se leen en el momento del evento.
+- Para documentar los valores posibles de cada parámetro, el backend guarda como mucho 20 valores distintos por parámetro, ya limpios de datos personales (`elements.vals`). No se envían si el sitio informa de que el visitante rechazó la analítica ni, con consentimiento estricto, mientras no la acepte.
 - A la IA solo llega contexto ya filtrado.
-- **Retención:** el cron de las 03:00 purga huellas rechazadas o no vistas en 90 días, sesiones crudas según la política del sitio y estadísticas de más de un año.
+- **Retención:** el cron de las 03:00 borra los pasos de sesión de más de 30 días, las estadísticas de más de 14, los avisos de recetas de más de 30, el historial de más de un año y los elementos descartados que no se ven desde hace 90 días.
 - El aviso de privacidad del sitio debe reflejar el uso de datos de interacción.
 
 ### 13.2 Seguridad
 
-- Dashboard y `/api/*` detrás de Access; OAuth solo desde sesión autenticada.
-- `/collect` abierto, con límite de tamaño, CORS por sitio y descarte silencioso.
+- `/api/*` exige la cabecera `x-admin-token`, igual a `ADMIN_TOKEN`; sin `ADMIN_TOKEN` configurado solo responde en local. Se recomienda poner además Access delante del dashboard. La conexión con ChatGPT solo se inicia desde esa API.
+- `/collect` abierto, con límite de tamaño, lista de orígenes permitidos por sitio y descarte silencioso.
+- `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora.
 - Tokens cifrados en reposo; ninguna clave en el script.
 - Los `postMessage` de orígenes no permitidos se ignoran.
 
@@ -613,7 +674,9 @@ Renombrar un evento solo cambia el valor de `event_name`. Si cambias las claves 
 | Receta normal, confianza alta, modo automático activo | Automática |
 | Receta normal, modo automático apagado o confianza baja | Manual |
 | Receta con fuente `storage`, `cookie` o `message` | **Siempre manual** |
-| Huella reparada (`healed`) | Automática solo con modo automático y similitud alta; si no, "confirmar" |
+| Huella reparada (`healed`) | Automática con similitud alta, si el original estaba activo: hereda la misma receta y no cambia lo que llega a GA4 |
+| Receta que es una conversión, con duda entre dos pasadas o sin un dato obligatorio | Nunca automática |
+| Receta nueva para un evento activo que ya no lee un dato (`/report`) | Siempre manual |
 | Cambio de nombre de salida o de plantilla | Siempre manual, con aviso de impacto |
 | Receta que lee claves de la lista de nombres sensibles | **Bloqueada** |
 
@@ -627,9 +690,9 @@ Verificados en la documentación de Cloudflare; confirmar antes de desplegar.
 |---|---|---|
 | Peticiones del Worker | 100.000 al día | Techo realista de decenas de miles de visitas diarias |
 | CPU por ejecución (Worker y cron) | 10 ms | Esperar a la red, KV o D1 no cuenta; el cron hace trabajo ligero |
-| Subrequests por invocación | 50 | Lotes de 10-20 huellas |
-| Cron Triggers | 5 por cuenta | El blueprint usa 3 |
-| KV | 1.000 escrituras y 100.000 lecturas al día | Solo se escribe al aprobar o cambiar configuración |
+| Subrequests por invocación | 50 | Lotes de hasta 10 huellas |
+| Cron Triggers | 5 por cuenta | Argoz usa 2 |
+| KV | 1.000 escrituras y 100.000 lecturas al día | Se escribe la caché de recetas, como mucho una vez por hora y sitio, y las capturas |
 | D1 | Tope diario de filas leídas y escritas (las consultas fallan al superarlo desde el 1 de septiembre de 2026) | *Upsert* con contadores y paquetes por sesión |
 
 Medidas:
@@ -653,26 +716,34 @@ Para sitios con mucho tráfico, el plan Workers Paid (5 USD al mes) quita estos 
 ## 15. Estructura del repositorio
 
 ```
-argoz/
-  wrangler.toml
-  schema.sql
-  src/
-    index.js            # router
-    collect.js          # ingesta por paquetes
-    recipes.js          # KV y validación
-    output.js           # nombres, plantillas y esquema ecommerce
-    classify.js         # cron de clasificación
-    heal.js             # similitud y alias
-    monitor.js          # estadísticas y alertas
-    ai/provider.js      # interfaz AIProvider
-    ai/chatgpt.js       # OAuth, refresco y llamadas
-    ai/apikey.js        # respaldo
-    privacy.js          # anti-PII y cifrado
-  public/
-    argoz.js
-    dashboard.html
-    demo.html
+AGENTS.md  CLAUDE.md  README.md  CHANGELOG.md  LICENSE
+package.json            # comandos; solo dependencias de desarrollo
+wrangler.toml           # configuración del Worker
+schema.sql              # esquema de la base
+src/
+  index.js              # rutas, ingesta, recetas, capturas, API del dashboard y tareas programadas
+  ai.js                 # clasificación con IA, validación, auto-reparación y reparación de recetas
+  chatgpt.js            # Sign in with ChatGPT y cifrado de sus tokens
+  catalog.js            # catálogo de eventos y parámetros
+  schema.js             # crea y actualiza la base sola
+  body.js               # lectura con tope del cuerpo de las rutas públicas
+  pages.js              # reglas por página, lectura tolerante de JSON y registros
+public/
+  argoz.js              # script del sitio
+  argoz-debug.js        # panel de depuración
+  dashboard.html        # dashboard
+  dashboard-demo.js     # datos de ejemplo del dashboard (?demo=1)
+  demo-data.json
+  index.html            # tienda de ejemplo; solo en local
+scripts/
+  doctor.mjs            # comprueba una instalación
+  demo-snapshot.mjs     # genera los datos de ejemplo
+tests/                  # pruebas (<tema>.test.js) y helpers/
+docs/                   # documentación
+.github/                # CI, plantilla de solicitudes y Dependabot
 ```
+
+El mapa de módulos y sus dependencias está en [architecture](../../architecture.md).
 
 ---
 
@@ -689,7 +760,7 @@ argoz/
 - Un `purchase` sin `transaction_id` no se emite como `purchase` y aparece como no resuelto.
 - Renombrar un evento en el dashboard cambia solo el nombre de salida; recetas, funnels y reparaciones siguen funcionando.
 - Dos eventos con el mismo nombre de salida se rechazan al guardar.
-- Con `clear_after_push = ["event_data", "ecommerce"]`, cada evento va seguido de un push que pone ambas claves en `null` y que no dispara ninguna tag.
+- Con `clear_after = ["event_data", "ecommerce"]`, cada evento va seguido de un push que pone ambas claves en `null` y que no dispara ninguna tag.
 - Dos eventos seguidos no arrastran parámetros del anterior.
 - Con `duplicate_policy = skip`, un evento que el sitio ya emite no se duplica.
 
@@ -734,4 +805,4 @@ argoz/
 3. **Límites diarios exactos de D1** en el plan gratuito.
 4. **Límites actuales de Access** en el plan gratuito.
 5. **Contrato y limitaciones del flujo "Sign in with ChatGPT"** (preview) y si admite imágenes.
-6. **Estado del código:** ver README (sección "Qué incluye y qué no") para lo implementado.
+6. **Estado del código:** lo que aún no existe está marcado como "Pendiente" en esta especificación. Los cambios ya hechos están en el [CHANGELOG](../../../CHANGELOG.md) y en el [roadmap](../../roadmap.md).
