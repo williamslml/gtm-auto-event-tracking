@@ -189,9 +189,7 @@
               'sitio',
               JSON.parse(JSON.stringify(copy)),
               0,
-              duplicated
-                ? 'Argoz también lo envió hace un momento: llegó duplicado. Descártalo en el dashboard.'
-                : ''
+              duplicated ? 'Argoz también lo envió hace un momento: llegó duplicado. Descártalo en el dashboard.' : ''
             );
           } catch (er) {}
         }
@@ -209,9 +207,7 @@
       var siteLast = SITE_LAST[names[i]];
       if (
         siteLast &&
-        (isAdoptPolicy()
-          ? siteLast.t >= since
-          : Date.now() - siteLast.t < 3000 && siteLast.k.join() === ownParamNames(data).join())
+        (isAdoptPolicy() ? siteLast.t >= since : Date.now() - siteLast.t < 3000 && siteLast.k.join() === ownParamNames(data).join())
       ) {
         return true;
       }
@@ -240,11 +236,7 @@
             return;
           }
           var body = siteEvent.x[0] === 'event' ? siteEvent.x[2] || {} : siteEvent.x,
-            source = isObject(body.ecommerce)
-              ? body.ecommerce
-              : isObject(body.event_data)
-                ? body.event_data
-                : body,
+            source = isObject(body.ecommerce) ? body.ecommerce : isObject(body.event_data) ? body.event_data : body,
             data = {};
           for (var key in source) {
             if (key === 'event' || sensitiveName.test(key) || key.indexOf('gtm.') === 0) {
@@ -442,20 +434,14 @@
     if (
       !/[+()@]/.test(text) &&
       piece &&
-      (/[A-Za-z]/.test(piece) ||
-        digitCount > 15 ||
-        (/^[\d#\/-]+$/.test(piece) && piece.split(/[-\/]/).filter(Boolean).length < 3))
+      (/[A-Za-z]/.test(piece) || digitCount > 15 || (/^[\d#\/-]+$/.test(piece) && piece.split(/[-\/]/).filter(Boolean).length < 3))
     ) {
       for (var i = 0, masked = text; i < PII_OUT.length; i++) {
         if (PII_OUT[i] !== piiRules[piiRules.length - 1]) {
           masked = masked.replace(PII_OUT[i][0], PII_OUT[i][1]);
         }
       }
-      return masked !== text || looksLikePhone(text)
-        ? null
-        : typeof value === 'string'
-          ? text.slice(0, 100)
-          : value;
+      return masked !== text || looksLikePhone(text) ? null : typeof value === 'string' ? text.slice(0, 100) : value;
     }
     return mask(text) === text ? text.slice(0, 100) : null;
   }
@@ -470,10 +456,7 @@
     if (typeof value === 'string') {
       return numericParams.test(param) ? value : mask(value).slice(0, 100);
     }
-    return typeof value === 'number' &&
-      value % 1 === 0 &&
-      !numericParams.test(param) &&
-      mask(String(value)) !== String(value)
+    return typeof value === 'number' && value % 1 === 0 && !numericParams.test(param) && mask(String(value)) !== String(value)
       ? mask(String(value))
       : value;
   }
@@ -705,22 +688,11 @@
     confirmed.forEach(function (waiting) {
       if (!(status >= 200 && status < 300)) {
         log('no emitido: la petición falló', status);
-        panel(
-          'push',
-          { no_emitido: waiting.obj.event_name || waiting.obj.event, estado: status },
-          1,
-          'la petición falló'
-        );
+        panel('push', { no_emitido: waiting.obj.event_name || waiting.obj.event, estado: status }, 1, 'la petición falló');
         return;
       }
       if (!waiting.c.ok) {
-        return emit(
-          waiting.fp,
-          waiting.re ? waiting.re() : waiting.obj,
-          waiting.ev,
-          waiting.data,
-          waiting.since
-        );
+        return emit(waiting.fp, waiting.re ? waiting.re() : waiting.obj, waiting.ev, waiting.data, waiting.since);
       }
       TEXT_WAITERS++;
       var tries = 0,
@@ -728,13 +700,7 @@
           if (freshTextMatches(waiting.c.ok, waiting.t) || countMatches(waiting.c.ok) > waiting.base) {
             clearInterval(timer);
             TEXT_WAITERS--;
-            emit(
-              waiting.fp,
-              waiting.re ? waiting.re() : waiting.obj,
-              waiting.ev,
-              waiting.data,
-              waiting.since
-            );
+            emit(waiting.fp, waiting.re ? waiting.re() : waiting.obj, waiting.ev, waiting.data, waiting.since);
           } else if (++tries > 25) {
             clearInterval(timer);
             TEXT_WAITERS--;
@@ -825,11 +791,7 @@
           });
         });
       } // sin cantidad: se quitó la línea entera
-      if (
-        /^(view_cart|begin_checkout|add_shipping_info|add_payment_info)$/.test(event) &&
-        data.items &&
-        data.items.length
-      ) {
+      if (/^(view_cart|begin_checkout|add_shipping_info|add_payment_info)$/.test(event) && data.items && data.items.length) {
         funnelMemory.cart = JSON.parse(JSON.stringify(data.items));
       } // la lista que muestra la página manda
       if (event === 'purchase') {
@@ -844,11 +806,7 @@
   function latestParam(funnelMemory, param, onlyEvent) {
     var best = null;
     for (var event in funnelMemory.ev) {
-      if (
-        (!onlyEvent || event === onlyEvent) &&
-        funnelMemory.ev[event].d[param] != null &&
-        (!best || funnelMemory.ev[event].t > best.t)
-      ) {
+      if ((!onlyEvent || event === onlyEvent) && funnelMemory.ev[event].d[param] != null && (!best || funnelMemory.ev[event].t > best.t)) {
         best = funnelMemory.ev[event];
       }
     }
@@ -1237,11 +1195,7 @@
     return matches / Math.max(tagsA.length, tagsB.length, 1) >= 0.5;
   }
   function itemOf(el) {
-    for (
-      var node = el, i = 0;
-      node && parentOf(node) && node !== document.body && i < 12;
-      node = parentOf(node), i++
-    ) {
+    for (var node = el, i = 0; node && parentOf(node) && node !== document.body && i < 12; node = parentOf(node), i++) {
       var parent = node.parentNode && node.parentNode.children ? node.parentNode : parentOf(node),
         twins = 0;
       for (var j = 0; j < parent.children.length; j++) {
@@ -1254,11 +1208,7 @@
       }
     }
     // Sin bloques gemelos (p. ej. la ficha de un producto): el contenedor más cercano con al menos 3 textos y alguno con números.
-    for (
-      node = el, i = 0;
-      node && node.parentElement && node !== document.body && i < 8;
-      node = node.parentElement, i++
-    ) {
+    for (node = el, i = 0; node && node.parentElement && node !== document.body && i < 8; node = node.parentElement, i++) {
       var found = visibleTexts(node, el, 30);
       if (
         found.length >= 3 &&
@@ -1291,11 +1241,7 @@
                 /line-through/.test(style.textDecorationLine || style.textDecoration || '')
             });
           }
-        } else if (
-          child.nodeType === 1 &&
-          child !== panelNode &&
-          !/^(SCRIPT|STYLE|SVG|NOSCRIPT|TEMPLATE)$/.test(child.tagName)
-        ) {
+        } else if (child.nodeType === 1 && child !== panelNode && !/^(SCRIPT|STYLE|SVG|NOSCRIPT|TEMPLATE)$/.test(child.tagName)) {
           visit(child);
         }
       }
@@ -1337,12 +1283,7 @@
     var out = [];
     [].forEach.call(document.body.querySelectorAll('*'), function (parent) {
       var children = parent.children;
-      if (
-        children.length < 2 ||
-        children.length > 60 ||
-        parent === panelNode ||
-        (panelNode && panelNode.contains(parent))
-      ) {
+      if (children.length < 2 || children.length > 60 || parent === panelNode || (panelNode && panelNode.contains(parent))) {
         return;
       }
       var used = [];
@@ -1628,9 +1569,7 @@
       ctx.text = '';
       ctx.fields = [].map
         .call(target.elements, function (field) {
-          return field.name && field.type !== 'hidden'
-            ? field.name + ':' + (field.type || field.tagName.toLowerCase())
-            : '';
+          return field.name && field.type !== 'hidden' ? field.name + ':' + (field.type || field.tagName.toLowerCase()) : '';
         })
         .filter(Boolean)
         .join(',');
@@ -1709,12 +1648,7 @@
           } catch (e) {
             json = null;
           }
-          out[store[0]][key] =
-            json !== null && typeof json === 'object'
-              ? typeShape(json, 0)
-              : isNaN(+raw)
-                ? 'string'
-                : 'number';
+          out[store[0]][key] = json !== null && typeof json === 'object' ? typeShape(json, 0) : isNaN(+raw) ? 'string' : 'number';
         }
       });
     } catch (e) {}
@@ -2037,10 +1971,7 @@
           });
         } else if (mutation.type === 'characterData') {
           collect(mutation.target.parentElement);
-        } else if (
-          mutation.target.getClientRects().length &&
-          (mutation.target.innerText || '').length < 200
-        ) {
+        } else if (mutation.target.getClientRects().length && (mutation.target.innerText || '').length < 200) {
           collect(mutation.target);
         }
       });
@@ -2128,8 +2059,7 @@
         pre: pre,
         c: pre || isCurrency(post),
         neg:
-          (/(^|[^\wÀ-ÿ.,)])[-−](?:[^\s\w-]|[A-Z]\/\.?|[A-Z]{3})?\s*$/.test(before) &&
-            !/[-−]\s+$/.test(before)) ||
+          (/(^|[^\wÀ-ÿ.,)])[-−](?:[^\s\w-]|[A-Z]\/\.?|[A-Z]{3})?\s*$/.test(before) && !/[-−]\s+$/.test(before)) ||
           /^\s*[-−]\s*(?:[^\s\w]|[A-Z]\/\.?|[A-Z]{3})?\s*$/.test(before)
       });
     }
@@ -2154,10 +2084,7 @@
       digits = lastDot > lastComma ? digits.replace(/,/g, '') : digits.replace(/\./g, '').replace(',', '.');
     } // ambos: el último es el decimal
     else if (lastComma >= 0) {
-      digits =
-        /,\d{3}$/.test(digits) || (digits.match(/,/g) || []).length > 1
-          ? digits.replace(/,/g, '')
-          : digits.replace(',', '.');
+      digits = /,\d{3}$/.test(digits) || (digits.match(/,/g) || []).length > 1 ? digits.replace(/,/g, '') : digits.replace(',', '.');
     } // solo comas
     else if (lastDot >= 0 && (/\.\d{3}$/.test(digits) || (digits.match(/\./g) || []).length > 1)) {
       digits = digits.replace(/\./g, '');
@@ -2223,11 +2150,7 @@
         }
       }
       for (var node = el, j = 0; node && node !== document.body && j < 10; node = node.parentElement, j++) {
-        var hints = (
-          (node.id || '') +
-          ' ' +
-          (typeof node.className === 'string' ? node.className : '')
-        ).toLowerCase();
+        var hints = ((node.id || '') + ' ' + (typeof node.className === 'string' ? node.className : '')).toLowerCase();
         for (var zi = 0; zi < pageZones.length; zi++) {
           if (pageZones[zi][2] && pageZones[zi][2].test(hints)) {
             return pageZones[zi][0];
@@ -2354,10 +2277,7 @@
             return;
           }
           for (var pos = recentMessages.length - 1; pos >= 0; pos--) {
-            if (
-              isAllowedOrigin(recentMessages[pos].o) &&
-              (!src.origin || src.origin === recentMessages[pos].o)
-            ) {
+            if (isAllowedOrigin(recentMessages[pos].o) && (!src.origin || src.origin === recentMessages[pos].o)) {
               var messageValue = walkPath(recentMessages[pos].d, src.path);
               if (messageValue != null) {
                 return messageValue;
@@ -2399,8 +2319,7 @@
     return value;
   }
   // Tipos y cordura por nombre de parámetro: los numéricos salen como número; un nombre sin letras ni dígitos ("$", "×") se descarta.
-  var numericParams =
-      /^(value|price|quantity|discount|tax|shipping|index|percent|depth|.*_(value|price|amount|count|qty|percent))$/,
+  var numericParams = /^(value|price|quantity|discount|tax|shipping|index|percent|depth|.*_(value|price|amount|count|qty|percent))$/,
     nameParams = /^(item_name|item_id|item_brand|item_category\d?|item_variant|.*_(name|title|id))$/;
   function tidy(param, raw) {
     if (raw == null) {
@@ -2420,11 +2339,7 @@
     if (value == null || value === '') {
       return null;
     }
-    if (
-      source.source === 'array' ||
-      source.source === 'rows' ||
-      (source.source === 'memory' && typeof value === 'number')
-    ) {
+    if (source.source === 'array' || source.source === 'rows' || (source.source === 'memory' && typeof value === 'number')) {
       return value;
     }
     if (typeof value === 'object') {
@@ -2491,9 +2406,7 @@
     // Eventos de producto (GA4): value = suma de precio × cantidad de los items. En carrito/checkout/compra manda el total de la página
     // (puede incluir envío, impuestos o descuentos), así que ahí no se toca.
     if (
-      /^(add_to_cart|remove_from_cart|view_item|select_item|add_to_wishlist|remove_from_wishlist)$/.test(
-        r.event
-      ) &&
+      /^(add_to_cart|remove_from_cart|view_item|select_item|add_to_wishlist|remove_from_wishlist)$/.test(r.event) &&
       data.items &&
       data.items.length
     ) {
@@ -2564,11 +2477,7 @@
       values = { '{{event}}': r.out || r.event, '{{params}}': data, '{{ecommerce}}': data },
       obj = fillTemplate(template, values);
     var confirmation = r.confirm,
-      note = confirmation
-        ? confirmation.from
-          ? 'Solo cuenta tras una acción.'
-          : 'Se enviará cuando el sitio confirme.'
-        : '';
+      note = confirmation ? (confirmation.from ? 'Solo cuenta tras una acción.' : 'Se enviará cuando el sitio confirme.') : '';
     if (filled && filled.length) {
       note = (note ? note + ' · ' : '') + 'Completado con pasos anteriores: ' + filled.join(', ');
     }
@@ -2578,11 +2487,7 @@
     } // solo debug: no toca el dataLayer
     if (confirmation && confirmation.from && !via) {
       log('no emitido: recarga o visita directa', obj);
-      return panel(
-        'push',
-        { no_emitido: obj.event_name || obj.event, motivo: 'recarga o visita directa' },
-        1
-      );
+      return panel('push', { no_emitido: obj.event_name || obj.event, motivo: 'recarga o visita directa' }, 1);
     }
     if (confirmation && confirmation.p) {
       WAITING.push({
@@ -2713,8 +2618,7 @@
       var beaconSent = false;
       try {
         beaconSent =
-          !!navigator.sendBeacon &&
-          navigator.sendBeacon(apiOrigin + '/collect', new Blob([sendQueue[0]], { type: 'text/plain' }));
+          !!navigator.sendBeacon && navigator.sendBeacon(apiOrigin + '/collect', new Blob([sendQueue[0]], { type: 'text/plain' }));
       } catch (e) {}
       if (!beaconSent) {
         break;
@@ -2857,9 +2761,7 @@
       }
       var beaconSent = false;
       try {
-        beaconSent =
-          !!navigator.sendBeacon &&
-          navigator.sendBeacon(apiOrigin + '/report', new Blob([text], { type: 'text/plain' }));
+        beaconSent = !!navigator.sendBeacon && navigator.sendBeacon(apiOrigin + '/report', new Blob([text], { type: 'text/plain' }));
       } catch (e) {}
       if (!beaconSent) {
         nativeFetch
@@ -2964,16 +2866,7 @@
     // (el bucle anterior) posición entre hermanos del mismo tipo: distingue el enlace del producto del botón de carrito
     return {
       key:
-        'cmp|' +
-        ctx.tag +
-        '|' +
-        (ctx.role || '') +
-        '|' +
-        (ctx.type || '') +
-        '|' +
-        path.join('>') +
-        '|' +
-        selectorOf(item.el.parentElement),
+        'cmp|' + ctx.tag + '|' + (ctx.role || '') + '|' + (ctx.type || '') + '|' + path.join('>') + '|' + selectorOf(item.el.parentElement),
       count: item.twins + 1
     };
   }
@@ -2987,11 +2880,7 @@
         ? hash(grp.key)
         : component
           ? hash(component.key)
-          : hash(
-              [ctx.tag, ctx.role, ctx.type, (ctx.text || '').replace(/\d+/g, '#'), ctx.href, ctx.fields].join(
-                '|'
-              )
-            )
+          : hash([ctx.tag, ctx.role, ctx.type, (ctx.text || '').replace(/\d+/g, '#'), ctx.href, ctx.fields].join('|'))
     };
   }
   function fpOf(el) {
@@ -3075,11 +2964,7 @@
   var clickTargets =
     'a,button,summary,[role=button],[role=tab],[role=link],[role=menuitem],[role=option],[role=switch],input[type=submit],input[type=button]';
   function parentOf(target) {
-    return (
-      target.parentElement ||
-      (target.getRootNode && target.getRootNode() !== document && target.getRootNode().host) ||
-      null
-    );
+    return target.parentElement || (target.getRootNode && target.getRootNode() !== document && target.getRootNode().host) || null;
   } // padre, cruzando Shadow DOM
   function clickable(target) {
     var el = target.closest && target.closest(clickTargets);
@@ -3091,11 +2976,7 @@
         return ancestor;
       }
     }
-    for (
-      var cur = target, i = 0;
-      cur && cur.nodeType === 1 && cur !== document.body && i < 4;
-      cur = parentOf(cur), i++
-    ) {
+    for (var cur = target, i = 0; cur && cur.nodeType === 1 && cur !== document.body && i < 4; cur = parentOf(cur), i++) {
       try {
         if (
           cur.hasAttribute('onclick') ||
@@ -3127,10 +3008,7 @@
       scanDataLayer();
       setTimeout(scanDataLayer, 0);
       var target = (event.composedPath && event.composedPath()[0]) || event.target;
-      if (
-        panelNode &&
-        (panelNode.contains(target) || (event.composedPath && event.composedPath().indexOf(panelNode) >= 0))
-      ) {
+      if (panelNode && (panelNode.contains(target) || (event.composedPath && event.composedPath().indexOf(panelNode) >= 0))) {
         return;
       }
       var root = target.getRootNode && target.getRootNode();
@@ -3209,9 +3087,7 @@
   // Filtros y opciones: desplegables, casillas y opciones (nunca campos de texto). Solo la etiqueta del campo y la opción elegida.
   function fieldLabel(el) {
     var label = (el.id && queryOne('label[for="' + CSS.escape(el.id) + '"]')) || el.closest('label');
-    return (
-      visibleText(label || el.closest('fieldset') || el) || el.getAttribute('aria-label') || el.name || ''
-    );
+    return visibleText(label || el.closest('fieldset') || el) || el.getAttribute('aria-label') || el.name || '';
   }
   document.addEventListener(
     'change',
@@ -3230,9 +3106,7 @@
             ? el.name || fieldLabel(el)
             : fieldLabel(el);
       signal('change', el, label, el.tagName + '|' + el.type + '|' + (el.name || label), {
-        choice: scrub(
-          el.tagName === 'SELECT' ? (el.options[el.selectedIndex] || {}).text || '' : fieldLabel(el)
-        ).slice(0, 60)
+        choice: scrub(el.tagName === 'SELECT' ? (el.options[el.selectedIndex] || {}).text || '' : fieldLabel(el)).slice(0, 60)
       });
     }),
     { capture: true, passive: true }
@@ -3240,8 +3114,7 @@
   // Scroll por umbrales, por tipo de página (artículo, producto, página…), no por URL.
   var scrollSeen = {};
   function onScrolled() {
-    var scrollable =
-      Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - innerHeight;
+    var scrollable = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - innerHeight;
     if (scrollable < 200) {
       return;
     }
@@ -3271,12 +3144,7 @@
   // Video HTML5 (los eventos de medios no burbujean, pero se capturan en document).
   function mediaLabel(player) {
     var src = player.currentSrc || player.src || '';
-    return (
-      player.getAttribute('title') ||
-      player.getAttribute('aria-label') ||
-      headingOf(player) ||
-      src.split('/').pop().split('?')[0]
-    );
+    return player.getAttribute('title') || player.getAttribute('aria-label') || headingOf(player) || src.split('/').pop().split('?')[0];
   }
   document.addEventListener(
     'play',
@@ -3713,11 +3581,7 @@
       return barEl;
     }
     function explainMissing() {
-      if (
-        path &&
-        trimSlash(routeOf(location.pathname)) !== trimSlash(path) &&
-        trimSlash(location.pathname) !== trimSlash(path)
-      ) {
+      if (path && trimSlash(routeOf(location.pathname)) !== trimSlash(path) && trimSlash(location.pathname) !== trimSlash(path)) {
         return 'Argoz: el sitio te llevó a otra página. Puede que necesite iniciar sesión o un paso previo.';
       }
       return (
@@ -3726,8 +3590,7 @@
           carrito: 'Argoz: esta página necesita productos en el carrito.',
           checkout: 'Argoz: esta página necesita productos en el carrito o pasos previos.',
           cuenta: 'Argoz: esta página necesita iniciar sesión.'
-        }[section] ||
-        'Argoz: este elemento no está visible ahora. Puede aparecer tras una acción, por ejemplo al abrir un menú.'
+        }[section] || 'Argoz: este elemento no está visible ahora. Puede aparecer tras una acción, por ejemplo al abrir un menú.'
       );
     }
     // Captura desde este navegador (solo si el dashboard dio permiso). El navegador pide permiso para compartir la pestaña.
@@ -3767,19 +3630,7 @@
                 zoom = Math.min(1, 900 / (w * scale));
               canvas.width = w * scale * zoom;
               canvas.height = h * scale * zoom;
-              canvas
-                .getContext('2d')
-                .drawImage(
-                  video,
-                  x * scale,
-                  y * scale,
-                  w * scale,
-                  h * scale,
-                  0,
-                  0,
-                  canvas.width,
-                  canvas.height
-                );
+              canvas.getContext('2d').drawImage(video, x * scale, y * scale, w * scale, h * scale, 0, 0, canvas.width, canvas.height);
               stream.getTracks().forEach(function (mediaTrack) {
                 mediaTrack.stop();
               });

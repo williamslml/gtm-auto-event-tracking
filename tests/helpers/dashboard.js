@@ -123,5 +123,8 @@ export async function visibleText(pg) {
     }
     return out;
   });
-  return parts.join(' ').replace(/\s+/g, ' ').replace(/127\.0\.0\.1:\d+/g, '127.0.0.1');
+  return parts
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1');
 }

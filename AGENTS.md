@@ -11,6 +11,8 @@ Estándar: agentic-project-standard 0.1.0. Perfil: **Fullstack**. Una carpeta po
 | Ejecutar | `npm run dev` |
 | Construir | `npm run build` |
 | Probar | `npm test` |
+| Revisar el código (linter y formato) | `npm run lint` |
+| Dar formato | `npm run format` |
 
 ### Dónde va cada cosa
 

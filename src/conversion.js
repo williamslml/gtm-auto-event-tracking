@@ -15,27 +15,46 @@ export function confirmFor(conversion, isRoute, out, successText) {
   if (!w) return null;
   const c = { m: w.m === '?' ? null : w.m, p: w.p };
   try {
-    if (successText && String(successText).length <= 120) { new RegExp(successText, 'i'); c.ok = String(successText); }
-  } catch { /* regex inválida: solo 2xx */ }
+    if (successText && String(successText).length <= 120) {
+      new RegExp(successText, 'i');
+      c.ok = String(successText);
+    }
+  } catch {
+    /* regex inválida: solo 2xx */
+  }
   return c;
 }
 
 // Acciones del sitio que llevan a esta página y tienen su mismo evento.
-const actionsLandingOn = async (db, site, path, ev) => (await db.prepare(`
+const actionsLandingOn = async (db, site, path, ev) =>
+  (
+    await db
+      .prepare(
+        `
   select e.fp, json_extract(e.ctx,'$.tag') tag, r.id rid, r.params
   from elements e join recipes r on r.id=e.recipe_id
-  where e.site=? and json_extract(e.ctx,'$.tag')!='route' and r.event=? and ${LANDED}=?`).bind(site, ev, path).all()).results;
+  where e.site=? and json_extract(e.ctx,'$.tag')!='route' and r.event=? and ${LANDED}=?`
+      )
+      .bind(site, ev, path)
+      .all()
+  ).results;
 
 // ¿La página a la que lleva esta acción ya está clasificada con su mismo evento?
-const pageHasEvent = (db, site, path, ev) => db.prepare(`
+const pageHasEvent = (db, site, path, ev) =>
+  db
+    .prepare(
+      `
   select 1 from elements e join recipes r on r.id=e.recipe_id
-  where e.site=? and json_extract(e.ctx,'$.tag')='route' and json_extract(e.ctx,'$.path')=? and r.event=?`).bind(site, path, ev).first();
+  where e.site=? and json_extract(e.ctx,'$.tag')='route' and json_extract(e.ctx,'$.path')=? and r.event=?`
+    )
+    .bind(site, path, ev)
+    .first();
 
 // Acciones que duplican la conversión: las que llevan a esta página o, si lo clasificado es una acción, ella misma.
 async function duplicated(db, site, isRoute, ctx, out, ev, rid) {
   if (isRoute) return actionsLandingOn(db, site, ctx.path, ev);
   const target = out && (out.landed?.path || out.url);
-  return target && await pageHasEvent(db, site, target, ev) ? [{ tag: ctx.tag, rid, params: null }] : [];
+  return target && (await pageHasEvent(db, site, target, ev)) ? [{ tag: ctx.tag, rid, params: null }] : [];
 }
 
 // Regla fija contra conversiones duplicadas: si una acción (p. ej. enviar un formulario) lleva a una página
@@ -50,9 +69,14 @@ export async function dedupe(db, site, isRoute, ctx, out, ev, rid, cat) {
     }
     const stored = a.params || (await db.prepare('select params from recipes where id=?').bind(a.rid).first()).params;
     const kept = enforce('form_send', JSON.parse(stored || '{}'), cat) || {};
-    await db.prepare(`
+    await db
+      .prepare(
+        `
       update recipes set event='form_send', kind='custom', params=?, confirm=null,
         reason=coalesce(reason,'') || ' (la conversión se cuenta en la página de destino)'
-      where id=?`).bind(JSON.stringify(kept), a.rid).run();
+      where id=?`
+      )
+      .bind(JSON.stringify(kept), a.rid)
+      .run();
   }
 }

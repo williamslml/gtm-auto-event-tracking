@@ -1,0 +1,12 @@
+# Solo se formatea el código. Lo generado (npm run build) y los datos se quedan como están.
+.agents/
+.claude/
+docs/
+.github/
+public/argoz.js
+public/dashboard.js
+public/dashboard.css
+*.json
+*.html
+*.md
+*.yml

@@ -12,7 +12,7 @@ Para llevar una versión a un entorno (pruebas o producción).
 
 ## Requisitos previos
 
-- Node.js 22.12 o superior.
+- Node.js 22.13 o superior.
 - Sesión de Cloudflare en la terminal: `npx wrangler login`.
 - Para producción, `wrangler.prod.toml` (no se sube al repositorio).
 

@@ -7,8 +7,26 @@ export const SENS = /"source":"(storage|cookie|message)"/;
 // ---- Normalización ----
 // Normaliza recetas al formato que lee argoz.js ({source:'dom',selector:...}). Algunos modelos escriben {dom:{selector:...}}.
 const SOURCES = [
-  'const', 'section', 'zone', 'item', 'page', 'rows', 'memory', 'path', 'url', 'element', 'dom', 'meta', 'jsonld', 'global',
-  'url_param', 'storage', 'cookie', 'message', 'array', 'selected'
+  'const',
+  'section',
+  'zone',
+  'item',
+  'page',
+  'rows',
+  'memory',
+  'path',
+  'url',
+  'element',
+  'dom',
+  'meta',
+  'jsonld',
+  'global',
+  'url_param',
+  'storage',
+  'cookie',
+  'message',
+  'array',
+  'selected'
 ];
 // {dom:{selector}} o {const:'x'} → {source:'dom',selector} o {source:'const',value:'x'}. Sin fuente conocida, null.
 function withSource(r) {
@@ -30,7 +48,7 @@ export function normParams(params) {
     let r = withSource(v);
     if (!r || !SOURCES.includes(r.source)) continue;
     if (r.source === 'array') r = { ...r, of: (Array.isArray(r.of) ? r.of : [r.of]).filter(Boolean).map(normParams) };
-    if (r.source === 'rows') r = { ...r, of: normParams(Array.isArray(r.of) ? Object.assign({}, ...r.of) : r.of) };   // una receta por fila
+    if (r.source === 'rows') r = { ...r, of: normParams(Array.isArray(r.of) ? Object.assign({}, ...r.of) : r.of) }; // una receta por fila
     if (r.or) r = withAlternatives(r);
     out[k] = r;
   }
@@ -38,13 +56,15 @@ export function normParams(params) {
 }
 
 // Eventos con items[] (esquema GA4): si la IA deja campos de item sueltos o parte un item en varios, se reordena.
-const ITEM_EVENTS = Object.entries(STD_EVENTS).filter(([, e]) => e.params.includes('items')).map(([k]) => k);
+const ITEM_EVENTS = Object.entries(STD_EVENTS)
+  .filter(([, e]) => e.params.includes('items'))
+  .map(([k]) => k);
 const onlyItemFields = o => Object.keys(o).every(k => ITEM_FIELDS.includes(k));
 function shapeItems(event, p) {
   if (!ITEM_EVENTS.includes(event)) return p;
   const out = { ...p };
   if (out.items && out.items.source === 'array' && out.items.of.length > 1 && out.items.of.every(onlyItemFields))
-    out.items = { ...out.items, of: [Object.assign({}, ...out.items.of)] };          // [{item_name},{price}] → [{item_name, price}]
+    out.items = { ...out.items, of: [Object.assign({}, ...out.items.of)] }; // [{item_name},{price}] → [{item_name, price}]
   const loose = Object.keys(out).filter(k => ITEM_FIELDS.includes(k) && k !== 'coupon');
   if (!out.items && loose.length) {
     out.items = { source: 'array', of: [Object.fromEntries(loose.map(k => [k, out[k]]))] };
@@ -54,7 +74,11 @@ function shapeItems(event, p) {
 }
 
 // ---- Validación de recetas ----
-const REQ = Object.fromEntries(Object.entries(STD_EVENTS).filter(([, e]) => e.req?.length).map(([k, e]) => [k, e.req]));   // obligatorios GA4
+const REQ = Object.fromEntries(
+  Object.entries(STD_EVENTS)
+    .filter(([, e]) => e.req?.length)
+    .map(([k, e]) => [k, e.req])
+); // obligatorios GA4
 // Rutas posicionales largas o clases con hash.
 const BADSEL = /nth-(of-type|child)|(\s*>\s*\S+){3,}|__[a-z0-9]{4,}\b|\bcss-[a-z0-9]+|\bsc-[a-z]/i;
 const fragile = v => v?.source === 'dom' && BADSEL.test(v.selector || '');
@@ -71,11 +95,16 @@ function walkParams(p, fn) {
   }
 }
 function itemObjs(items) {
-  return !items ? [] : items.source === 'rows' ? [items.of || {}] : items.source === 'array' ? (items.of || []) : [];
+  return !items ? [] : items.source === 'rows' ? [items.of || {}] : items.source === 'array' ? items.of || [] : [];
 }
 
 // Textos que vio la IA (bloque, filas, página, resultado): sirven para detectar valores "fijos" que en realidad son dinámicos.
-const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const norm = s =>
+  String(s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
 function seenTexts(ctx, out) {
   const t = [ctx?.text, ctx?.heading, ctx?.title, ctx?.choice, ctx?.media];
   (ctx?.item?.texts || []).forEach(x => t.push(x.t));
@@ -83,7 +112,10 @@ function seenTexts(ctx, out) {
   (ctx?.rows?.sample || []).flat().forEach(x => t.push(x.t));
   (ctx?.neighbors || []).forEach(x => t.push(x.text));
   (Array.isArray(out) ? out : [out]).forEach(o => (o?.added || []).forEach(x => t.push(x.text)));
-  return t.filter(Boolean).map(norm).filter(x => x.length >= 2);
+  return t
+    .filter(Boolean)
+    .map(norm)
+    .filter(x => x.length >= 2);
 }
 // ¿El parámetro fija un valor dinámico? (const que aparece en pantalla, o un patrón cuyo grupo capturado —o el patrón entero
 // si no tiene grupo— es literalmente un texto visible: "(Mat Pro 6 mm)", "1203", "(Reformer|Mat|Privada)").
@@ -92,14 +124,20 @@ function hardcoded(v, seen) {
   const hit = n => n.length >= 2 && seen.some(s => s === n || (n.length >= 4 && s.includes(n)));
   if (v?.source === 'const') return hit(norm(v.value));
   if (v?.pattern && /^(page|item|path|url)$/.test(v.source)) {
-    const g = String(v.pattern).match(/\((?!\?)([^()]*)\)/), target = g ? g[1] : String(v.pattern);
-    const parts = target.replace(/\\[sdwbSDWB]|[\^$.*+?{}[\]]|\\./g, ' ').split('|').map(x => norm(x)).filter(x => x.length >= 3);
+    const g = String(v.pattern).match(/\((?!\?)([^()]*)\)/),
+      target = g ? g[1] : String(v.pattern);
+    const parts = target
+      .replace(/\\[sdwbSDWB]|[\^$.*+?{}[\]]|\\./g, ' ')
+      .split('|')
+      .map(x => norm(x))
+      .filter(x => x.length >= 3);
     return parts.some(hit);
   }
   return false;
 }
 const nameOK = t => {
-  const l = (String(t).match(/[a-zà-ÿ]/gi) || []).length, d = (String(t).match(/[0-9]/g) || []).length;
+  const l = (String(t).match(/[a-zà-ÿ]/gi) || []).length,
+    d = (String(t).match(/[0-9]/g) || []).length;
   return l >= 3 && l > d;
 };
 
@@ -110,9 +148,11 @@ function hardcodedProblems(p, seen) {
   const out = [];
   walkParams(p, (k, v) => {
     if (k === 'currency' || !hardcoded(v, seen)) return;
-    out.push(`param "${k}" hard-codes a value visible on the page (${JSON.stringify(v.value ?? v.pattern)}), which changes between ` +
-      'products/clicks/orders; read it generically at event time (a pattern that captures ANY value, ' +
-      'item/rows/element/url_param/path/memory) instead');
+    out.push(
+      `param "${k}" hard-codes a value visible on the page (${JSON.stringify(v.value ?? v.pattern)}), which changes between ` +
+        'products/clicks/orders; read it generically at event time (a pattern that captures ANY value, ' +
+        'item/rows/element/url_param/path/memory) instead'
+    );
   });
   return out;
 }
@@ -121,29 +161,33 @@ function dryRunProblems(p, ctx) {
   const out = [];
   walkParams(p, (k, v) => {
     if (!v || !['item', 'page'].includes(v.source)) return;
-    const texts = v.source === 'item' ? (ctx?.item?.texts || []).filter(x => v.self || !x.self) : (ctx?.view || []);
+    const texts = v.source === 'item' ? (ctx?.item?.texts || []).filter(x => v.self || !x.self) : ctx?.view || [];
     const pool = texts.map(x => ({ t: x.t, fs: x.fs || 0, fw: x.fw || 400 }));
     if (!pool.length) return;
     let res;
     if (v.pick === 'prominent') res = pool.slice().sort((a, b) => b.fs - a.fs || b.fw - a.fw)[v.n || 0]?.t;
     else if (v.pick === 'index') res = pool[v.n || 0]?.t;
     else if (v.pick === 'number') res = pool.filter(x => /\d/.test(x.t))[v.n || 0]?.t;
-    else return;   // los patrones se prueban en el navegador
+    else return; // los patrones se prueban en el navegador
     const nameLike = /(^|_)(name|title|id|brand|category|variant)$/.test(k);
     const numLike = /(^|_)(value|price|quantity|amount|count|qty)$/.test(k);
     if (res == null) out.push(`param "${k}": ${v.pick}${v.n ? ' n=' + v.n : ''} finds nothing in the captured texts`);
     else if (nameLike && !nameOK(res))
-      out.push(`param "${k}" would read "${res}" (no letters) — pick the text that is actually the name (check fs/fw and order in the texts)`);
+      out.push(
+        `param "${k}" would read "${res}" (no letters) — pick the text that is actually the name (check fs/fw and order in the texts)`
+      );
     else if (numLike && !/\d/.test(res)) out.push(`param "${k}" would read "${res}" (no digits) — pick the text with the number`);
   });
   return out;
 }
 // Catálogo: parámetros permitidos para el evento y valores permitidos de los parámetros propios.
 function catalogProblems(event, p, cat) {
-  const out = [], ce = cat?.events?.[event];
+  const out = [],
+    ce = cat?.events?.[event];
   if (!ce) return out;
   for (const [k, v] of Object.entries(p)) {
-    if (!ce.params.includes(k)) out.push(`param "${k}" is not in the catalog for ${event}; allowed params: ${ce.params.join(', ') || '(none)'}`);
+    if (!ce.params.includes(k))
+      out.push(`param "${k}" is not in the catalog for ${event}; allowed params: ${ce.params.join(', ') || '(none)'}`);
     const vals = cat.params[k]?.values;
     if (vals && v?.source === 'const' && !vals.includes(String(v.value))) out.push(`param "${k}" must be one of: ${vals.join(', ')}`);
   }
@@ -151,14 +195,17 @@ function catalogProblems(event, p, cat) {
 }
 // Almacenamiento/cookies: último recurso (exigen aprobación manual). Si el valor existe en memoria del embudo o en la página, se usa eso.
 function storageProblems(p, known) {
-  const out = [], memParams = new Set((known || []).flatMap(k => k.params));
+  const out = [],
+    memParams = new Set((known || []).flatMap(k => k.params));
   walkParams(p, (k, v) => {
     if (!['storage', 'cookie'].includes(v?.source)) return;
     if (/\d{3,}/.test(v.key || v.name || ''))
       out.push(`param "${k}" reads storage key "${v.key || v.name}", which contains an id of ONE visit; never hard-code ids in keys`);
     else if (memParams.has(k))
-      out.push(`param "${k}" is already captured by an earlier event (input.site_events): read it with {"source":"memory","param":"${k}"} ` +
-        'instead of storage (storage needs manual approval)');
+      out.push(
+        `param "${k}" is already captured by an earlier event (input.site_events): read it with {"source":"memory","param":"${k}"} ` +
+          'instead of storage (storage needs manual approval)'
+      );
   });
   return out;
 }
@@ -167,11 +214,15 @@ function rowsProblems(event, p, ctx) {
   const out = [];
   for (const [k, v] of Object.entries(p)) {
     if (v?.source === 'rows' && k !== 'items')
-      out.push(`param "${k}" uses rows (a list of ALL rows) for a single value; read the chosen value instead (element, item, page, ` +
-        'or memory of an earlier event such as select_* — see input.site_events)');
+      out.push(
+        `param "${k}" uses rows (a list of ALL rows) for a single value; read the chosen value instead (element, item, page, ` +
+          'or memory of an earlier event such as select_* — see input.site_events)'
+      );
   }
   if (ctx?.rows && REQ[event] && p.items?.source === 'array' && JSON.stringify(p.items).includes('"page"'))
-    out.push('the page has repeated rows (element.rows): build items with {"source":"rows","of":{...}} so every line is captured, not a fixed array');
+    out.push(
+      'the page has repeated rows (element.rows): build items with {"source":"rows","of":{...}} so every line is captured, not a fixed array'
+    );
   return out;
 }
 function selectorProblems(p) {
@@ -195,13 +246,16 @@ function requiredProblems(event, p) {
   const out = [];
   for (const f of REQ[event] || []) {
     if (fromMemory(event, f) || f in p || (f === 'items' && ITEM_FIELDS.some(k => k in p))) continue;
-    out.push(`${event} requires "${f}" (GA4); read it from the page (item/page/rows), the URL or memory — if it truly cannot be read, answer "ignore"`);
+    out.push(
+      `${event} requires "${f}" (GA4); read it from the page (item/page/rows), the URL or memory — if it truly cannot be read, answer "ignore"`
+    );
   }
   return out;
 }
 // r: respuesta de la IA; ctx y out0: lo que se le envió; known: eventos que el sitio ya tiene; cat: catálogo efectivo.
 export function problems(r, ctx, out0, { known, cat } = {}) {
-  const p = normParams(r.params), seen = seenTexts(ctx, out0);
+  const p = normParams(r.params),
+    seen = seenTexts(ctx, out0);
   return [
     ...hardcodedProblems(p, seen),
     ...dryRunProblems(p, ctx),
@@ -223,9 +277,11 @@ function fixPick(k, v, pool) {
   const list = pool.filter(x => v.self || !x.self);
   const ordered = v.pick === 'prominent' ? list.slice().sort(prom) : v.pick === 'number' ? list.filter(x => /\d/.test(x.t)) : list;
   const cur = ordered[v.n || 0]?.t;
-  const nameLike = /(^|_)(name|title|brand|category|variant)$/.test(k), numLike = /(^|_)(value|price|amount)$/.test(k);
+  const nameLike = /(^|_)(name|title|brand|category|variant)$/.test(k),
+    numLike = /(^|_)(value|price|amount)$/.test(k);
   const best = test => {
-    const s = list.slice().sort(prom), i = s.findIndex(x => test(x.t));
+    const s = list.slice().sort(prom),
+      i = s.findIndex(x => test(x.t));
     return i < 0 ? v : { ...v, pick: 'prominent', n: i };
   };
   if (nameLike && (cur == null || !nameOK(cur))) return best(nameOK);
@@ -233,8 +289,11 @@ function fixPick(k, v, pool) {
   return v;
 }
 function fixParams(p, ctx) {
-  const itemPool = ctx?.item?.texts || [], pagePool = ctx?.view || [], rowPool = (ctx?.rows?.sample || [])[0] || [];
-  const one = (k, v, inRow) => v?.source === 'item' ? fixPick(k, v, inRow ? rowPool : itemPool) : v?.source === 'page' ? fixPick(k, v, pagePool) : v;
+  const itemPool = ctx?.item?.texts || [],
+    pagePool = ctx?.view || [],
+    rowPool = (ctx?.rows?.sample || [])[0] || [];
+  const one = (k, v, inRow) =>
+    v?.source === 'item' ? fixPick(k, v, inRow ? rowPool : itemPool) : v?.source === 'page' ? fixPick(k, v, pagePool) : v;
   const each = (o, inRow) => Object.fromEntries(Object.entries(o).map(([a, b]) => [a, one(a, b, inRow)]));
   const out = {};
   for (const [k, v] of Object.entries(p || {})) {
@@ -248,11 +307,12 @@ function fixParams(p, ctx) {
 function cleanParams(p, currency, seen = []) {
   const out = { ...p };
   for (const [k, v] of Object.entries(out)) if (fragile(v)) delete out[k];
-  for (const [k, v] of Object.entries(out)) if (v?.source === 'rows' && k !== 'items') delete out[k];   // una lista entera no es un valor
+  for (const [k, v] of Object.entries(out)) if (v?.source === 'rows' && k !== 'items') delete out[k]; // una lista entera no es un valor
   // Si tras el reintento sigue fijando un valor dinámico, se quita: mejor sin el dato que con uno falso para el resto de casos.
   for (const [k, v] of Object.entries(out)) if (k !== 'currency' && hardcoded(v, seen)) delete out[k];
   if (out.items) {
-    const fix = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => ITEM_FIELDS.includes(k) && !fragile(v) && !hardcoded(v, seen)));
+    const fix = o =>
+      Object.fromEntries(Object.entries(o).filter(([k, v]) => ITEM_FIELDS.includes(k) && !fragile(v) && !hardcoded(v, seen)));
     if (out.items.source === 'rows') out.items = { ...out.items, of: fix(out.items.of || {}) };
     if (out.items.source === 'array') out.items = { ...out.items, of: (out.items.of || []).map(fix).filter(o => Object.keys(o).length) };
     if (!itemObjs(out.items).some(o => Object.keys(o).length)) delete out.items;
