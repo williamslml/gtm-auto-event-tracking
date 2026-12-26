@@ -311,3 +311,44 @@ describe('tamaño del cuerpo en /collect y /report', () => {
     assert.ok(await x.w.one("select 1 from ai_state where k='report:peso:rep1'"));
   });
 });
+describe('filas dañadas en la base', () => {
+  const x = make();
+  const bad = '{mal';
+  test('una receta con la confirmación dañada no deja sin recetas al sitio', async () => {
+    const { w } = x;
+    await w.approved('bien', button('Bien'), { event: 'share' }, { site: 'roto' });
+    const id = await w.approved('mal', button('Mal'), { event: 'purchase', confirm: { from: true } }, { site: 'roto' });
+    await w.db.prepare('update recipes set confirm=? where id=?').bind(bad, id).run();
+    await w.kv.delete('r:roto');
+    const r = await w.fetch('/recipes?site=roto');
+    assert.equal(r.status, 200);
+    assert.deepEqual(Object.keys((await r.json()).recipes), ['bien']);
+  });
+  test('la salud, las alertas y el estado del sitio responden aunque haya valores dañados', async () => {
+    const { w } = x;
+    await w.db.batch([
+      w.db.prepare("update elements set paths=? where site='roto' and fp='bien'").bind(bad),
+      w.db.prepare("update recipes set params=? where id=(select recipe_id from elements where site='roto' and fp='mal')").bind(bad),
+      ...['seen', 'origins', 'dl'].map(k => w.db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind(k + ':roto', bad))
+    ]);
+    await w.api('config', { method: 'PUT', site: 'roto', body: { pages: [{ pattern: '/*', watch: true }] } });
+    for (const p of ['alerts', 'health_events', 'health']) assert.equal((await w.api(p, { site: 'roto' })).status, 200, p);
+    const h = (await w.api('health', { site: 'roto' })).body;
+    assert.deepEqual(h.origins, []); assert.deepEqual(h.site_events, []);
+  });
+  test('elegir la alternativa de una revisión dañada no falla: se queda la receta actual', async () => {
+    const { w } = x;
+    const id = await w.approved('duda', button('Duda'), { event: 'share' }, { site: 'roto' });
+    await w.db.prepare('update recipes set review=? where id=?').bind(bad, id).run();
+    assert.equal((await w.api('review', { method: 'POST', site: 'roto', body: { fp: 'duda', use: 'alternative' } })).status, 200);
+    const r = await w.one('select event, review from recipes where id=?', id);
+    assert.equal(r.event, 'share'); assert.equal(r.review, null);
+  });
+  test('un sitio con la configuración dañada usa la configuración por defecto', async () => {
+    const { w } = x;
+    await w.collect({ site: 'sincfg', items: [{ fp: 'a', ctx: button('A') }] });
+    await w.db.prepare("update sites set config=? where id='sincfg'").bind(bad).run();
+    const r = await w.api('config', { site: 'sincfg' });
+    assert.equal(r.status, 200); assert.equal(r.body.source, 'argoz');
+  });
+});

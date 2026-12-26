@@ -29,7 +29,8 @@ async function getSite(env, id, create = true) {
   const get = () => env.DB.prepare('select * from sites where id=?').bind(id).first();
   let r = await get();
   if (!r && create && SITE.test(id)) { await env.DB.prepare('insert into sites(id,name,config) values(?,?,?) on conflict(id) do nothing').bind(id, id, JSON.stringify(DEF)).run(); r = await get(); }
-  return r && { id, config: { ...structuredClone(DEF), ...JSON.parse(r.config) } };
+  const saved = readJson(r?.config);   // una configuración dañada no deja al sitio sin responder: valen los valores por defecto
+  return r && { id, config: { ...structuredClone(DEF), ...(isObj(saved) ? saved : {}) } };
 }
 // Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
 const strs = x => Array.isArray(x) && x.every(y => typeof y === 'string'), bool = x => typeof x === 'boolean', text = x => typeof x === 'string' && x.length <= 40, whole = x => Number.isInteger(x) && x >= 0;
@@ -62,8 +63,9 @@ async function recipesPayload(env, site, preview = false) {
   const rows = (await env.DB.prepare(`select e.fp,e.count,e.status,e.kind ekind,json_extract(e.ctx,'$.path') path,r.event,r.kind,r.params,r.confirm from elements e join recipes r on r.id=e.recipe_id where e.site=? and (e.status in ('approved','healed')${preview ? " or (e.status='proposed' and r.sensitive=0)" : ''})`).bind(site.id).all()).results;
   const recipes = {}, saturated = [];
   for (const r of rows) {
-    if (!isObj(readJson(r.params))) continue;   // una receta dañada no deja sin recetas al sitio
-    recipes[r.fp] = { event: r.event, out: outName(cfg, r.event), kind: r.kind, params: JSON.parse(r.params), ...(r.confirm ? { confirm: JSON.parse(r.confirm) } : {}), ...(r.status === 'proposed' ? { preview: 1 } : {}), path: r.path, ...(['route', 'list', 'scroll', 'video', 'change'].includes(r.ekind) ? {} : { act: 1 }) };
+    const params = readJson(r.params), confirm = r.confirm ? readJson(r.confirm) : null;
+    if (!isObj(params) || (r.confirm && !isObj(confirm))) continue;   // una receta dañada no deja sin recetas al sitio (ni se envía sin su confirmación)
+    recipes[r.fp] = { event: r.event, out: outName(cfg, r.event), kind: r.kind, params, ...(confirm ? { confirm } : {}), ...(r.status === 'proposed' ? { preview: 1 } : {}), path: r.path, ...(['route', 'list', 'scroll', 'video', 'change'].includes(r.ekind) ? {} : { act: 1 }) };
     if (r.status !== 'proposed' && r.count >= cfg.saturation_samples) saturated.push(r.fp);
   }
   // Tipo de página de cada ruta conocida (parámetro section): huella de ruta → home, listado, producto…
@@ -249,7 +251,8 @@ async function api(req, env, url) {
     const el = FP.test(body.fp || '') && await db.prepare('select recipe_id, status from elements where site=? and fp=?').bind(siteId, body.fp).first();
     if (!el?.recipe_id) return J({ error: 'huella inválida' }, 400);
     const r = await db.prepare('select review from recipes where id=?').bind(el.recipe_id).first();
-    if (body.use === 'alternative' && r?.review) { const a = JSON.parse(r.review); const ps = JSON.stringify(a.params || {}), id = ['approved', 'healed'].includes(el.status) ? await ownRecipe(db, siteId, body.fp, el.recipe_id) : el.recipe_id; await db.prepare('update recipes set event=?, params=?, sensitive=?, review=null where id=?').bind(a.event, ps, SENS.test(ps) ? 1 : 0, id).run(); }
+    const a = readJson(r?.review);
+    if (body.use === 'alternative' && isObj(a)) { const ps = JSON.stringify(a.params || {}), id = ['approved', 'healed'].includes(el.status) ? await ownRecipe(db, siteId, body.fp, el.recipe_id) : el.recipe_id; await db.prepare('update recipes set event=?, params=?, sensitive=?, review=null where id=?').bind(a.event, ps, SENS.test(ps) ? 1 : 0, id).run(); }
     else await db.prepare('update recipes set review=null where id=?').bind(el.recipe_id).run();
     await logc(body.fp, 'duda resuelta', body.use === 'alternative' ? 'alternativa' : 'actual');
     await bust(); return J({ ok: 1 });
@@ -293,7 +296,7 @@ async function api(req, env, url) {
   if (p === '/api/alerts') { // vigila solo eventos en páginas marcadas "watch": ayer < 20 % de la media de los 7 días previos
     const rules = site.config.pages || [], day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), out = [];
     const els = (await db.prepare("select e.fp,e.paths,r.event from elements e join recipes r on r.id=e.recipe_id where e.site=? and e.status in ('approved','healed')").bind(siteId).all()).results
-      .filter(e => anyPath(rules, JSON.parse(e.paths || '[]'), 'watch'));
+      .filter(e => anyPath(rules, arr(readJson(e.paths)), 'watch'));
     const st = (await db.prepare('select fp,day,fires+coalesce(covered,0) fires,unresolved from stats where site=? and day>=? and day<=?').bind(siteId, day(8), day(1)).all()).results;
     for (const e of els) {
       const rows = st.filter(s => s.fp === e.fp), y = rows.find(s => s.day === day(1)), prev = rows.filter(s => s.day < day(1)), avg = prev.reduce((a, s) => a + s.fires, 0) / 7;
@@ -306,7 +309,7 @@ async function api(req, env, url) {
     const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
     const st = Object.fromEntries((await db.prepare('select fp, sum(fires+coalesce(covered,0)) f, sum(unresolved) u from stats where site=? and day>=? group by fp').bind(siteId, since).all()).results.map(r => [r.fp, r]));
     const els = (await db.prepare("select e.fp, e.kind, e.last_present, e.misses, e.present_ever, e.alias_of, json_extract(e.ctx,'$.path') path, r.event, r.params from elements e left join recipes r on r.id=e.recipe_id where e.site=? and e.status in ('approved','healed')").bind(siteId).all()).results;
-    const out = {}, gk = e => e.event + '|' + Object.keys(JSON.parse(e.params || '{}')).sort().join(',');
+    const out = {}, gk = e => e.event + '|' + Object.keys(readJson(e.params, {})).sort().join(',');
     // Test A/B o personalización: otra ubicación del mismo evento (mismo nombre y parámetros) en la misma página sigue presente.
     const replaced = e => els.some(x => x !== e && gk(x) === gk(e) && x.path === e.path && x.last_present && (!e.last_present || x.last_present > e.last_present));
     for (const e of els) {
@@ -333,14 +336,14 @@ async function api(req, env, url) {
   if (p === '/api/health') {
     const c = (await db.prepare('select status,count(*) n from elements where site=? group by status').bind(siteId).all()).results;
     const cg = await chatgpt.status(env).catch(() => ({}));
-    const seen = JSON.parse((await db.prepare('select v from ai_state where k=?').bind('seen:' + siteId).first())?.v || 'null');
+    const seen = readJson((await db.prepare('select v from ai_state where k=?').bind('seen:' + siteId).first())?.v);
     const last = (await db.prepare('select max(last_seen) t from elements where site=?').bind(siteId).first())?.t || null;
     let install = { last: Math.max(last || 0, seen?.t || 0) || null, origin: seen?.origin || null };
-    const origins = Object.entries(JSON.parse((await db.prepare('select v from ai_state where k=?').bind('origins:' + siteId).first())?.v || '{}')).map(([o, v]) => ({ origin: o, last: typeof v === 'object' ? v.t : v, n: typeof v === 'object' ? v.n : 1 }));
+    const origins = Object.entries(readJson((await db.prepare('select v from ai_state where k=?').bind('origins:' + siteId).first())?.v, {})).map(([o, v]) => ({ origin: o, last: typeof v === 'object' ? v.t : v, n: typeof v === 'object' ? v.n : 1 }));
     // Dominio para "Ver en el sitio": el que más señales envía y no es de pruebas.
     const main = origins.filter(o => !(site.config.test_origins || []).includes(o.origin)).sort((a, b) => b.n - a.n)[0];
     if (main) install.origin = main.origin;
-    const site_events = JSON.parse((await db.prepare('select v from ai_state where k=?').bind('dl:' + siteId).first())?.v || '[]').map(x => typeof x === 'string' ? { n: x, k: null } : x);
+    const site_events = arr(readJson((await db.prepare('select v from ai_state where k=?').bind('dl:' + siteId).first())?.v)).map(x => typeof x === 'string' ? { n: x, k: null } : x);
     return J({ install, origins, site_events, elements: c, error: (await db.prepare("select v from ai_state where k='error'").first())?.v || null,
       ai: cg.connected ? 'chatgpt' + (cg.email ? ' (' + cg.email + ')' : '') : env.LLM_KEY ? 'llm' : env.AI_MOCK ? 'mock (solo pruebas)' : 'sin proveedor' });
   }
