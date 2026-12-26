@@ -20,6 +20,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Valores: los textos con varios números ("3 x $10.000") dan el precio correcto, los identificadores largos no se confunden con teléfonos y las cookies con `=` se leen completas.
 - Conversiones: se confirman aunque la petición lleve un id, un doble clic cuenta una vez y las vistas no se repiten si la URL no cambia.
 - Contenido que se pinta tarde, listados tardíos, formularios dentro de Shadow DOM y páginas abiertas antes de aceptar el consentimiento también se miden.
+- La clave de administración y el permiso de captura se comparan en tiempo constante.
 - Un valor dañado en la base (una receta, la configuración de un sitio o un dato interno) ya no hace fallar `/recipes` ni el dashboard: esa fila se ignora.
 - Un cuerpo enorme enviado sin `content-length` a `/collect`, `/report` o `/capture` ya no se guarda en memoria antes de descartarse.
 - Envíos de más de 64 KB o con la red caída: se dividen y se reintentan.
