@@ -18,9 +18,16 @@ export async function pass(w, req, res, body) {
     'content-type': req.headers['content-type'] || 'text/plain',
     'x-admin-token': req.headers['x-admin-token'] || ''
   };
-  const r = await w.fetch(req.url, { method: req.method, headers, body: req.method === 'GET' ? undefined : body });
-  res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain' });
-  res.end(Buffer.from(await r.arrayBuffer()));
+  try {
+    const r = await w.fetch(req.url, { method: req.method, headers, body: req.method === 'GET' ? undefined : body });
+    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain' });
+    res.end(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    // La página envía su último paquete al cerrarse, cuando el Worker de la prueba ya se detuvo: se responde sin él.
+    // Un fallo a mitad de prueba no pasa inadvertido: faltaría el dato que la prueba comprueba después.
+    if (!res.headersSent) res.writeHead(502);
+    res.end();
+  }
 }
 
 // Sirve public/ como los assets del Worker: /dashboard es dashboard.html y el resto, el archivo con ese nombre.
