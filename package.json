@@ -13,7 +13,7 @@
     "access": "node scripts/access.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "lint": "eslint . && prettier --check .",
-    "typecheck": "wrangler types --include-env=false .wrangler/types/runtime.d.ts && tsc -p . && tsc -p src/site",
+    "typecheck": "node -e \"fs.mkdirSync('.wrangler/types',{recursive:true})\" && wrangler types --include-env=false .wrangler/types/runtime.d.ts && tsc -p . && tsc -p src/site",
     "format": "prettier --write .",
     "deploy:test": "wrangler deploy -c wrangler.test.toml"
   },
