@@ -7,7 +7,7 @@ import { dashboard, demo } from './helpers/dashboard.js';
 import { button, route, worker } from './helpers/worker.js';
 
 after(close);
-const toast = pg => pg.locator('#toast.on');
+const toast = (pg, hasText) => pg.locator('#toast.on', { hasText });
 const menu = (pg, name) => pg.locator('#nav').getByRole('button', { name }).click();
 const item = (pg, name) => pg.locator('.it', { hasText: name });
 const press = (pg, name, scope = '#det') => pg.locator(scope).getByRole('button', { name, exact: true }).first().click();
@@ -76,11 +76,13 @@ describe('el dashboard contra el Worker', () => {
 
   test('una respuesta que llega tarde no se pinta sobre otro sitio ni sobre otra vista', async () => {
     await dashboard(w, async pg => {
-      const free = await hold(pg, r => r.method() === 'GET' && /elements\?site=otro/.test(r.url()));
+      const old = r => /elements\?site=otro/.test(r.url()),
+        free = await hold(pg, r => r.method() === 'GET' && old(r));
+      // Llega tarde o, como ya no hace falta, el dashboard la cancela.
+      const late = Promise.race([pg.waitForResponse(old), pg.waitForEvent('requestfailed', old)]);
       await pg.selectOption('#siteSel', 'otro');
       await pg.selectOption('#siteSel', 'demo');
       await item(pg, 'evento_uno').waitFor();
-      const late = pg.waitForResponse(r => /elements\?site=otro/.test(r.url()));
       free();
       await late;
       await pg.waitForTimeout(100); // demostrar que no se pinta
@@ -112,6 +114,9 @@ describe('el dashboard contra el Worker', () => {
             assert.doesNotMatch(text, /aprobado|descartado|guardad|activad/i, why);
             assert.ok(red, why);
           };
+          // El aviso sale antes de que se vuelva a pintar: se espera a que el interruptor quede como estaba (si no vuelve, falla).
+          const back = (sel, was) =>
+            pg.waitForFunction(([s, on]) => document.querySelector(s)?.checked === on, [sel, was], { timeout: 3000 });
           await broken(pg, 'status', status);
           await item(pg, 'evento_uno').click();
           await press(pg, 'Aprobar');
@@ -122,7 +127,7 @@ describe('el dashboard contra el Worker', () => {
           await pg.locator('#toast:not(.on)').waitFor({ state: 'attached' });
           await pg.locator('#content label.sw').first().click();
           await good('páginas');
-          assert.equal(await pg.locator('#content input[type=checkbox]').first().isChecked(), true);
+          await back('#content input[type=checkbox]', true);
           await menu(pg, 'Ajustes');
           await broken(pg, 'config', status);
           for (const id of ['#cstrict', '#auto']) {
@@ -130,7 +135,7 @@ describe('el dashboard contra el Worker', () => {
             const was = await pg.isChecked(id);
             await pg.locator(`label.sw:has(${id})`).click();
             await good(id);
-            assert.equal(await pg.isChecked(id), was, id);
+            await back(id, was);
           }
         },
         FAILS
@@ -344,7 +349,7 @@ test('en el CSV, un valor que una hoja de cálculo leería como fórmula sale co
     await w.approved('f1', button('x'), {
       event: 'formula',
       params: Object.fromEntries(
-        ['=1+1', '+1', '-1+1', '@SUM(A1)', '\t=1', '-5', 'normal'].map((value, i) => ['p' + i, { source: 'const', value }])
+        ['=1+1', '+1', '-1+1', '@SUM(A1)', '\t=1', '-5', 'normal', 'x;=1+1;'].map((value, i) => ['p' + i, { source: 'const', value }])
       )
     });
     await dashboard(w, async pg => {
@@ -356,9 +361,86 @@ test('en el CSV, un valor que una hoja de cálculo leería como fórmula sale co
         .split('\n')
         .filter(l => /^"formula","p\d/.test(l))
         .map(l => l.split('","')[2]);
-      assert.deepEqual(values, ["'=1+1", "'+1", "'-1+1", "'@SUM(A1)", "'\t=1", '-5', 'normal']);
+      assert.deepEqual(values, ["'=1+1", "'+1", "'-1+1", "'@SUM(A1)", "'\t=1", '-5', 'normal', "x;'=1+1;"]);
     });
   } finally {
     await w.stop();
   }
+});
+
+test('si se crea una invitación y después falla la recarga, el enlace se muestra igual y solo se cierra con su botón', async () => {
+  const w = await worker();
+  try {
+    await dashboard(
+      w,
+      async pg => {
+        await menu(pg, 'Equipo');
+        await pg.getByRole('button', { name: 'Nuevo cliente' }).click();
+        await pg.getByLabel('Nombre del cliente').fill('Acme');
+        await pg.getByRole('button', { name: 'Guardar' }).click();
+        await pg.getByRole('button', { name: 'Renombrar: Acme' }).waitFor();
+        await pg.route('**/api/sites*', route => route.fulfill({ status: 500, json: { error: 'x' } }));
+        await pg.getByRole('button', { name: 'Invitar' }).click();
+        await pg.getByLabel('Nombre', { exact: true }).fill('Eva');
+        await pg.getByRole('checkbox', { name: /Acme/ }).check();
+        await pg.getByRole('button', { name: 'Crear invitación' }).click();
+        await pg.locator('#inviteLink', { hasText: 'http' }).waitFor();
+        await pg.keyboard.press('Escape');
+        await pg.mouse.click(5, 5);
+        assert.equal(await pg.locator('#inviteLink').count(), 1);
+        await pg.evaluate(() => {
+          navigator.clipboard.writeText = () => Promise.reject(new Error('x'));
+        });
+        await pg.getByRole('button', { name: 'Copiar' }).click();
+        await toast(pg, 'No se pudo copiar').waitFor();
+        await pg.getByRole('button', { name: 'Cerrar', exact: true }).click();
+        assert.equal(await pg.locator('.modal').count(), 0);
+      },
+      { allow: /500/ }
+    );
+    assert.equal((await w.all('select * from invites')).length, 1);
+  } finally {
+    await w.stop();
+  }
+});
+
+test('si la clave de IA no funciona, se sigue viendo al ir a otra vista y volver', async () => {
+  const w = await worker({
+    net: (url, body) => (body ? new Response('', { status: 402 }) : Response.json({ data: [{ id: 'claude-opus-5-6' }] }))
+  });
+  try {
+    await dashboard(
+      w,
+      async pg => {
+        await menu(pg, 'Ajustes');
+        await pg.locator('.ai-pick', { hasText: 'Claude' }).click();
+        await menu(pg, 'Páginas');
+        await menu(pg, 'Ajustes');
+        await pg.fill('#aiKey', 'sk-ant-secreta-123');
+        await pg.click('#aiGo');
+        const problem = pg.locator('#aiMsg', { hasText: 'Tu cuenta no tiene saldo' });
+        await problem.waitFor();
+        await menu(pg, 'Páginas');
+        await menu(pg, 'Ajustes');
+        await problem.waitFor();
+      },
+      { allow: /502/ }
+    );
+  } finally {
+    await w.stop();
+  }
+});
+
+test('una letra solo decide sobre un evento con el foco en la lista o en el detalle', async () => {
+  await demo(async pg => {
+    const pending = () => pg.locator('.ltabs button.on .cnt').textContent();
+    const before = await pending();
+    await pg.locator('#nav button').first().focus();
+    await pg.keyboard.press('d');
+    assert.equal(await pending(), before);
+    assert.equal(await toast(pg).count(), 0);
+    await pg.locator('.it.on').focus();
+    await pg.keyboard.press('d');
+    await toast(pg, 'Evento descartado').waitFor();
+  });
 });

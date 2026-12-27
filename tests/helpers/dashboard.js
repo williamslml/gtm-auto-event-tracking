@@ -36,6 +36,14 @@ export async function pass(w, req, res, body) {
   }
 }
 
+// Las cabeceras de public/_headers para el dashboard: las pruebas lo abren con la misma política de seguridad que en Cloudflare.
+const HEADERS = Object.fromEntries(
+  (await readFile(new URL('../../public/_headers', import.meta.url), 'utf8'))
+    .split(/\r?\n/)
+    .filter(line => /^ {2}\S/.test(line))
+    .map(line => [line.slice(0, line.indexOf(':')).trim(), line.slice(line.indexOf(':') + 1).trim()])
+);
+
 // Sirve public/ como los assets del Worker: /dashboard es dashboard.html y el resto, el archivo con ese nombre.
 // Las llamadas a /api/ van al Worker `w`; sin Worker (modo demo) no hay API.
 async function serve(w) {
@@ -48,9 +56,10 @@ async function serve(w) {
       return res.writeHead(404).end();
     }
     const name = path === '/dashboard' ? 'dashboard.html' : path.slice(1);
-    if (!/^[\w-]+\.(html|css|js|json|webmanifest|svg|png)$/.test(name)) return res.writeHead(404).end();
+    if (!/^(app\/)?[\w-]+\.(html|css|js|json|webmanifest|svg|png)$/.test(name)) return res.writeHead(404).end();
     try {
       const content = await readFile(new URL('../../public/' + name, import.meta.url));
+      if (path.startsWith('/dashboard')) for (const [k, v] of Object.entries(HEADERS)) res.setHeader(k, v);
       res.setHeader('content-type', TYPES[name.split('.').pop()]);
       res.end(content);
     } catch (e) {
@@ -134,18 +143,20 @@ export async function dashboard(w, f, options = {}) {
   return open(w, '/dashboard?site=demo', f, { init, ...options });
 }
 
-// El dashboard en modo demo (public/dashboard-demo.js y public/demo-data.json): sin Worker, sin base y sin IA.
+// El dashboard en modo demo (src/site/dashboard/api/demo.ts y public/demo-data.json): sin Worker, sin base y sin IA.
 // La hora queda fija para que las fechas y los "hace 2 min" no cambien entre ejecuciones.
 export const DEMO_TIME = new Date('2026-12-20T12:00:00Z');
 // `rest` es lo que sigue en la dirección ('&site=tienda-test', '#settings'); `viewport`, el tamaño de la ventana.
-export function demo(f, { rest = '', viewport } = {}) {
-  return open(null, '/dashboard?demo=1' + rest, f, { fixedTime: DEMO_TIME, viewport });
+export function demo(f, { rest = '', viewport, allow } = {}) {
+  // Con los datos ya en pantalla: sin esperarlos, lo primero que mira la prueba puede no estar todavía.
+  return open(null, '/dashboard?demo=1' + rest, f, { fixedTime: DEMO_TIME, viewport, allow, ready: '#content[aria-busy=false]' });
 }
 
-// Pulsa una vista del menú lateral y espera a que quede marcada.
+// Pulsa una vista del menú lateral y espera a que quede marcada y con los datos del sitio ya puestos.
 export async function go(pg, view) {
-  await pg.click(`#nav button[onclick="go('${view}')"]`);
-  await pg.waitForSelector(`#nav button.on[onclick="go('${view}')"]`);
+  await pg.click(`#nav button[data-view=${view}]`);
+  await pg.waitForSelector(`#nav button.on[data-view=${view}]`);
+  await pg.waitForSelector('#content[aria-busy=false]');
 }
 
 // El texto que ve una persona en la página, igual en los tres navegadores: los nodos de texto visibles, en orden,

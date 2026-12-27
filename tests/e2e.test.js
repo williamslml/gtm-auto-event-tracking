@@ -3,7 +3,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { site, close, page, evt } from './helpers/browser.js';
 import { worker, button } from './helpers/worker.js';
-import { dashboard, pass } from './helpers/dashboard.js';
+import { dashboard, pass, go as open } from './helpers/dashboard.js';
 
 after(close);
 const ms = (s, t) => s.page.waitForTimeout(t);
@@ -55,8 +55,9 @@ test('un clic nuevo se detecta, la IA lo propone, se aprueba y desde ahí llega 
     await s.page.click('#b');
     assert.deepEqual(await s.dl(), evt('button_click', { option: 'Ver planes', section: 'home', sub_section: 'contenido' }));
     await s.flush();
-    await ms(s, 300);
-    assert.equal((await w.one('select sum(fires) n from stats where fp=?', e.fp)).n, 1);
+    const fires = async () => (await w.one('select sum(fires) n from stats where fp=?', e.fp)).n;
+    await until(fires, 'el disparo guardado');
+    assert.equal(await fires(), 1);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.stop();
@@ -65,11 +66,6 @@ test('un clic nuevo se detecta, la IA lo propone, se aprueba y desde ahí llega 
 });
 
 // El dashboard real contra el Worker real: `dashboard()` está en helpers/dashboard.js.
-const open = async (pg, v) => {
-  await pg.click(`#nav button[onclick="go('${v}')"]`);
-  await pg.waitForTimeout(250);
-};
-
 test('datos maliciosos en /collect se muestran como texto en el dashboard, nunca se ejecutan', async () => {
   const x = `"><img src=x onerror="window.xss=1"><script>window.xss=1</script>'-(window.xss=1)-'`;
   const w = await worker({
@@ -100,7 +96,7 @@ test('datos maliciosos en /collect se muestran como texto en el dashboard, nunca
           assert.ok(n >= 2);
           for (let i = 0; i < n; i++) {
             await pg.locator('.it').nth(i).click();
-            await pg.waitForTimeout(80);
+            await pg.locator('.it').nth(i).and(pg.locator('.on')).waitFor();
           }
         }
         if (v === 'pages') assert.ok((await pg.textContent('#content')).includes('onerror'), 'el dato llegó al dashboard');
@@ -146,11 +142,11 @@ test('los ajustes de duplicados e iframes se guardan desde el dashboard; un domi
       await pg.selectOption('#dup', 'adopt');
       await until(async () => (await config(w)).duplicate_policy === 'adopt', 'duplicate_policy');
       await pg.fill('#frames', 'pagos');
-      await pg.click('button[onclick="saveFrames()"]');
+      await pg.click('.card:has(#frames) button');
       await pg.waitForTimeout(300);
       assert.equal((await w.api('config')).body.allowed_frame_origins, undefined);
       await pg.fill('#frames', 'https://pagos.test/ruta\nhttps://www.test');
-      await pg.click('button[onclick="saveFrames()"]');
+      await pg.click('.card:has(#frames) button');
       await until(async () => (await config(w)).allowed_frame_origins, 'allowed_frame_origins');
       const c = (await w.api('config')).body;
       assert.equal(c.duplicate_policy, 'adopt');

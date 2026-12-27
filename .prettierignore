@@ -6,9 +6,7 @@ docs/
 public/argoz.js
 public/dashboard.js
 public/dashboard.css
-public/access.js
-public/team.js
-public/webauthn.js
+public/app/
 *.json
 *.html
 *.md

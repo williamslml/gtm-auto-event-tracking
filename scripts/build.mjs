@@ -1,34 +1,70 @@
-// Genera lo que se sirve desde public/ minificando los fuentes legibles de src/site/.
-// webauthn.js es la librería del navegador para llaves de acceso (@simplewebauthn/browser), sin cambios.
+// Genera lo que se sirve desde public/ a partir de los fuentes legibles de src/site/.
 // Uso: npm run build. tests/build.test.js comprueba que lo versionado coincide con lo que sale de aquí.
-import { transform } from 'esbuild';
-import { readFile, writeFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { build as bundle, transform } from 'esbuild';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// Cada archivo servido, con su fuente. En los .js no se renombra nada global: el marcado del dashboard llama a sus funciones por nombre.
-export const TARGETS = ['argoz.js', 'dashboard.js', 'access.js', 'team.js', 'dashboard.css', 'webauthn.js'].map(name => ({
-  name,
-  from: name === 'webauthn.js' ? 'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js' : 'src/site/' + name,
-  output: new URL('../public/' + name, import.meta.url),
-  loader: name.endsWith('.css') ? 'css' : 'js'
-}));
+const ROOT = new URL('../', import.meta.url);
+const note = from => `Argoz · generado desde ${from} con npm run build: no editar`;
 
-const note = t => `Argoz · generado desde ${t.from} con npm run build: no editar`;
-// La librería conserva su licencia.
-const license = t => (t.name === 'webauthn.js' ? '// @simplewebauthn/browser · Copyright (c) 2020 Matthew Miller · Licencia MIT\n' : '');
-const header = t => (t.loader === 'css' ? `/* ${note(t)} */` : `// ${note(t)}`) + '\n' + license(t);
+const readable = path => fileURLToPath(new URL(path, ROOT));
+// Los estilos. Los saltos de línea se igualan para que el resultado no dependa de cómo Git haya descargado el fuente.
+async function styles() {
+  const from = 'src/site/dashboard.css',
+    source = (await readFile(new URL(from, ROOT), 'utf8')).replace(/\r\n/g, '\n');
+  const { code } = await transform(source, { minify: true, loader: 'css' });
+  return ['dashboard.css', `/* ${note(from)} */\n` + code];
+}
+// El script de los sitios: sus módulos en un solo archivo, sin dejar nada en la página y para los navegadores que ya admitía.
+async function script() {
+  const { outputFiles } = await bundle({
+    absWorkingDir: readable('./'),
+    entryPoints: ['src/site/argoz/main.ts'],
+    bundle: true,
+    format: 'iife',
+    minify: true,
+    write: false,
 
-// Los saltos de línea se igualan para que el resultado no dependa de cómo Git haya descargado el fuente.
-export async function build(target) {
-  const source = (await readFile(new URL('../' + target.from, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-  const { code } = await transform(source, { minify: true, loader: target.loader });
-  return header(target) + code;
+    target: 'es2016',
+    // Sin 'use strict', como siempre: lo que Argoz envuelve (fetch, pushState) recibe el mismo this que antes.
+    tsconfigRaw: { compilerOptions: { alwaysStrict: false, strict: false } },
+    banner: { js: '// ' + note('src/site/argoz/') }
+  });
+  return ['argoz.js', outputFiles[0].text];
+}
+// El dashboard: dashboard.js y, en app/, lo que solo se carga cuando hace falta (acceso, equipo, demo) y lo que comparten.
+// El nombre de esos archivos cambia con su contenido.
+async function dashboard() {
+  const { outputFiles } = await bundle({
+    absWorkingDir: readable('./'),
+    entryPoints: { dashboard: 'src/site/dashboard/main.tsx' },
+    outdir: 'public',
+    chunkNames: 'app/[name]-[hash]',
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    minify: true,
+    write: false,
+    jsx: 'automatic',
+    target: ['chrome111', 'edge111', 'firefox115', 'safari16.4'],
+    define: { 'process.env.NODE_ENV': '"production"' },
+    banner: { js: '// ' + note('src/site/dashboard/') }
+  });
+  const base = readable('public/');
+  return outputFiles.map(f => [f.path.slice(base.length).replaceAll('\\', '/'), f.text]);
 }
 
+// Todo lo generado: nombre dentro de public/ → contenido.
+export const build = async () => new Map([await script(), await styles(), ...(await dashboard())]);
+// Lo generado que hay ahora en public/app/.
+export const chunks = async () => (await readdir(new URL('public/app/', ROOT)).catch(() => [])).map(name => 'app/' + name);
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const target of TARGETS) {
-    const out = await build(target);
-    await writeFile(target.output, out);
-    console.log(`public/${target.name}: ${Buffer.byteLength(out)} bytes`);
+  const files = await build();
+  await mkdir(new URL('public/app/', ROOT), { recursive: true });
+  for (const name of await chunks()) if (!files.has(name)) await rm(new URL('public/' + name, ROOT)); // de una versión anterior
+  for (const [name, content] of files) {
+    await writeFile(new URL('public/' + name, ROOT), content);
+    console.log(`public/${name}: ${Buffer.byteLength(content)} bytes`);
   }
 }
