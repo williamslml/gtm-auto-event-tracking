@@ -1,40 +1,18 @@
 // Arranca el Worker real (src/index.js) en local, con D1 y KV en memoria. Las llamadas a la IA nunca salen: las responde `ai`.
 import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
-import { readFileSync } from 'node:fs';
+import { buildSync } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
-// Los módulos reales, sin empaquetar: el primero es la entrada.
-const MODULES = [
-  'src/index.js',
-  'src/ai.js',
-  'src/chatgpt.js',
-  'src/pages.js',
-  'src/schema.js',
-  'src/catalog.js',
-  'src/body.js',
-  'src/http.js',
-  'src/sites.js',
-  'src/collect.js',
-  'src/capture.js',
-  'src/api.js',
-  'src/prompt.js',
-  'src/llm.js',
-  'src/recipe.js',
-  'src/similarity.js',
-  'src/examples.js',
-  'src/templates.js',
-  'src/repair.js',
-  'src/conversion.js',
-  'src/store.js',
-  'src/seal.js',
-  'src/health.js',
-  'src/alerts.js',
-  'src/providers.js',
-  'src/aikey.js',
-  'schema.sql'
-].map(f => ({ type: f.endsWith('.sql') ? 'Text' : 'ESModule', path: join(root, f), contents: readFileSync(join(root, f), 'utf8') }));
+// El Worker real, empaquetado con sus dependencias como hace wrangler al desplegar.
+const { outputFiles } = buildSync({
+  entryPoints: [fileURLToPath(new URL('../../src/index.js', import.meta.url))],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  loader: { '.sql': 'text' },
+  conditions: ['workerd', 'worker', 'browser']
+});
+const script = outputFiles[0].text;
 export const TOKEN = 'clave-de-prueba';
 export const SITE = 'https://tienda.test';
 
@@ -46,18 +24,19 @@ export const llm = o => Response.json({ choices: [{ message: { content: typeof o
 // ai(input, n, req): lo que responde el proveedor. Un objeto es la respuesta del modelo; un Response se devuelve tal cual.
 // hook(mensaje, dirección): lo que responde el servicio de avisos (por defecto, 200). Los mensajes quedan en w.hooks.
 // net(url, petición, cuerpo): lo que responde un proveedor de IA con clave propia. Las peticiones quedan en w.net.
-export async function worker({ ai, hook, net, bindings = {}, setup } = {}) {
+export async function worker({ ai, hook, net, bindings = {}, ratelimits, setup } = {}) {
   const calls = [],
     hooks = [],
     seen = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
-      modules: MODULES,
-      modulesRoot: root,
+      modules: true,
+      script,
       compatibilityDate: '2026-12-01',
       d1Databases: ['DB'],
       kvNamespaces: ['CACHE'],
       bindings: { ADMIN_TOKEN: TOKEN, ...(ai ? { LLM_KEY: 'x', LLM_URL: 'https://ia.test/v1' } : {}), ...bindings },
+      ...(ratelimits ? { ratelimits } : {}),
       serviceBindings: { ASSETS: () => new Response('demo') },
       async outboundService(req) {
         const text = await req.text(),
@@ -96,7 +75,8 @@ export async function worker({ ai, hook, net, bindings = {}, setup } = {}) {
     async api(path, { method = 'GET', body, token = TOKEN, site = 'demo' } = {}) {
       const r = await w.fetch('/api/' + path + (path.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(site), {
         method,
-        headers: token ? { 'x-admin-token': token } : {},
+        // Con propietario la clave ya no vale: se usa la sesión que abrió dashboard().
+        headers: !token ? {} : w.session ? { 'cookie': w.session, 'sec-fetch-site': 'same-origin' } : { 'x-admin-token': token },
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
       });
       return { status: r.status, body: await r.json().catch(() => null) };

@@ -23,7 +23,9 @@ Para llevar una versión a un entorno (pruebas o producción).
 3. Desplegar en producción:
    - Si hay `wrangler.prod.toml`: `npm run deploy:prod`.
    - Si no: `npm run deploy`. **Los dos usan el nombre `argoz`**: en una cuenta que ya tiene producción, `npm run deploy` también la sobrescribe.
-4. La primera vez, guardar la clave del dashboard: `npx wrangler secret put ADMIN_TOKEN`. En el entorno de prueba, añadiendo `-c wrangler.test.toml` y con una clave distinta. Hasta entonces el dashboard responde `503` y no muestra nada.
+4. La primera vez, activar la instalación: `npm run access -- https://argoz.TU-SUBDOMINIO.workers.dev` (en el entorno de prueba, con su dirección y `-c wrangler.test.toml`; con un dominio propio, añadiendo `--dominio-propio`). Abre en el navegador un enlace de un solo uso, y quien lo abre queda como propietario. Hasta entonces el dashboard dice que falta activarlo. Conviene decidir antes la dirección definitiva: las llaves de acceso solo valen en ella.
+5. Si la instalación ya existía con la clave compartida (`ADMIN_TOKEN`), activarla justo después de desplegar: hasta entonces, quien tenga esa clave puede quedar como propietario. Después, cambiar la clave ([rotate-secrets](rotate-secrets.md)), porque una versión antigua la volvería a aceptar.
+6. En `wrangler.prod.toml`, comprobar que están `preview_urls = false`, `[[ratelimits]]` y, solo en el plan gratis, `DAILY_ROWS`, como en `wrangler.toml`. Sobre `preview_urls`: sin eso, una versión antigua puede seguir abierta en otra dirección con la misma base.
 
 La base no necesita migraciones: se actualiza sola al arrancar.
 
@@ -33,7 +35,7 @@ La base no necesita migraciones: se actualiza sola al arrancar.
 
 ## Volver atrás
 
-`npx wrangler rollback` (en el entorno de prueba, con `-c wrangler.test.toml`) vuelve a la versión anterior del Worker. Los cambios de la base no se deshacen, pero solo suman tablas o columnas, así que la versión anterior sigue funcionando. Si se perdieron datos, se restaura con [restore-backup](restore-backup.md).
+`npx wrangler rollback` (en el entorno de prueba, con `-c wrangler.test.toml`) vuelve a la versión anterior del Worker. Los cambios de la base no se deshacen, pero solo suman tablas o columnas, así que la versión anterior sigue funcionando. **Una versión anterior a las llaves de acceso vuelve a dejar entrar a quien tenga `ADMIN_TOKEN`**: si la clave se compartió, hay que cambiarla antes de volver atrás. Si se perdieron datos, se restaura con [restore-backup](restore-backup.md).
 
 ## Si algo falla
 

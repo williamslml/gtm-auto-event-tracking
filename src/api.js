@@ -8,6 +8,10 @@ import { getSite, outName } from './sites.js';
 import { capToken } from './capture.js';
 import { siteHealth } from './health.js';
 import * as aikey from './aikey.js';
+import { METHODS, permits } from './routes.js';
+import { ASSIGNED, auth, hasOwner, identify, isLocal, sameOrigin, sees } from './auth.js';
+import { team } from './team.js';
+import { full } from './limit.js';
 import { validHook, saveHook, removeHook, hookStatus, testHook } from './alerts.js';
 
 // Qué se acepta en cada clave de la configuración. Lo que no está aquí se ignora.
@@ -40,62 +44,62 @@ const CONFIG = {
   catalog: x => !validateCustom(x).length
 };
 
-// Método de cada ruta de la API: las que cambian datos no se ejecutan con GET. Las de /api/chatgpt/ lo comprueban aparte.
-const READ = ['GET'],
-  WRITE = ['POST'],
-  EDIT = ['GET', 'PUT'];
-const METHODS = {
-  sites: READ,
-  elements: READ,
-  changes: READ,
-  flows: READ,
-  alerts: READ,
-  health_events: READ,
-  activity: READ,
-  health: READ,
-  captoken: READ,
-  captures: READ,
-  capture: READ,
-  status: WRITE,
-  approve_all: WRITE,
-  review: WRITE,
-  rename: WRITE,
-  classify: WRITE,
-  catalog: EDIT,
-  config: EDIT,
-  pages: EDIT,
-  webhook: ['GET', 'PUT', 'POST'],
-  ai: EDIT,
-  ai_models: READ
-};
+// Un navegador siempre dice de dónde viene la petición; una herramienta de consola no envía nada.
+const fromElsewhere = (req, url) =>
+  !['same-origin', 'none', null].includes(req.headers.get('sec-fetch-site')) || ![url.origin, null].includes(req.headers.get('origin'));
 
 export async function api(req, env, url) {
   if (url.pathname === '/api/ping') return J({ ok: 1 });
+  if (url.pathname.startsWith('/api/auth/')) return auth(req, env, url);
+  if (url.pathname === '/api/team' || url.pathname.startsWith('/api/team/')) return team(req, env, url);
   // Cerrada por defecto: sin ADMIN_TOKEN solo se permite en local (wrangler dev).
-  if (!env.ADMIN_TOKEN) {
-    if (!['localhost', '127.0.0.1'].includes(url.hostname)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503);
-  } else if (!(await same(req.headers.get('x-admin-token'), env.ADMIN_TOKEN))) return J({ error: 'unauthorized' }, 401);
+  if (!env.ADMIN_TOKEN && !isLocal(url)) return J({ error: 'ADMIN_TOKEN no configurado' }, 503);
+  const siteId = url.searchParams.get('site') || 'demo',
+    name = url.pathname.slice(5),
+    method = req.method === 'HEAD' ? 'GET' : req.method;
+  // Quién la pide y si puede: su papel permite esta ruta y tiene asignado este sitio. Un sitio ajeno y uno que no existe responden igual.
+  // Sin propietario todavía (me es null) quien tiene la clave lo puede todo.
+  let me = null;
+  const refuse = async () => {
+    me = await identify(req, env, url);
+    if (!me) return J({ error: 'unauthorized' }, 401);
+    if (!permits(me.role, name, method) || (name !== 'sites' && !(await sees(env, me, siteId)))) return J({ error: 'sin permiso' }, 403);
+  };
+  const owned = await hasOwner(env);
+  if (owned) {
+    // Con propietario solo vale una sesión: la clave de la instalación deja de dar acceso.
+    const no = await refuse();
+    if (no) return no;
+    if (!['GET', 'HEAD'].includes(req.method) && !sameOrigin(req, url)) return J({ error: 'origen no permitido' }, 403);
+  } else if (env.ADMIN_TOKEN && !(await same(req.headers.get('x-admin-token'), env.ADMIN_TOKEN))) return J({ error: 'unauthorized' }, 401);
+  // En local y sin clave no hace falta entrar, pero otra página abierta en el mismo navegador no puede usar la API.
+  else if (!env.ADMIN_TOKEN && fromElsewhere(req, url)) return J({ error: 'origen no permitido' }, 403);
   const p = url.pathname,
     q = url.searchParams,
-    siteId = q.get('site') || 'demo',
     db = env.DB;
-  const method = req.method === 'HEAD' ? 'GET' : req.method,
+  const boss = !me || me.role === 'owner',
     allow = Object.hasOwn(METHODS, p.slice(5)) && METHODS[p.slice(5)];
   if (allow && !allow.includes(method)) return J({ error: 'método no permitido' }, 405, { allow: allow.join(', ') });
-  const site = await getSite(env, siteId);
+  // Solo el propietario crea un sitio al abrirlo.
+  const site = name === 'sites' && !boss ? {} : await getSite(env, siteId, boss);
   if (!site) return J({ error: 'sitio inválido' }, 400);
   const raw = req.method === 'GET' ? null : await req.json().catch(() => null),
     body = isObj(raw) ? raw : {};
+  // El cuerpo puede tardar en llegar: se vuelve a comprobar todo antes de cambiar nada.
+  if (owned && req.method !== 'GET') {
+    const no = await refuse();
+    if (no) return no;
+  }
   if (req.method === 'PUT' && !isObj(raw)) return J({ error: 'cuerpo inválido' }, 400); // un cuerpo ilegible nunca vacía la configuración
   const bust = () => env.CACHE.delete('r:' + siteId);
   // Historial del plan de medición: qué se aprobó, descartó o cambió.
   const logc = (fp, action, detail) =>
     db
       .prepare(
-        `insert into changes(site,t,fp,event,action,detail)
-          values(?,?,?,(select r.event from elements e join recipes r on r.id=e.recipe_id where e.site=? and e.fp=?),?,?)`
+        `insert into changes(site,t,fp,event,action,detail,user_id)
+          values(?,?,?,(select r.event from elements e join recipes r on r.id=e.recipe_id where e.site=? and e.fp=?),?,?,?)`
       )
-      .bind(siteId, Date.now(), fp, siteId, fp, action, detail || null)
+      .bind(siteId, Date.now(), fp, siteId, fp, action, detail || null, me?.id ?? null)
       .run()
       .catch(() => {});
   // Una función por ruta. Comparten lo ya comprobado arriba: el sitio, el cuerpo y la base.
@@ -120,8 +124,10 @@ export async function api(req, env, url) {
         (
           await db
             .prepare(
-              'select s.id, count(e.fp) elements from sites s left join elements e on e.site=s.id group by s.id order by elements desc, s.id'
+              `select s.id, s.name, c.name client, count(e.fp) elements from sites s left join clients c on c.id=s.client_id
+                left join elements e on e.site=s.id ${boss ? '' : 'where ' + ASSIGNED} group by s.id order by elements desc, s.id`
             )
+            .bind(...(boss ? [] : [me.id]))
             .all()
         ).results
       ),
@@ -149,9 +155,19 @@ export async function api(req, env, url) {
           out: r.event && outName(site.config, r.event)
         }))
       ),
+    // Quien no es propietario no ve el nombre de quien ya no tiene acceso a este sitio, por ejemplo tras cambiarlo de cliente.
     changes: async () =>
       J(
-        (await db.prepare('select t,fp,event,action,detail from changes where site=? order by t desc limit 50').bind(siteId).all()).results
+        (
+          await db
+            .prepare(
+              `select c.t,c.fp,c.event,c.action,c.detail,u.name "by" from changes c join sites s on s.id=c.site left join users u on u.id=c.user_id
+                ${boss ? '' : `and (u.role='owner' or exists(select 1 from access a where a.user_id=u.id and a.scope in ('c:'||s.client_id,'s:'||s.id)))`}
+                where c.site=? order by c.t desc limit 50`
+            )
+            .bind(siteId)
+            .all()
+        ).results
       ),
     status: async () => {
       if (!['approved', 'rejected', 'ignored', 'pending'].includes(body.status) || !FP.test(body.fp))
@@ -314,8 +330,14 @@ export async function api(req, env, url) {
       return J(redesign ? { ...byFp, __site: { redesign: true, down: redesign } } : byFp);
     },
     // IA con clave propia. PUT acepta una cosa cada vez: { provider, key, url } guarda la clave, { model } elige el modelo,
-    // { first } dice cuál va primero y { provider: null } quita la clave.
+    // { first } dice cuál va primero y { provider: null } quita la clave. POST prueba la clave guardada con un botón de ejemplo.
     ai: async () => {
+      if (method === 'POST')
+        try {
+          return J(await aikey.testKey(env, catalogFor(site.config)));
+        } catch (e) {
+          return J({ error: e.message }, 502);
+        }
       if (method !== 'PUT') return J(await aikey.aiStatus(env));
       try {
         let models;
@@ -339,7 +361,7 @@ export async function api(req, env, url) {
     webhook: async () => {
       if (method === 'PUT') {
         if (body.url !== '' && !validHook(body.url)) return J({ error: 'Usa una dirección https de Slack, Discord u otro servicio' }, 400);
-        await (body.url ? saveHook(env, siteId, body.url, url.origin) : removeHook(env, siteId));
+        await (body.url ? saveHook(env, siteId, body.url, url.origin, me?.id) : removeHook(env, siteId));
       }
       if (method === 'POST')
         try {
@@ -365,7 +387,7 @@ export async function api(req, env, url) {
     },
     captoken: async () => {
       if (!FP.test(q.get('fp') || '')) return J({ error: 'huella inválida' }, 400);
-      return J({ t: await capToken(env, siteId, q.get('fp')) });
+      return J({ t: await capToken(env, siteId, q.get('fp'), me?.id) });
     },
     captures: async () => {
       const l = await env.CACHE.list({ prefix: 'cap:' + siteId + ':' });
@@ -420,16 +442,22 @@ export async function api(req, env, url) {
         origins,
         site_events,
         elements: c,
-        error: (await db.prepare("select v from ai_state where k='error'").first())?.v || null,
-        ai: cg.connected
-          ? 'chatgpt' + (cg.email ? ' (' + cg.email + ')' : '')
-          : own.active === 'key'
-            ? `${own.name} (${own.model})`
-            : env.LLM_KEY
-              ? 'llm'
-              : env.AI_MOCK
-                ? 'mock (solo pruebas)'
-                : 'sin proveedor'
+        ...((await full(env)) ? { full: true } : {}),
+        // El detalle de la IA (cuenta, modelo y errores) es de toda la instalación: solo lo ve el propietario.
+        error: (boss && (await db.prepare("select v from ai_state where k='error'").first())?.v) || null,
+        ai: !boss
+          ? cg.connected || own.active || env.LLM_KEY || env.AI_MOCK
+            ? 'conectada'
+            : 'sin proveedor'
+          : cg.connected
+            ? 'chatgpt' + (cg.email ? ' (' + cg.email + ')' : '')
+            : own.active === 'key'
+              ? `${own.name} (${own.model})`
+              : env.LLM_KEY
+                ? 'llm'
+                : env.AI_MOCK
+                  ? 'mock (solo pruebas)'
+                  : 'sin proveedor'
       });
     }
     // Conexión con ChatGPT (docs/specs/argoz/spec.md, 6.6)

@@ -38,16 +38,18 @@ function exTok(ctx, out) {
 }
 
 // Solo recetas aprobadas a mano (curaduría humana). Las masivas o automáticas no enseñan, para no propagar errores.
-export async function loadExamples(db) {
+// Y solo del mismo cliente: lo de uno nunca llega a la IA al clasificar lo de otro. Un sitio sin cliente aprende solo de sí mismo.
+export async function loadExamples(db, site) {
   const rows = (
     await db
       .prepare(
         `
     select e.site, e.fp, e.ctx, e.outcome, r.event, r.kind, r.params, r.confirm
-    from elements e join recipes r on r.id=e.recipe_id
-    where e.status in ('approved','healed') and r.approved_how='manual'
+    from elements e join recipes r on r.id=e.recipe_id join sites s on s.id=e.site
+    where (e.site=? or s.client_id=?) and e.status in ('approved','healed') and r.approved_how='manual'
     order by r.updated_at desc limit 300`
       )
+      .bind(site.id, site.client)
       .all()
   ).results;
   return rows.map(x => {

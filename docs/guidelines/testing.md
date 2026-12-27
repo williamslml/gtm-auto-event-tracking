@@ -27,15 +27,21 @@ Para probar a mano:
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
+| Acceso: alta del propietario, llaves, sesión, recuperación y los ataques que deben fallar | `tests/auth.test.js` | Miniflare y un dispositivo simulado (`tests/helpers/passkey.js`) |
+| Clientes, proyectos, papeles, invitaciones y límites de las rutas públicas | `tests/team.test.js` | Miniflare y varios dispositivos simulados |
+| Comodines de las reglas por página | `tests/pages.test.js` | Ninguno |
+| `npm run access`: cuándo se niega a cambiar una instalación | `tests/access.test.js` | El comando real, con la respuesta de la instalación simulada |
 | Proveedores de IA con clave; cada servicio lo simula la prueba | `tests/providers.test.js` | Miniflare |
 | Avisos por webhook cuando un evento cae; el servicio lo simula la prueba | `tests/alerts.test.js` | Miniflare |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
-| Lo que se sirve (`public/argoz.js`, `dashboard.js` y `dashboard.css`) coincide con lo que genera `npm run build` desde `src/site/` | `tests/build.test.js` | `node:test` y esbuild |
+| Lo que se sirve (`public/argoz.js`, `dashboard.js`, `access.js`, `team.js`, `dashboard.css` y `webauthn.js`) coincide con lo que genera `npm run build` desde `src/site/` y la librería de llaves | `tests/build.test.js` | `node:test` y esbuild |
 
 Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script que se sirve (`public/argoz.js`, el minificado), `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
 
 ## Reglas
 
+- Una ruta nueva de `/api/` se añade en `src/routes.js`: `auth.test.js` las recorre todas y comprueba que ninguna responde sin sesión, y `team.test.js`, que ninguna responde sobre un sitio ajeno.
+- El recorrido del primer inicio en el navegador solo se ejecuta en Chromium, el único que simula un dispositivo con huella.
 - Cada cambio lleva su prueba, y cada error corregido una prueba que lo reproduce.
 - Una prueba por comportamiento, con un nombre que lo describa.
 - Sin red real ni servicios externos en las unitarias.

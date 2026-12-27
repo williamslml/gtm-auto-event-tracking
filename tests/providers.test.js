@@ -81,6 +81,26 @@ describe('proveedores de IA con clave', () => {
         }
       }));
   }
+  test('POST prueba la clave con un botón de ejemplo aunque ChatGPT vaya primero, y no guarda nada', () =>
+    run({ net: fake([PROVIDERS.openai.model]) }, async w => {
+      const probe = () => w.api('ai', { method: 'POST', body: {} });
+      assert.equal((await probe()).status, 502, 'sin clave no hay nada que probar');
+      assert.equal(w.net.length, 0);
+      assert.equal((await put(w, { provider: 'openai', key: KEY })).body.model, PROVIDERS.openai.model, 'el modelo se elige solo');
+      await connected(w);
+      assert.deepEqual((await probe()).body, { text: 'Solicitar presupuesto', event: 'button_click' });
+      assert.match(w.net.at(-1).body.messages[1].content, /Solicitar presupuesto/);
+      assert.deepEqual(await w.all('select * from recipes'), []);
+      assert.equal((await w.api('ai', { method: 'POST', body: {}, token: 'mala' })).status, 401);
+    }));
+  test('una clave que se reconoce por su comienzo va a su proveedor; con un servicio propio se respeta la dirección', () =>
+    run({ net: fake(['m']) }, async w => {
+      assert.equal((await put(w, { provider: 'openai', key: 'sk-ant-abc12345' })).body.provider, 'anthropic');
+      assert.equal((await put(w, { provider: 'openai', key: 'sk-or-v1-abc12345' })).body.provider, 'openrouter');
+      assert.ok(w.net.every(c => !c.url.startsWith(PROVIDERS.openai.url)));
+      const own = await put(w, { provider: 'custom', key: 'sk-ant-abc12345', url: 'https://ia.ejemplo.com/v1' });
+      assert.equal(own.body.provider, 'custom');
+    }));
   test('la clave se guarda cifrada y no vuelve al navegador', () =>
     run({ net: fake(['m']) }, async w => {
       const saved = await put(w, { provider: 'openai', key: KEY });

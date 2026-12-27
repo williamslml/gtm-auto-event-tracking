@@ -19,4 +19,5 @@ Todo es JavaScript en módulos ES, sin framework y sin dependencias en tiempo de
 - No hay paso de compilación: lo que está en `src/` y `public/` es lo que se despliega.
 - Las rutas, la validación y el cifrado se escriben a mano, con las API de la plataforma (`fetch`, `crypto.subtle`).
 - El contrato de la API no se puede generar: se mantiene a mano en [openapi.json](../api/openapi.json).
+- Hay una excepción: la librería que comprueba las llaves de acceso ([0009](0009-acceso-con-llaves-y-sesiones-propias.md)).
 - Una dependencia nueva en ejecución cambia esta decisión y se justifica en la solicitud de cambios.

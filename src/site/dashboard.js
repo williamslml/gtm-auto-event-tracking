@@ -1,6 +1,12 @@
 // ===== Datos y API =====
-let tok = localStorage.getItem('argoz_tok') || '',
-  asking = null;
+// Enlaces de un solo uso: activar (`npm run access`) o aceptar una invitación. Van tras el #, que el navegador no envía a ningún servidor,
+// y se quita de la dirección al abrirlo.
+const accessLink = (location.hash.match(/^#activar=(.+)/) || [])[1],
+  inviteLink = (location.hash.match(/^#invitacion=(.+)/) || [])[1];
+if (accessLink || inviteLink) history.replaceState(null, '', location.pathname + location.search);
+// Con el dashboard ya abierto en esa pestaña, el navegador solo cambia el # y no recarga.
+addEventListener('hashchange', () => /^#(activar|invitacion)=/.test(location.hash) && location.reload());
+localStorage.removeItem('argoz_tok'); // la clave que guardaban las versiones anteriores
 let site = new URLSearchParams(location.search).get('site') || localStorage.getItem('argoz_site') || '';
 let catGroup = 'all',
   catTab = 'used',
@@ -20,12 +26,17 @@ let inst = 'gtm',
   AI = {},
   aiNew = '',
   aiModels = [],
+  aiProof = null,
   PAGES = { rules: [], paths: [] },
   FLOWS = [],
   ALERTS = [],
   HEALTH = {},
   SITES = [],
-  cgConnecting = false;
+  cgConnecting = false,
+  ME = null;
+// Sin sesión (demo, o en local sin clave) no hay papeles. La API comprueba siempre el permiso: aquí solo se oculta lo que no se puede usar.
+const boss = () => !ME || ME.role === 'owner',
+  readOnly = () => !!ME && ME.role === 'viewer';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Modo demo (?demo=1): datos de ejemplo en memoria (dashboard-demo.js), sin backend ni token. Para trabajar el frontend.
@@ -33,23 +44,24 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const F = DEMO
   ? (u, o = {}) => window.ArgozDemo.fetch(u, o)
   : async (u, o = {}) => {
-      const run = () => fetch(u, { ...o, headers: { 'x-admin-token': tok } });
-      let r = await run();
-      if (r.status === 401) {
-        // un solo aviso aunque varias peticiones reciban 401 a la vez
-        if (!asking)
-          asking = new Promise(res =>
-            setTimeout(() => {
-              tok = prompt('Clave de administración de Argoz (ADMIN_TOKEN)') || '';
-              localStorage.setItem('argoz_tok', tok);
-              res();
-            }, 0)
-          ).finally(() => setTimeout(() => (asking = null), 0));
-        await asking;
-        r = await run();
-      }
-      return r;
+      const r = await fetch(u, o);
+      if (r.status !== 401) return r;
+      // La sesión terminó: lo que estaba a medias se abandona y se muestra la entrada.
+      await loadAccess();
+      if (!$('access')) showLogin();
+      return new Promise(() => {});
     };
+const loadScript = src =>
+  new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = src;
+    sc.onload = ok;
+    sc.onerror = ko;
+    document.head.appendChild(sc);
+  });
+// Las pantallas de acceso solo se cargan cuando hacen falta.
+let accessLoading;
+const loadAccess = () => (accessLoading ||= Promise.all(['/webauthn.js', '/access.js'].map(loadScript)));
 const A = p => '/api/' + p + (p.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(site);
 const getJ = async p => (await F(A(p))).json();
 const post = (p, b) => F(A(p), { method: 'POST', body: JSON.stringify(b || {}) });
@@ -263,6 +275,7 @@ const ICON = {
   pages: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
   docs: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   catalog: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',
+  team: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
@@ -316,7 +329,7 @@ function render() {
       `<button class="${view === k ? 'on' : ''}" onclick="go('${k}')" aria-current="${view === k ? 'page' : 'false'}"><span class="ti">${ic(k)}${k === 'events' && n.review ? '<i></i>' : ''}</span>${l}</button>`
   ).join('');
   $('title').textContent = VIEWS.find(x => x[0] === view)[1];
-  $('crumbSite').textContent = site;
+  $('crumbSite').textContent = siteLabel();
   $('crumbSel').value = $('siteSel').value = site;
   $('barActs').innerHTML =
     view === 'docs'
@@ -324,7 +337,21 @@ function render() {
       : view === 'events' && n.review
         ? `<button class="btn" onclick="approveAll()">Aprobar todos</button>`
         : '';
-  ({ events: rEvents, docs: rDocs, pages: rPages, catalog: rCatalog, settings: rSettings })[view]();
+  ({ events: rEvents, docs: rDocs, pages: rPages, catalog: rCatalog, settings: rSettings, team: () => rTeam() })[view]();
+}
+const siteLabel = () => (SITES.find(x => x.id === site) || {}).name || site;
+// A quien solo mira no se le ofrecen cambios: los botones que guardan se quitan y los ajustes se ven sin poder tocarse.
+const SAVES =
+  /(^|\W)(act|gAct|choose|approveAll|toggle|addRule|savePages|saveCatalog|saveCfgPatch|saveHook|testHook|saveFrames|setTest|saveAuto)\(/;
+function lock() {
+  for (const el of document.querySelectorAll('.main [onclick],.main [onchange],.main [onkeydown]')) {
+    const call = ['onclick', 'onchange', 'onkeydown'].map(a => el.getAttribute(a) || '').join(' ');
+    if (!SAVES.test(call)) continue;
+    if (el.tagName === 'BUTTON' || el.tagName === 'A') el.remove();
+    else el.disabled = true;
+  }
+  document.querySelectorAll('.main [data-save]').forEach(el => el.remove()); // botones de guardar que aún no se pueden pulsar
+  document.querySelectorAll('#hook,#frames,#catJson').forEach(el => (el.readOnly = true));
 }
 
 // ===== Eventos =====
@@ -424,16 +451,22 @@ function rEvents() {
     ? notice('info', 'Posible rediseño', `${HE.__site.down} eventos dejaron de aparecer. Argoz los recupera solo.`)
     : !CG.connected && !AI.active
       ? notice('action', 'Sin IA conectada', 'Argoz no analizará acciones nuevas.', `<a onclick="go('settings')">Conectar</a>`)
-      : HEALTH.error
-        ? notice('problem', 'Falló el último análisis', 'Se reintentará solo.')
-        : bad
-          ? notice(
-              'problem',
-              `${bad} ${bad === 1 ? 'evento con problemas' : 'eventos con problemas'}`,
-              'Eventos activos que no se están enviando bien.',
-              filter !== 'active' ? `<a onclick="filter='active';rEvents()">Ver</a>` : ''
-            )
-          : '';
+      : HEALTH.full
+        ? notice(
+            'info',
+            'Límite de hoy alcanzado',
+            'Argoz dejó de guardar señales nuevas hasta mañana. Los eventos activos siguen funcionando.'
+          )
+        : HEALTH.error
+          ? notice('problem', 'Falló el último análisis', 'Se reintentará solo.')
+          : bad
+            ? notice(
+                'problem',
+                `${bad} ${bad === 1 ? 'evento con problemas' : 'eventos con problemas'}`,
+                'Eventos activos que no se están enviando bien.',
+                filter !== 'active' ? `<a onclick="filter='active';rEvents()">Ver</a>` : ''
+              )
+            : '';
   $('content').innerHTML = `<div class="split">
     <div class="list">
       <div class="list-tools">
@@ -578,10 +611,11 @@ async function openSite(fp) {
   const i = items.find(x => x.fp === fp),
     org = (HEALTH.install || {}).origin;
   if (!i || !org) return;
-  const w = window.open('about:blank', '_blank'); // se abre ya (sin bloqueo de ventanas emergentes) y luego se dirige
   const p = realPath(i),
     u = new URL(org + p),
     sec = i.ctx && i.ctx.tag === 'route' ? i.section : secOfPath((i.ctx || {}).path);
+  if (u.origin !== org) return; // la ruta llega de fuera: «@otro.com» llevaría a otro sitio
+  const w = window.open('about:blank', '_blank'); // se abre ya (sin bloqueo de ventanas emergentes) y luego se dirige
   u.searchParams.set('argoz_debug', '1'); // el panel muestra si el evento se dispara y con qué datos; dura lo que esa pestaña
   if (!(i.ctx && i.ctx.tag === 'route')) {
     u.searchParams.set('argoz_find', i.fp);
@@ -639,7 +673,7 @@ function rDetail() {
     acts =
       (ready.length
         ? `<button class="btn primary" onclick="gAct('${K}','approve')">${ready.length < g.prop.length || g.on.length ? 'Aprobar ' + (ready.length === 1 ? 'ubicación' : ready.length + ' ubicaciones') : 'Aprobar'}</button>`
-        : `<span data-tip="Resuelve las dudas o lo que falta antes de aprobar"><button class="btn primary" disabled>Aprobar</button></span>`) +
+        : `<span data-save data-tip="Resuelve las dudas o lo que falta antes de aprobar"><button class="btn primary" disabled>Aprobar</button></span>`) +
       `<button class="btn" onclick="gAct('${K}','reject')">Descartar</button>`;
   else if (g.on.length) acts = `<button class="btn" onclick="gAct('${K}','off')">Desactivar</button>`;
   else if (g.off.length) acts = `<button class="btn" onclick="gAct('${K}','restore')">Restaurar</button>`;
@@ -743,6 +777,7 @@ async function act(fp, status) {
 }
 // Acción sobre todo el evento: aprobar las ubicaciones listas, descartar las pendientes, desactivar o restaurar.
 async function gAct(k, what) {
+  if (readOnly()) return; // los atajos de teclado también llegan aquí
   const g = groups().find(x => x.key === k);
   if (!g) return;
   const list =
@@ -1119,7 +1154,7 @@ async function rDocs() {
     ? `<div class="chg">${CHANGES.slice(0, 20)
         .map(
           c =>
-            `<div><span class="muted">${new Date(c.t).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span>${c.event ? `<span class="evn">${esc(c.event)}</span> · ` : ''}${esc(c.action.charAt(0).toUpperCase() + c.action.slice(1))}${c.detail ? ` <span class="muted">· ${esc(c.detail)}</span>` : ''}</span></div>`
+            `<div><span class="muted">${new Date(c.t).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span>${c.event ? `<span class="evn">${esc(c.event)}</span> · ` : ''}${esc(c.action.charAt(0).toUpperCase() + c.action.slice(1))}${c.detail ? ` <span class="muted">· ${esc(c.detail)}</span>` : ''}${c.by ? ` <span class="muted">· ${esc(c.by)}</span>` : ''}</span></div>`
         )
         .join('')}</div>`
     : '<span class="muted">Sin cambios registrados todavía.</span>';
@@ -1290,11 +1325,8 @@ function exportCatalog() {
 }
 
 // ===== Ajustes =====
-function rSettings() {
-  const snip = `<script src="${location.origin}/argoz.js" data-site="${site}" async><\/script>`;
-  $('content').innerHTML = `<div class="page">
-    <div class="head"><h2>Ajustes</h2></div>
-    <div class="card"><div class="card-h"><h3>ChatGPT${tip('Argoz analiza tu sitio con tu cuenta de ChatGPT.')}</h3></div><div class="card-b">
+function chatCard() {
+  return `<div class="card"><div class="card-h"><h3>ChatGPT${tip('Argoz analiza tu sitio con tu cuenta de ChatGPT.')}</h3></div><div class="card-b">
       <div class="cg-row"><span class="dot ${CG.connected && CG.plan ? 'green' : ''}"></span><span>${CG.connected ? 'Conectado' + (CG.email ? ' como <b>' + esc(CG.email) + '</b>' : '') : 'Desconectado'}</span><span class="grow"></span>${CG.connected ? '<button class="btn ghost danger" onclick="cgOff()">Desconectar</button><button class="btn" onclick="cgStart()">Reconectar</button>' : '<button class="btn primary" onclick="cgStart()">Conectar</button>'}
 </div>
       ${CG.connected && !CG.plan ? callout('problem', 'Plan', 'Argoz necesita un plan de ChatGPT que permita usarlo desde otras aplicaciones.') : ''}
@@ -1306,9 +1338,14 @@ function rSettings() {
         <div style="display:flex;gap:8px"><input id="cgUrl" class="input" style="flex:1" placeholder="http://127.0.0.1:1455/auth/callback?code=…"><button class="btn primary" onclick="cgFinish()">Completar</button><button class="btn ghost" onclick="cgConnecting=false;rSettings()">Cancelar</button></div></div>`
           : ''
       }
-    </div></div>
-
-    ${aiCard()}
+    </div></div>`;
+}
+function rSettings() {
+  if (ME) loadAccess().then(() => drawDevices()); // la tarjeta Acceso se completa sola
+  const snip = `<script src="${location.origin}/argoz.js" data-site="${site}" async><\/script>`;
+  $('content').innerHTML = `<div class="page">
+    <div class="head"><h2>Ajustes</h2></div>
+    ${boss() ? chatCard() + aiCard() : ''}
 
     <div class="card"><div class="card-h"><h3>Instalación${tip('Se instala una sola vez. Para probarlo, abre tu sitio con ?argoz_debug=1 y verás lo que Argoz detecta.')}</h3></div><div class="card-b">
       ${(() => {
@@ -1331,6 +1368,7 @@ function rSettings() {
       <div class="code"><code>${esc(snip)}</code><button class="btn sm" onclick="copySnip()">Copiar</button></div>
       ${inst === 'gtm' ? '<ol class="steps" start="3" style="margin-top:14px"><li>Activador: <b>All Pages</b>. Publica.</li></ol>' : ''}</div></div>
 
+    ${ME ? `<div class="card"><div class="card-h"><h3>Acceso${tip('Los dispositivos con los que entras. Ninguna contraseña: cada uno guarda su propia llave.')}</h3></div><div class="card-b" id="accessCard"><span class="muted">Cargando…</span></div></div>` : ''}
     <div class="card"><div class="card-h"><h3>Exportar${tip('Descarga un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar.')}</h3></div><div class="card-b">
       <div class="set-row"><label for="ga4" class="muted">ID de GA4</label><input id="ga4" class="input" placeholder="G-XXXXXXXXXX" value="${esc(localStorage.getItem('argoz_ga4_' + site) || '')}" style="width:200px"><button class="btn primary" onclick="exportGTM()">Descargar archivo</button></div></div></div>
 
@@ -1528,6 +1566,12 @@ function spark(v) {
 
 // ===== ChatGPT =====
 async function cgLoad() {
+  // La IA es de toda la instalación: solo la ve y la cambia el propietario.
+  if (!boss()) {
+    CG = { connected: true, plan: true };
+    document.querySelector('.side .ai').classList.add('hide');
+    return;
+  }
   [CG, AI] = await Promise.all(['/api/chatgpt/status', '/api/ai'].map(async p => (await F(p)).json()));
   $('aiDot').className = 'dot ' + (CG.connected && CG.plan ? (CG.error || CG.paused_until > Date.now() ? 'amber' : 'green') : '');
   const m = (CG.models || []).find(x => x.slug === CG.model);
@@ -1543,14 +1587,98 @@ async function cgLoad() {
   $('aiTxt').textContent = AI.model;
 }
 
-// ===== Otros proveedores de IA: una clave por instalación, junto a ChatGPT =====
+// ===== Conecta tu IA: asistente para usar la clave de otro proveedor, junto a ChatGPT =====
+// Qué se lee en cada tarjeta, dónde se crea la clave, qué botón se pulsa allí y qué pide antes. Revisado en su documentación el 2026-12-26.
+const AI_HELP = {
+  anthropic: [
+    'La IA de Anthropic',
+    'https://platform.claude.com/keys/api-keys',
+    'Pulsa «Create key». Si pregunta dónde la usarás, elige «Somewhere else».',
+    'Puede pedirte añadir saldo.'
+  ],
+  openai: [
+    'La empresa de ChatGPT, con pago por uso',
+    'https://platform.openai.com/api-keys',
+    'Crea una clave nueva.',
+    'Pide verificar tu teléfono y puede pedirte añadir saldo. Es aparte de tu plan de ChatGPT.'
+  ],
+  gemini: ['La IA de Google', 'https://aistudio.google.com/apikey', 'Pulsa «Create API key».', 'Tiene un nivel gratuito.'],
+  openrouter: ['Muchas IA con una sola clave', 'https://openrouter.ai/keys', 'Crea una clave y ponle un nombre.', 'Necesita saldo.'],
+  mistral: [
+    'IA europea',
+    'https://console.mistral.ai/api-keys',
+    'Pulsa «New key» y ponle un nombre.',
+    'Necesita un plan con acceso a la API.'
+  ],
+  deepseek: ['De bajo coste', 'https://platform.deepseek.com/api_keys', 'Crea una clave nueva.', 'Necesita saldo.'],
+  groq: ['Respuestas muy rápidas', 'https://console.groq.com/keys', 'Crea una clave nueva.', 'Tiene un plan gratuito.'],
+  xai: ['La IA de xAI', 'https://console.x.ai/team/default/api-keys', 'Crea una clave nueva.', 'Necesita saldo.'],
+  custom: ['Un servicio propio o de tu empresa']
+};
+// Un error de la IA, dicho con lo que hay que hacer.
+function aiWhy(error) {
+  const status = (/^LLM (\d+)/.exec(error) || [])[1];
+  return (
+    {
+      401: 'La clave ya no funciona. Quítala y pega una nueva.',
+      402: 'Tu cuenta no tiene saldo. Añádelo en la web del proveedor y vuelve a probar.',
+      403: 'La clave no tiene permiso o llegó a su tope de gasto. Revísala en la web del proveedor.',
+      404: 'Ese modelo no está disponible. Elige otro en Opciones avanzadas.',
+      429: 'Tu cuenta no tiene saldo o llegó a su límite. Revísalo en la web del proveedor y vuelve a probar.'
+    }[status] || 'La IA no respondió bien. Vuelve a probar o elige otro modelo en Opciones avanzadas.'
+  );
+}
+const aiPut = async (method, body) =>
+  F('/api/ai', { method, body: JSON.stringify(body) })
+    .then(r => r.json())
+    .catch(() => ({ error: 'No se pudo conectar con Argoz. Vuelve a intentarlo.' }));
+
 function aiCard() {
-  const list = `<datalist id="aiModels">${aiModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</datalist>`,
-    head = `<div class="card"><div class="card-h"><h3>Otros proveedores${tip('Usa la clave de API de otro proveedor, además de ChatGPT o en su lugar. El uso se cobra en tu cuenta de ese proveedor, y los textos de tu sitio que hacen falta para clasificar se envían allí, ya sin datos personales.')}</h3></div><div class="card-b">`;
-  if (AI.provider)
-    return `${head}<div class="set-row"><span class="dot ${AI.model ? 'green' : 'amber'}"></span><span class="grow"><b>${esc(AI.name)}</b>${AI.provider === 'custom' ? ' · ' + esc(AI.host) : ''}</span><button class="btn ghost danger" onclick="aiOff()">Quitar</button></div>
-      <label for="aiModel" class="lbl" style="display:block;margin-top:14px">Modelo</label>
-      <div class="set-row"><input id="aiModel" class="input grow" list="aiModels" autocomplete="off" placeholder="Elige o escribe un modelo" value="${esc(AI.model || '')}" onfocus="aiList()"><button class="btn ${AI.model ? '' : 'primary'}" onclick="aiSave({ model: $('aiModel').value.trim() }, 'Modelo guardado')">Guardar</button></div>${list}
+  const head = `<div class="card" id="aiCard"><div class="card-h"><h3>Conecta tu IA${tip('Usa otra IA además de ChatGPT o en su lugar. El uso se cobra en tu cuenta de ese proveedor, y los textos de tu sitio que hacen falta para clasificar se envían allí, ya sin datos personales.')}</h3></div><div class="card-b">`;
+  return head + (AI.provider ? aiConnected() : aiNew ? aiForm() : aiChoose()) + '</div></div>';
+}
+// Paso 1: elegir.
+function aiChoose() {
+  const pick = (action, title, text, cls = '') =>
+    `<button class="ai-pick ${cls}" onclick="${action}"><b>${esc(title)}</b><span>${esc(text)}</span></button>`;
+  return `${AI.lost ? callout('problem', 'Conecta tu IA otra vez', 'La clave de cifrado cambió y la que había ya no se puede leer.') : ''}
+    <p class="ai-step">Paso 1 de 3 · Elige tu IA</p>
+    <div class="ai-picks">${CG.connected ? '' : pick('cgStart()', 'Usar mi cuenta de ChatGPT', 'Sin clave: solo inicias sesión', 'main')}${(AI.providers || []).map(p => pick(`aiPick('${esc(p.id)}')`, p.name, (AI_HELP[p.id] || [''])[0])).join('')}</div>`;
+}
+// Pasos 2 y 3: conseguir la clave y pegarla.
+function aiForm() {
+  const name = (AI.providers.find(p => p.id === aiNew) || {}).name,
+    [, url, how, needs] = AI_HELP[aiNew] || [];
+  return `<div class="set-row"><b class="grow">${esc(name)}</b><button class="btn ghost" onclick="aiPick('')">Elegir otra</button></div>
+    ${
+      url
+        ? `<p class="ai-step">Paso 2 de 3 · Consigue tu clave</p>
+    <ol class="steps"><li>Abre la página de claves e inicia sesión.</li><li>${esc(how)}</li><li>Copia la clave entera. Suele mostrarse una sola vez.</li></ol>
+    <div class="set-row ai-get"><a id="aiGet" class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Abrir la página de claves</a><span class="muted">${esc(needs)}</span></div>`
+        : `<p class="ai-step">Paso 2 de 3 · Escribe su dirección</p>
+    <label for="aiUrl" class="lbl">Dirección de la API</label><input id="aiUrl" class="input" style="width:100%" type="url" autocomplete="off" placeholder="https://ia.ejemplo.com/v1">`
+    }
+    <p class="ai-step">Paso 3 de 3 · Pégala aquí</p>
+    <form class="set-row" onsubmit="event.preventDefault();aiConnect()"><input id="aiKey" class="input grow" type="password" autocomplete="off" aria-label="Clave de ${esc(name)}" aria-describedby="aiCost"><button id="aiGo" class="btn primary">Conectar</button></form>
+    <p id="aiCost" class="muted">Para comprobar que funciona, Argoz clasifica un botón de ejemplo. Esa prueba cuesta muy poco, pero se cobra en tu cuenta.</p>
+    <div id="aiMsg" role="alert"></div>`;
+}
+// Ya hay clave: cómo fue la prueba, y lo que se puede cambiar.
+function aiConnected() {
+  const failed = aiProof && aiProof.error;
+  const proof = !AI.model
+    ? callout('action', 'Falta elegir un modelo', 'Elige uno de la lista y pulsa Guardar.')
+    : !aiProof
+      ? ''
+      : failed
+        ? callout('problem', 'Tu IA todavía no funciona', aiWhy(failed))
+        : callout(
+            'info',
+            'Listo, tu IA funciona',
+            `Ha clasificado un botón de ejemplo: «${aiProof.text}» → ${aiProof.event}.${AI.active === 'chatgpt' ? ' ChatGPT sigue respondiendo primero; puedes cambiarlo abajo.' : ''}`
+          );
+  return `<div class="set-row"><span class="dot ${AI.model && !failed ? 'green' : 'amber'}"></span><span class="grow"><b>${esc(AI.name)}</b>${AI.provider === 'custom' ? ' · ' + esc(AI.host) : ''}</span>${AI.model ? '<button id="aiTry" class="btn" data-tip="Hace una petición real, que se cobra en tu cuenta" onclick="aiTest()">Probar</button>' : ''}<button class="btn ghost danger" onclick="aiOff()">Quitar</button></div>
+      <div id="aiMsg" role="status" tabindex="-1">${proof}</div>
       ${
         CG.connected
           ? `<div class="set-row" style="margin-top:14px"><label for="aiFirst" class="grow">Usar primero${tip('Si el primero no está disponible, por ejemplo por el límite del plan, responde el otro.')}</label><select id="aiFirst" class="input" onchange="aiSave({ first: this.value }, 'Orden guardado')">${[
@@ -1560,28 +1688,63 @@ function aiCard() {
               .map(([k, l]) => `<option value="${k}" ${k === AI.first ? 'selected' : ''}>${esc(l)}</option>`)
               .join('')}</select></div>`
           : ''
-      }</div></div>`;
-  return `${head}${AI.lost ? callout('problem', 'Guarda la clave otra vez', 'La clave de cifrado cambió y la que había ya no se puede leer.') : ''}
-      <div class="set-row"><label for="aiProv" class="grow">Proveedor</label><select id="aiProv" class="input" onchange="aiNew=this.value;rSettings()"><option value="">Ninguno</option>${(AI.providers || []).map(p => `<option value="${esc(p.id)}" ${p.id === aiNew ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
-      ${
-        !aiNew
-          ? ''
-          : `${aiNew === 'custom' ? '<label for="aiUrl" class="lbl" style="display:block;margin-top:14px">Dirección de la API</label><input id="aiUrl" class="input" style="width:100%" type="url" autocomplete="off" placeholder="https://ia.ejemplo.com/v1">' : ''}
-      <label for="aiKey" class="lbl" style="display:block;margin-top:14px">Clave de API</label>
-      <div class="set-row"><input id="aiKey" class="input grow" type="password" autocomplete="off"><button class="btn primary" onclick="aiKeySave()">Guardar</button></div>`
-      }</div></div>`;
+      }
+      <details class="ai-more" ${AI.model && !failed ? '' : 'open'}><summary>Opciones avanzadas</summary>
+      <label for="aiModel" class="lbl">Modelo</label>
+      <div class="set-row"><input id="aiModel" class="input grow" list="aiModels" autocomplete="off" placeholder="Elige o escribe un modelo" value="${esc(AI.model || '')}" onfocus="aiList()"><button class="btn ${AI.model ? '' : 'primary'}" onclick="aiSave({ model: $('aiModel').value.trim() }, 'Modelo guardado')">Guardar</button></div>
+      <datalist id="aiModels">${aiModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</datalist></details>`;
+}
+function aiPick(id) {
+  aiNew = id;
+  rSettings();
+  const next = id ? $('aiGet') || $('aiUrl') : document.querySelector('.ai-pick');
+  if (next) next.focus();
 }
 async function aiSave(patch, msg) {
-  const r = await (await F('/api/ai', { method: 'PUT', body: JSON.stringify(patch) })).json();
+  const r = await aiPut('PUT', patch);
   if (r.error) return toast(r.error, true);
-  if (r.models) aiModels = r.models;
+  if (patch.first === undefined) aiProof = null;
   await cgLoad();
   toast(msg);
   rSettings();
 }
-async function aiKeySave() {
-  const url = $('aiUrl') ? $('aiUrl').value.trim() : undefined;
-  await aiSave({ provider: aiNew, key: $('aiKey').value.trim(), url }, 'Clave guardada. Comprueba el modelo.');
+// Guarda la clave (se comprueba al guardarla) y la prueba. Si no vale, la casilla se queda como está para corregirla.
+async function aiConnect() {
+  const key = $('aiKey').value.trim(),
+    url = $('aiUrl') ? $('aiUrl').value.trim() : undefined,
+    fail = text => ($('aiMsg').innerHTML = callout('problem', 'No se pudo conectar', text));
+  if (!key) {
+    $('aiKey').focus();
+    return fail('Pega aquí tu clave.');
+  }
+  const btn = $('aiGo');
+  btn.disabled = true;
+  btn.textContent = 'Comprobando…';
+  const r = await aiPut('PUT', { provider: aiNew, key, url });
+  if (r.error) {
+    if (!btn.isConnected) return toast(r.error, true); // se fue a otra vista mientras tanto
+    btn.disabled = false;
+    btn.textContent = 'Conectar';
+    return fail(r.error);
+  }
+  if (r.provider !== aiNew) toast('Esa clave es de ' + r.name + ': se conectó con ese proveedor');
+  aiNew = '';
+  aiModels = r.models || [];
+  aiProof = r.model ? await aiPut('POST') : null;
+  await aiShow();
+}
+async function aiTest() {
+  const btn = $('aiTry');
+  btn.disabled = true;
+  btn.textContent = 'Probando…';
+  aiProof = await aiPut('POST');
+  await aiShow();
+}
+async function aiShow() {
+  await cgLoad();
+  if (view !== 'settings') return;
+  rSettings();
+  if ($('aiMsg')) $('aiMsg').focus();
 }
 // La lista de modelos se pide al ir a cambiarlo, no en cada visita.
 async function aiList() {
@@ -1593,7 +1756,6 @@ async function aiList() {
 }
 async function aiOff() {
   if (!confirm('¿Quitar la clave de ' + AI.name + '?')) return;
-  aiNew = '';
   aiModels = [];
   await aiSave({ provider: null }, 'Clave quitada');
 }
@@ -1639,23 +1801,67 @@ async function loadAll() {
   CAPS = new Set(Array.isArray(caps) ? caps : []);
   render();
 }
+// Los sitios que puede ver quien entró, agrupados por cliente. Devuelve la respuesta si falló.
+async function loadSites() {
+  const r = await F('/api/sites').catch(() => null);
+  if (!r || !r.ok) return r || { status: 0 };
+  SITES = await r.json();
+  if (!Array.isArray(SITES)) SITES = [];
+  drawSites();
+}
+function drawSites() {
+  const option = x => `<option value="${esc(x.id)}" ${x.id === site ? 'selected' : ''}>${esc(x.name || x.id)}</option>`,
+    clients = [...new Set(SITES.map(x => x.client || ''))].sort((a, b) => !a - !b || a.localeCompare(b));
+  $('siteSel').innerHTML = $('crumbSel').innerHTML = clients
+    .map(c => {
+      const list = SITES.filter(x => (x.client || '') === c)
+        .map(option)
+        .join('');
+      return clients.length > 1 || c ? `<optgroup label="${esc(c || 'Sin asignar')}">${list}</optgroup>` : list;
+    })
+    .join('');
+}
+// Sin acceso a la API se dice qué falta, en lugar de quedarse cargando.
+function blocked(status) {
+  const [title, text] =
+    status === 503
+      ? ['Falta activar Argoz', 'Quien lo instaló tiene que crear tu enlace con «npm run access». Ábrelo para quedar como propietario.']
+      : ['No se pudo conectar con Argoz', 'Vuelve a intentarlo en un momento.'];
+  $('content').innerHTML =
+    `<div class="empty" role="alert"><b>${title}</b><p>${text}</p><button class="btn primary" onclick="location.reload()">Reintentar</button></div>`;
+}
 (async () => {
   if (DEMO) {
-    await new Promise((ok, ko) => {
-      const sc = document.createElement('script');
-      sc.src = '/dashboard-demo.js';
-      sc.onload = ok;
-      sc.onerror = ko;
-      document.head.appendChild(sc);
-    });
+    await loadScript('/dashboard-demo.js');
     $('demoTag').classList.remove('hide');
   }
-  SITES = await (await F('/api/sites')).json();
-  if (!Array.isArray(SITES)) SITES = [];
+  if (!DEMO) {
+    const r = await fetch('/api/auth/state').catch(() => null);
+    if (!r || !r.ok) return blocked(r && r.status);
+    const st = await r.json();
+    ME = st.user;
+    if (inviteLink) {
+      await loadAccess();
+      return showInvite(inviteLink);
+    }
+    if (!st.open && (accessLink || !ME)) {
+      await loadAccess();
+      return showAccess(st, accessLink);
+    }
+  }
+  if (ME && ME.role === 'owner') {
+    await loadAccess();
+    await loadScript('/team.js');
+    VIEWS.splice(4, 0, ['team', 'Equipo']);
+  }
+  const failed = await loadSites();
+  if (failed) return blocked(failed.status);
+  if (!SITES.length && !boss())
+    return ($('content').innerHTML =
+      '<div class="empty" style="padding-top:140px"><b>Aún no tienes proyectos</b><p>Pide a quien te invitó que te asigne uno.</p></div>');
+  if (readOnly()) new MutationObserver(lock).observe(document.querySelector('.main'), { childList: true, subtree: true });
   if (!site || !SITES.some(x => x.id === site)) site = (SITES[0] && SITES[0].id) || 'demo';
-  $('siteSel').innerHTML = $('crumbSel').innerHTML = SITES.map(
-    x => `<option value="${esc(x.id)}" ${x.id === site ? 'selected' : ''}>${esc(x.id)}</option>`
-  ).join('');
+  drawSites();
   if (!VIEWS.some(v => v[0] === view)) view = 'events';
   await cgLoad();
   await loadAll();

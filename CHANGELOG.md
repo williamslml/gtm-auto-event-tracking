@@ -5,7 +5,11 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
-- Otros proveedores de IA además de ChatGPT: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok o cualquiera compatible con OpenAI, con tu clave (Ajustes → Otros proveedores).
+- Otros proveedores de IA además de ChatGPT: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok o cualquiera compatible con OpenAI, con tu clave (Ajustes → Conecta tu IA).
+- Inicio de sesión: el dashboard se abre con la huella, el rostro o el PIN del dispositivo, sin contraseñas. `npm run access` crea el enlace de un solo uso con el que se queda como propietario, y hay códigos de recuperación. En Ajustes → Acceso se añaden y se quitan dispositivos.
+- Equipo: clientes, proyectos y personas. Se invita con un enlace y cada quien ve solo los clientes o proyectos que se le asignan, para editar o solo mirar. El historial dice quién hizo cada cambio.
+- Límites para las rutas públicas: por conexión (`LIMIT`) y filas al día (`DAILY_ROWS`), para que una avalancha no deje sin entrar a su dueño.
+- Asistente «Conecta tu IA»: eliges proveedor, abres su página de claves y pegas la clave. Argoz la comprueba, elige el modelo y la prueba con un botón de ejemplo; si algo falla, dice qué hacer.
 - Avisos por webhook: un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en el sitio (Ajustes → Avisos).
 - "Ver en el sitio" abre también el panel de depuración, minimizado, para probar el evento en el mismo paso.
 - Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.
@@ -15,6 +19,8 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Si una receta activa deja de leer un dato obligatorio, la IA propone otra y la decides en el dashboard.
 
 ### Changed
+- La IA solo aprende de los sitios del mismo cliente. Un sitio sin cliente aprende solo de sí mismo; antes aprendía de todos.
+- **Incompatible al activar el inicio de sesión:** desde que hay propietario, la API solo acepta su sesión y la cabecera `x-admin-token` responde `401`. Hasta entonces, una instalación anterior funciona como siempre.
 - Las rutas de `/api/` que cambian datos ya no se ejecutan con `GET`: cada ruta solo acepta su método y responde `405` con otro.
 - El código y los estilos del dashboard también se sirven minificados: 24,4 kB en vez de 28,1 kB con brotli. Sus fuentes están en `src/site/`.
 - El script que se sirve (`/argoz.js`) va minificado: pesa 56,4 kB en vez de 81,7 kB (20,9 kB en vez de 31,6 kB con gzip). Su fuente legible está en `src/site/argoz.js` y se genera con `npm run build`; el comportamiento no cambia.
@@ -22,6 +28,11 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 
 ### Fixed
+- Una regla por página con muchos comodines ya no puede dejar bloqueado el análisis de los sitios.
+- «Ver en el sitio» solo abre el sitio instalado, aunque la ruta recibida apunte a otro.
+- El permiso de captura ya no permite probar claves hasta dar con `ADMIN_TOKEN`, y `/collect` guarda como mucho 1000 elementos por envío (el script nunca envía tantos).
+- En local y sin clave, la API rechaza lo que envíe otra página abierta en el navegador.
+- El dashboard dice qué pasa si falta activarlo, el acceso no sirve o no hay conexión; antes se quedaba en "Cargando…".
 - Privacidad: ya no salen valores de `localStorage`, `sessionStorage` ni de mensajes de iframes, ni datos personales en rutas, peticiones, filas u objetos leídos del sitio.
 - Valores: los textos con varios números ("3 x $10.000") dan el precio correcto, los identificadores largos no se confunden con teléfonos y las cookies con `=` se leen completas.
 - Conversiones: se confirman aunque la petición lleve un id, un doble clic cuenta una vez y las vistas no se repiten si la URL no cambia.

@@ -55,6 +55,25 @@ flowchart LR
   ai --> aikey["src/aikey.js"]
   repair --> aikey
   api --> aikey
+  api --> auth["src/auth.js"]
+  api --> routes["src/routes.js"]
+  index --> auth
+  api --> team["src/team.js"]
+  api --> limit["src/limit.js"]
+  collect --> limit
+  auth --> limit
+  team --> auth
+  team --> alerts
+  capture --> auth
+  capture --> routes
+  team --> sites
+  team --> http
+  auth --> http
+  auth --> body
+  auth --> seal
+  auth --> webauthn["@simplewebauthn/server"]
+  dashboard -- "al entrar y en Ajustes" --> access["public/access.js · team.js · webauthn.js"]
+  access -- "/api/auth/* · /api/team/*" --> index
   aikey --> providers["src/providers.js"]
   aikey --> chatgpt
   aikey --> seal
@@ -92,6 +111,10 @@ flowchart LR
 |---|---|
 | `src/index.js` | Worker: reparte cada petición a su módulo, sirve las recetas y ejecuta las tareas programadas |
 | `src/api.js` | API del dashboard (`/api/*`): una función por ruta, con su método y su validación |
+| `src/routes.js` | Qué rutas tiene la API, qué métodos acepta cada una y qué papel hace falta |
+| `src/auth.js` | Acceso: alta del propietario, llaves de acceso, sesiones, códigos de recuperación y dispositivos |
+| `src/team.js` | Clientes, proyectos, personas e invitaciones |
+| `src/limit.js` | Límites de las rutas públicas: por conexión y por día |
 | `src/collect.js` | Recepción de señales (`/collect`) y avisos de recetas que ya no resuelven (`/report`) |
 | `src/capture.js` | Capturas: permiso firmado y recepción de la imagen (`/capture`) |
 | `src/sites.js` | Configuración por defecto, lectura y alta de un sitio, nombres de salida |

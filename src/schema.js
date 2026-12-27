@@ -2,7 +2,7 @@
 // schema.sql crea lo que falte (create … if not exists); COLS agrega columnas nuevas a bases creadas con versiones anteriores.
 import SQL from '../schema.sql';
 
-const VERSION = 2; // súbelo al cambiar schema.sql o COLS
+const VERSION = 4; // súbelo al cambiar schema.sql o COLS
 const COLS = {
   elements: {
     outcomes: 'text',
@@ -12,7 +12,9 @@ const COLS = {
     misses: 'integer default 0',
     present_ever: 'integer default 0'
   },
-  recipes: { confirm: 'text', review: 'text', approved_how: 'text' }
+  recipes: { confirm: 'text', review: 'text', approved_how: 'text' },
+  sites: { client_id: 'text' },
+  changes: { user_id: 'text' }
 };
 let ready = null;
 

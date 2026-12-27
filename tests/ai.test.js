@@ -1169,7 +1169,7 @@ describe('ids numéricos', () => {
 });
 
 describe('ejemplos aprobados', () => {
-  test('la IA recibe las recetas aprobadas a mano más parecidas, de cualquier sitio, y el motivo lo indica', () =>
+  test('la IA recibe las recetas aprobadas a mano más parecidas, de los sitios del mismo cliente, y el motivo lo indica', () =>
     run({ ai: () => click }, async w => {
       const out = { net: [{ m: 'POST', p: '/api/n', s: 200 }], added: [{ text: 'Listo' }, { text: 'b' }, { text: 'c' }], url: '/ok' },
         rec = { event: 'sign_up', kind: 'standard', params: { method: fixed('boletin') }, confirm: { m: 'POST', p: '/api/n' } };
@@ -1177,12 +1177,16 @@ describe('ejemplos aprobados', () => {
         ['otro', 'e1', 'Suscribirme al boletín', 'manual'],
         ['otro', 'e2', 'Suscribirme al boletín semanal', 'auto'],
         ['demo', 'e3', 'Suscribirme al boletín mensual gratis', 'manual'],
-        ['otro', 'e4', 'Ver precios', 'manual']
+        ['otro', 'e4', 'Ver precios', 'manual'],
+        // El caso más parecido de todos, pero de otro cliente: nunca llega a la IA.
+        ['ajeno', 'e5', 'Quiero suscribirme al boletín', 'manual'],
+        ['suelto', 'e6', 'Quiero suscribirme al boletín', 'manual']
       ]) {
         const id = await w.approved(fp, button(text, { fields: 'a:email,b:text', types: ['Article'] }), rec, { site });
         await w.db.prepare('update recipes set approved_how=?, updated_at=? where id=?').bind(how, id, id).run();
         await w.collect({ site, items: [{ fp, outcome: out }] });
       }
+      await w.db.prepare("update sites set client_id=case when id in ('demo','otro') then 'c1' when id='ajeno' then 'c2' end").run();
       await add(w, 'n', button('Quiero suscribirme al boletín', { fields: 'x:email', types: ['Article'] }), { outcome: out });
       await single(w);
       await classify(w);
@@ -1207,6 +1211,33 @@ describe('ejemplos aprobados', () => {
       ]);
       assert.equal((await recipe(w, 'n')).reason, 'prueba (con 3 ejemplos aprobados de otros sitios)');
     }));
+});
+
+test('si un proyecto cambia de cliente durante la pasada, sus ejemplos dejan de enseñarse', () => {
+  let moved;
+  return run(
+    {
+      ai: async () => {
+        await moved?.();
+        moved = null;
+        return click;
+      }
+    },
+    async w => {
+      const rec = { event: 'sign_up', kind: 'standard', params: { method: fixed('boletin') } };
+      const id = await w.approved('e1', button('Suscribirme al boletín'), rec, { site: 'otro' });
+      await w.db.prepare("update recipes set approved_how='manual' where id=?").bind(id).run();
+      await add(w, 'n1', button('Quiero suscribirme al boletín'));
+      await add(w, 'n2', button('Suscribirme gratis al boletín semanal', { path: '/otra' }));
+      await w.db.prepare("update sites set client_id='c1' where id in ('demo','otro')").run();
+      moved = () => w.db.prepare("update sites set client_id='c2' where id='otro'").run();
+      await single(w);
+      await classify(w);
+      assert.equal(w.calls.length, 2);
+      assert.equal(w.calls[0].input.approved_examples.length, 1);
+      assert.equal(w.calls[1].input.approved_examples, undefined);
+    }
+  );
 });
 
 describe('variantes, incompletos y modo de prueba', () => {

@@ -22,3 +22,17 @@ export async function open(env, s) {
   const [iv, ct] = s.split('.').map(x => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await key(env), ct)));
 }
+// Valor al azar de la instalación. Se mezcla con ADMIN_TOKEN en lo que se entrega fuera (el reto de entrada y el permiso de captura):
+// así, con uno de ellos en la mano no se puede probar claves hasta dar con la de la instalación.
+let salt = null;
+export async function installSalt(env) {
+  const read = async () => (await env.DB.prepare("select v from ai_state where k='auth:salt'").first())?.v;
+  if (!salt) salt = await read();
+  if (!salt) {
+    await env.DB.prepare("insert or ignore into ai_state(k,v) values('auth:salt',?)")
+      .bind(b64u(crypto.getRandomValues(new Uint8Array(32))))
+      .run();
+    salt = await read();
+  }
+  return salt;
+}

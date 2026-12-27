@@ -16,6 +16,8 @@ Una decisión por archivo, `NNNN-titulo-en-kebab-case.md`, numerado desde `0001`
 | [0006](0006-report-propone-y-decide-una-persona.md) | `/report` nunca cambia una receta activa: propone otra y decide una persona | Accepted |
 | [0007](0007-sign-in-with-chatgpt-con-tokens-cifrados.md) | Sign in with ChatGPT como proveedor de IA, con los tokens cifrados (AES-GCM) | Accepted |
 | [0008](0008-otros-proveedores-de-ia-con-clave.md) | Otros proveedores de IA con clave propia, junto a ChatGPT | Accepted |
+| [0009](0009-acceso-con-llaves-y-sesiones-propias.md) | Acceso al dashboard con llaves de acceso y sesiones propias | Accepted |
+| [0010](0010-clientes-aislados-en-una-instalacion.md) | Varios clientes en una instalación, aislados por permisos | Accepted |
 
 ## Reemplazadas
 

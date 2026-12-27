@@ -18,6 +18,7 @@ Una tabla de proveedores en `src/providers.js` y una clave por instalación, que
 ## Consecuencias
 - Añadir un proveedor es añadir una fila a la tabla; `tests/providers.test.js` lo prueba solo.
 - La clave se guarda cifrada, como los tokens de ChatGPT, y no vuelve al navegador. Si cambia `ADMIN_TOKEN` sin `TOKEN_KEY`, hay que guardarla otra vez.
+- Los modelos recomendados (`src/providers.js`) y los enlaces e instrucciones de cada página de claves (`AI_HELP` en `src/site/dashboard.js`) dependen de cada proveedor: hay que revisarlos de vez en cuando. Si un modelo recomendado desaparece, se pide elegir otro.
 - El uso se cobra en la cuenta de ese proveedor, y los textos que se clasifican se le envían a él.
 - Las pruebas simulan cada servicio. Si un proveedor cambia su API, se nota al usarlo: el dashboard muestra el error.
 - El prompt está afinado con ChatGPT: otro modelo puede proponer peor, y por eso las propuestas las sigue decidiendo una persona.

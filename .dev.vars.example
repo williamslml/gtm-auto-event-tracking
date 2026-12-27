@@ -1,7 +1,7 @@
 # Copia este archivo a .dev.vars para probar en local (npm run dev).
 # Al desplegar con el botón "Deploy to Cloudflare", Cloudflare te pide como secretos los valores sin comentar (solo ADMIN_TOKEN).
 
-# Clave para entrar al dashboard. Usa una larga y difícil de adivinar.
+# Clave de la instalación: la pide una sola vez, para quedar como propietario, y cifra lo que se guarda. Usa una larga y difícil de adivinar.
 ADMIN_TOKEN=cambia-esta-clave
 
 # Opcional. Clave para cifrar los tokens de ChatGPT (32 bytes en base64). Si falta, se deriva de ADMIN_TOKEN.

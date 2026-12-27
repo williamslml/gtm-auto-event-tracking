@@ -147,7 +147,18 @@ async function classifyRow(run, row) {
   const known = await knownEvents(db, site.id);
   const relation = await relationOf(db, site.id, el);
   // Ejemplos: recetas que una persona aprobó A MANO en cualquier sitio, para elementos que se parecen a este.
-  if (!run.examples) run.examples = await loadExamples(db);
+  // Si un proyecto cambia de cliente durante la pasada, se vuelven a cargar: lo que dejó de ser del mismo cliente no se enseña.
+  const now = await db
+    .prepare(
+      'select s.client_id client, (select group_concat(id) from (select id from sites where client_id=s.client_id order by id)) peers from sites s where s.id=?'
+    )
+    .bind(site.id)
+    .first();
+  if (!run.examples || run.peers !== now.peers) {
+    site.client = now.client;
+    run.peers = now.peers;
+    run.examples = await loadExamples(db, site);
+  }
   const exs = similarExamples(run.examples, ctx, out, site.id, row.fp);
   let answer;
   try {
