@@ -3,9 +3,8 @@ import { ApiError, createClient, type Client } from './api/client.ts';
 import { accessState, listSites, type Access, type SiteRef } from './api/install.ts';
 import type { Role } from '../../shared/roles.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { Frame } from './components/Frame.tsx';
 import { TipLayer } from './components/TipLayer.tsx';
-import { Empty, Failure, Loading } from './components/ui.tsx';
+import { Screen, Welcome, WelcomeLoading, Go } from './components/Welcome.tsx';
 import type { Links } from './links.ts';
 import { PanelView } from './PanelView.tsx';
 
@@ -52,20 +51,22 @@ export function App({ links }: { links: Links }) {
       {phase.at === 'panel' ? (
         <PanelView client={phase.client} role={phase.role} first={phase.sites} demo={DEMO} />
       ) : (
-        <Frame busy={phase.at === 'loading'}>
+        <Welcome busy={phase.at === 'loading'}>
           <ErrorBoundary>
-            <Suspense fallback={<Loading />}>
-              {phase.at === 'loading' && <Loading />}
+            <Suspense fallback={<WelcomeLoading />}>
+              {phase.at === 'loading' && <WelcomeLoading />}
               {phase.at === 'blocked' && <Blocked status={phase.status} />}
               {phase.at === 'none' && (
-                <Empty tall title="Aún no tienes proyectos">
-                  <p>Pide a quien te invitó que te asigne uno.</p>
-                </Empty>
+                <Screen
+                  icon="person"
+                  title="Aún no tiene proyectos asignados"
+                  text="Solicite a la persona que le invitó que le asigne uno."
+                />
               )}
               {phase.at === 'entry' && <Entry client={phase.client} access={phase.access} links={phase.expired ? null : links} />}
             </Suspense>
           </ErrorBoundary>
-        </Frame>
+        </Welcome>
       )}
       <TipLayer />
     </>
@@ -73,13 +74,17 @@ export function App({ links }: { links: Links }) {
 }
 
 // Sin acceso a la API se dice qué falta, en lugar de quedarse cargando.
-const Blocked = ({ status }: { status: number }) =>
-  status === 503 ? (
-    <Failure
-      title="Falta activar Argoz"
-      text="Quien lo instaló tiene que crear tu enlace con «npm run access». Ábrelo para quedar como propietario."
-      onRetry={() => location.reload()}
-    />
-  ) : (
-    <Failure title="No se pudo conectar con Argoz" text="Vuelve a intentarlo en un momento." onRetry={() => location.reload()} />
-  );
+const Blocked = ({ status }: { status: number }) => (
+  <Screen
+    alert
+    icon={status === 503 ? 'lock' : 'warn'}
+    title={status === 503 ? 'Falta activar Argoz' : 'No se pudo conectar con Argoz'}
+    text={
+      status === 503
+        ? 'Quien realizó la instalación debe crear su enlace con «npm run access». Ábralo para configurar su cuenta de propietario.'
+        : 'Vuelva a intentarlo en un momento.'
+    }
+  >
+    <Go onClick={() => location.reload()}>Reintentar</Go>
+  </Screen>
+);

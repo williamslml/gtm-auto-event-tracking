@@ -15,8 +15,10 @@ const codeOf = (e: unknown): unknown => (e instanceof Error && 'code' in e ? e.c
 function explain(e: unknown): Error {
   if (nameOf(e) === 'InvalidStateError' || codeOf(e) === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
     return new Error('Ese dispositivo ya estaba añadido.');
-  if (nameOf(e) === 'NotAllowedError') return new Error('No se confirmó a tiempo. Vuelve a intentarlo.');
-  return new Error('Este dispositivo o navegador no pudo crear la llave. Activa el bloqueo con huella, rostro o PIN, o prueba con otro.');
+  if (nameOf(e) === 'NotAllowedError') return new Error('No se confirmó a tiempo. Hay que intentarlo de nuevo.');
+  return new Error(
+    'Este dispositivo o navegador no pudo crear la llave. Hace falta tener activado el bloqueo con huella, rostro o PIN, o usar otro.'
+  );
 }
 
 export async function passkey<T>(client: Client, kind: Kind, read: Read<T>, body: unknown = {}): Promise<T> {

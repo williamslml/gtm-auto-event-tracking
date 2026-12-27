@@ -1,4 +1,0 @@
-// Argoz · generado desde src/site/dashboard/ con npm run build: no editar
-import{c as t,f as p,g as l}from"./chunk-5RGPR6XL.js";import{b as d,c as i,d as a,e as r,f as c,h as n,j as m}from"./chunk-A5X6STN6.js";var u=e=>i(e)&&r(e.codes)?{devices:c(e.devices).flatMap(o=>i(o)&&a(o.id)?[{id:o.id,name:a(o.name)?o.name:"",used:m(o.used_at)||0}]:[]),codes:e.codes}:null,v=e=>i(e)&&Array.isArray(e.codes)?n(e.codes):null,h=e=>({devices:o=>e.call("/api/auth/devices",u,{signal:o}),remove:o=>e.call("/api/auth/device/remove",t,{method:"POST",body:{id:o}}),freshCodes:()=>e.call("/api/auth/codes",v,{method:"POST"}),leave:o=>e.call("/api/auth/logout",t,{method:"POST",body:{all:o}})});var s=d(l(),1),f=({codes:e})=>(0,s.jsxs)(s.Fragment,{children:[(0,s.jsx)("pre",{className:"access-codes",id:"accessCodes",children:e.join(`
-`)}),(0,s.jsx)("button",{className:"btn",onClick:()=>{p(e.join(`
-`),"C\xF3digos copiados")},children:"Copiar c\xF3digos"})]});export{v as a,h as b,f as c};

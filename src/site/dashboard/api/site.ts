@@ -243,6 +243,7 @@ export function siteApi(client: Client, site: string) {
       };
     },
     items: (): Promise<Item[]> => get('elements', readItems),
+    health: (signal: AbortSignal): Promise<Health> => get('health', readHealth, signal),
     pages: (): Promise<Pages> => get('pages', readPages),
     changes: (signal: AbortSignal): Promise<Change[]> => get('changes', readChanges, signal),
     decide: (fp: string, status: Decision) => send('POST', 'status', { fp, status }, done),

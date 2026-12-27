@@ -4,23 +4,22 @@ import { PageHead } from '../../components/ui.tsx';
 import { usePanel } from '../../hooks/panel.ts';
 
 export function Onboarding() {
-  const { ai, go } = usePanel(),
+  const { ai, guide, go, owner } = usePanel(),
     connected = ai.chat.connected || !!ai.key.active;
   return (
     <div className="page narrow">
       <PageHead title="Inicio" />
       <div className="card">
         <Step n={1} done={connected} title="Conecta una IA" text="Con tu cuenta de ChatGPT o la clave de otro proveedor.">
-          <button className="btn primary" onClick={() => go('settings')}>
+          <button className="btn primary" onClick={() => guide('ai')}>
             Conectar
           </button>
         </Step>
-        <Step n={2} title="Instala el script" text="Una línea, en el código o en GTM.">
-          <button className="btn" onClick={() => go('settings')}>
+        <Step n={2} title="Pon Argoz en tu sitio" text="Una línea de código. Los eventos aparecerán aquí en minutos.">
+          <button className="btn" onClick={() => (owner ? guide('install') : go('settings'))}>
             Instalar
           </button>
         </Step>
-        <Step n={3} title="Navega tu sitio" text="Los eventos aparecerán aquí en minutos." />
       </div>
     </div>
   );

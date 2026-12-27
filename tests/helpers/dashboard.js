@@ -127,7 +127,7 @@ export async function refused(status) {
   }
 }
 
-// El dashboard contra el Worker real `w`, con la propietaria ya dentro.
+// El dashboard contra el Worker real `w`, con la propietaria ya dentro y los primeros pasos terminados.
 export async function dashboard(w, f, options = {}) {
   const now = Date.now(),
     token = 'sesion-de-prueba';
@@ -139,7 +139,10 @@ export async function dashboard(w, f, options = {}) {
     w.db.prepare("insert or replace into sessions values(?,'ana',?,?,?,?)").bind(h, now, now, now, now + 864e5)
   ]);
   w.session = 'argoz=' + token;
-  const init = ctx => ctx.addCookies([{ name: 'argoz', value: token, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Strict' }]);
+  const init = async ctx => {
+    await ctx.addCookies([{ name: 'argoz', value: token, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Strict' }]);
+    await ctx.addInitScript(() => localStorage.setItem('argoz_guide', 'done'));
+  };
   return open(w, '/dashboard?site=demo', f, { init, ...options });
 }
 

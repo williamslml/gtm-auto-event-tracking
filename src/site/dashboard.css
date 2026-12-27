@@ -1198,43 +1198,16 @@ pre {
 /* ---- Ajustes ---- */
 
 /* Entrada, activación y recuperación */
-#access {
-  max-width: 380px;
-  margin: 0 auto;
-  padding-top: 100px;
-}
-#access form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 20px 0 12px;
-  text-align: left;
-}
-#access form .btn,
-#access > .btn {
-  justify-content: center;
-}
-#access form .btn {
-  margin-top: 8px;
-}
-#accessMsg {
-  min-height: 20px;
-  color: var(--text);
-}
 .access-codes {
   display: grid;
   margin: 16px 0;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: var(--text);
+  color: var(--fg);
   line-height: 1.8;
   text-align: center;
   user-select: all;
-}
-.access-ok {
-  display: block;
-  margin: 16px 0;
 }
 #accessCard > * + * {
   margin-top: 14px;
@@ -2049,6 +2022,418 @@ th.narrow {
 /* Al volver atrás con el teclado, la cabecera fija no tapa lo enfocado. */
 .detail {
   scroll-padding-top: 160px;
+}
+/* Antes de tener el panel: el logo en la esquina y una tarjeta con un paso, sobre un fondo de puntos. */
+.welcome {
+  --ink: #0a0a0a;
+  --ink2: #52525b;
+  --ink3: #71717a;
+  --edge: #e4e4e7;
+  --w-mono: 'JetBrains Mono', var(--mono);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: #fafafa radial-gradient(#e4e4e7 1px, transparent 1px) 0 0 / 24px 24px;
+  color: var(--ink);
+  font:
+    14.5px/1.55 'Inter',
+    var(--sans);
+}
+.welcome .logo {
+  align-self: flex-start;
+  gap: 12px;
+  height: auto;
+  margin: 0;
+  padding: 24px 32px;
+  border: 0;
+}
+.welcome .logo .brand {
+  width: 36px;
+  height: 36px;
+}
+.welcome .logo .lbt {
+  font-size: 23px;
+}
+.welcome > :last-child,
+.welcome #access {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.welcome #access {
+  gap: 28px;
+  width: 100%;
+  padding: 16px 20px 48px;
+}
+.w-loading {
+  color: var(--ink2);
+}
+.w-badge {
+  position: absolute;
+  top: 30px;
+  right: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.w-steps {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+/* La línea va del centro del primer círculo al del último; encima, lo recorrido. */
+.w-steps::before,
+.w-steps::after {
+  position: absolute;
+  top: 15px;
+  left: 40px;
+  width: calc(100% - 80px);
+  height: 2px;
+  background: var(--edge);
+  content: '';
+}
+.w-steps::after {
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.w-steps.at-2::after {
+  transform: scaleX(0.3333);
+}
+.w-steps.at-3::after {
+  transform: scaleX(0.6667);
+}
+.w-steps.at-4::after {
+  transform: none;
+}
+.w-steps li {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 72px;
+  color: var(--ink3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.w-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.w-num .i {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.8;
+}
+.w-steps .done {
+  color: var(--ink2);
+}
+.w-steps .now {
+  color: var(--ink);
+  font-weight: 600;
+}
+.w-steps :is(.now, .done) .w-num {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.w-steps .now .w-num {
+  box-shadow: 0 0 0 5px rgb(10 10 10 / 8%);
+}
+.w-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 32px 32px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 8px 24px -4px rgb(0 0 0 / 6%);
+  animation: w-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes w-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.w-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 18px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #f4f4f5;
+}
+.w-icon .i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+.w-card h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.w-text {
+  margin: 0 0 24px;
+  color: var(--ink2);
+  text-align: center;
+}
+.w-text code {
+  font-family: var(--w-mono);
+  font-size: 0.92em;
+}
+.welcome #access form {
+  display: block;
+  margin: 0;
+}
+.w-field {
+  margin-bottom: 18px;
+}
+.w-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+}
+.w-label label {
+  font-weight: 600;
+}
+.w-label a {
+  color: var(--ink2);
+  text-decoration: underline;
+}
+.w-input {
+  position: relative;
+}
+.w-input .i {
+  position: absolute;
+  top: 14.5px;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: var(--ink3);
+  pointer-events: none;
+  stroke-width: 1.8;
+}
+.w-input select ~ .i {
+  right: 14px;
+  left: auto;
+}
+.welcome .input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px 0 42px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+}
+.welcome select.input {
+  padding-right: 40px;
+  appearance: none;
+  cursor: pointer;
+}
+.welcome .input:focus {
+  border-color: var(--ink);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(10 10 10 / 8%);
+}
+.w-note {
+  margin: -8px 0 18px;
+  color: var(--ink3);
+  font-size: 12.5px;
+}
+.w-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.w-problem:not(:empty) {
+  margin-bottom: 18px;
+}
+:is(.w-field, .w-note):has(+ .w-problem:not(:empty)) {
+  margin-bottom: 8px;
+}
+.w-problem .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+}
+.welcome .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.welcome .btn:hover {
+  background: #27272a;
+}
+.welcome .btn .i {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+.w-skip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--ink3);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.w-skip:hover {
+  color: var(--ink);
+}
+.w-skip .i {
+  width: 14px;
+  height: 14px;
+}
+.w-copy {
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #fafafa;
+  cursor: pointer;
+}
+.w-copy:hover {
+  border-color: var(--ink);
+}
+.w-copy button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  background: none;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.w-copy .i {
+  width: 14px;
+  height: 14px;
+}
+.w-copy code {
+  display: block;
+  font: 12px/1.55 var(--w-mono);
+  word-break: break-all;
+}
+.w-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  font: 12.5px/1.55 var(--w-mono);
+  text-align: center;
+}
+.w-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f4f4f5;
+  color: var(--ink2);
+  font-size: 13.3px;
+  line-height: 1.4;
+}
+.w-status.ok {
+  color: var(--ink);
+  font-weight: 500;
+}
+.w-status .i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--green);
+}
+.w-status i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: w-pulse 1.6s ease-in-out infinite;
+}
+@keyframes w-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (max-width: 480px) {
+  .welcome .logo {
+    padding: 20px;
+  }
+  .w-badge {
+    top: 26px;
+    right: 20px;
+  }
+  .w-card {
+    padding: 28px 22px 24px;
+  }
+  .w-codes {
+    grid-template-columns: 1fr;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
