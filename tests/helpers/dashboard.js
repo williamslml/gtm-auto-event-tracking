@@ -1,9 +1,9 @@
 // El dashboard real (los archivos de public/) en un navegador real: contra el Worker o en modo demo.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { launch } from './browser.js';
-import { TOKEN } from './worker.js';
 
 const TYPES = {
   html: 'text/html; charset=utf-8',
@@ -14,13 +14,16 @@ const TYPES = {
 
 // Reenvía una petición al Worker de la prueba y devuelve su respuesta.
 export async function pass(w, req, res, body) {
-  const headers = {
-    'content-type': req.headers['content-type'] || 'text/plain',
-    'x-admin-token': req.headers['x-admin-token'] || ''
-  };
+  const headers = { 'content-type': req.headers['content-type'] || 'text/plain' };
+  for (const h of ['cookie', 'origin', 'sec-fetch-site', 'user-agent']) if (req.headers[h]) headers[h] = req.headers[h];
   try {
-    const r = await w.fetch(req.url, { method: req.method, headers, body: req.method === 'GET' ? undefined : body });
-    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain' });
+    const r = await w.mf.dispatchFetch(`http://${req.headers.host}${req.url}`, {
+      method: req.method,
+      headers,
+      body: req.method === 'GET' ? undefined : body
+    });
+    const set = r.headers.get('set-cookie');
+    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain', ...(set ? { 'set-cookie': set } : {}) });
     res.end(Buffer.from(await r.arrayBuffer()));
   } catch (e) {
     // La página envía su último paquete al cerrarse, cuando el Worker de la prueba ya se detuvo: se responde sin él.
@@ -58,7 +61,8 @@ async function serve(w) {
 
 // Abre `path` en una página nueva, ejecuta `f(pg, { requests })` y comprueba que no hubo errores de script ni de consola.
 // `requests` son las rutas que la página pidió, en orden.
-async function open(w, path, f, { init, fixedTime, viewport } = {}) {
+// `host`: las llaves de acceso piden un nombre, no una IP. `ready` es lo que se espera al abrir; `allow`, los errores de consola previstos.
+export async function open(w, path, f, { init, fixedTime, viewport, ready = '#nav button', allow, host = '127.0.0.1' } = {}) {
   const server = await serve(w);
   const browser = await launch();
   const ctx = await browser.newContext({ locale: 'es-ES', timezoneId: 'UTC', ...(viewport ? { viewport } : {}) });
@@ -70,13 +74,13 @@ async function open(w, path, f, { init, fixedTime, viewport } = {}) {
   pg.on('request', r => requests.push(new URL(r.url()).pathname));
   pg.on('pageerror', e => errors.push('error: ' + e.message));
   pg.on('console', m => {
-    if (m.type() === 'error') errors.push('consola: ' + m.text());
+    if (m.type() === 'error' && !(allow && allow.test(m.text()))) errors.push('consola: ' + m.text());
   });
-  if (init) await init(ctx);
+  if (init) await init(ctx, pg);
   if (fixedTime) await pg.clock.setFixedTime(fixedTime);
   try {
-    await pg.goto(`http://127.0.0.1:${server.address().port}${path}`);
-    await pg.waitForSelector('#nav button', { state: 'attached' });
+    await pg.goto(`http://${host}:${server.address().port}${path}`);
+    await pg.waitForSelector(ready, { state: 'attached' });
     await f(pg, { requests });
     assert.deepEqual(errors, []);
   } finally {
@@ -86,10 +90,45 @@ async function open(w, path, f, { init, fixedTime, viewport } = {}) {
   }
 }
 
-// El dashboard contra el Worker real `w`, con la clave ya guardada.
-export function dashboard(w, f) {
-  const init = ctx => ctx.addInitScript(t => localStorage.setItem('argoz_tok', t), TOKEN);
-  return open(w, '/dashboard?site=demo', f, { init });
+// El dashboard cuando la API responde siempre `status` (0: no hay conexión). Devuelve lo que se ve y los avisos del navegador.
+export async function refused(status) {
+  const server = await serve(null);
+  const ctx = await (await launch()).newContext();
+  const pg = await ctx.newPage();
+  const dialogs = [];
+  const errors = [];
+  pg.on('dialog', d => {
+    dialogs.push(d.message());
+    d.accept('equivocada');
+  });
+  pg.on('pageerror', e => errors.push(e.message));
+  await ctx.route('**/api/**', route => (status ? route.fulfill({ status, json: { error: 'x' } }) : route.abort()));
+  try {
+    await pg.goto(`http://127.0.0.1:${server.address().port}/dashboard`);
+    await pg.locator('#content [role=alert]').waitFor({ state: 'attached' });
+    const text = await pg.innerText('#content');
+    return { text, dialogs, errors };
+  } finally {
+    await ctx.close();
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+// El dashboard contra el Worker real `w`, con la propietaria ya dentro.
+export async function dashboard(w, f, options = {}) {
+  const now = Date.now(),
+    token = 'sesion-de-prueba';
+  await w.fetch('/api/auth/state'); // crea la base
+  const h = createHash('sha256').update(token).digest('base64url');
+  await w.db.batch([
+    w.db.prepare("insert or ignore into users(id,name,role,created_at) values('ana','Ana','owner',?)").bind(now),
+    w.db.prepare("insert or ignore into credentials(id,user_id,name,created_at,used_at) values('c1','ana','Windows',?,?)").bind(now, now),
+    w.db.prepare("insert or replace into sessions values(?,'ana',?,?,?,?)").bind(h, now, now, now, now + 864e5)
+  ]);
+  w.session = 'argoz=' + token;
+  const init = ctx => ctx.addCookies([{ name: 'argoz', value: token, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Strict' }]);
+  return open(w, '/dashboard?site=demo', f, { init, ...options });
 }
 
 // El dashboard en modo demo (public/dashboard-demo.js y public/demo-data.json): sin Worker, sin base y sin IA.

@@ -1,12 +1,14 @@
 // Señales del script: /collect guarda lo que el script ve en el sitio y /report avisa de una receta que ya no lee un dato.
-import { flag, readJson, trace } from './pages.js';
+import { flag, match, readJson, trace } from './pages.js';
 import { readBody } from './body.js';
 import { FP, H, ORIGIN, isObj, arr } from './http.js';
 import { getSite } from './sites.js';
+import { allowed, full, reserve } from './limit.js';
 
 // Contexto y resultado tal como los espera el resto del código: lo que llega con otro tipo se quita (el elemento se conserva).
 const MAX_BODY = 500000,
-  MAX_CTX = 64000;
+  MAX_CTX = 64000,
+  MAX_ITEMS = 1000; // el script corta cada envío a 60 KB, donde no caben tantos: solo frena un abuso
 const TEXTS = [
   'role',
   'type',
@@ -54,46 +56,55 @@ function cleanOutcome(x) {
 }
 const count = v => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 10000) : 0);
 // Si un lote falla, se guarda sentencia a sentencia: una mala no arrastra a las demás.
+// Devuelve cuántas filas escribió, contando los índices, como las cuenta Cloudflare.
 async function save(db, st, site) {
+  let rows = 0;
+  const add = r => (rows += r?.meta?.rows_written || 0);
   for (let i = 0; i < st.length; i += 50) {
     const part = st.slice(i, i + 50);
     try {
-      await db.batch(part);
+      (await db.batch(part)).forEach(add);
     } catch (e) {
       trace('collect', site, e);
-      for (const x of part) await x.run().catch(() => {});
+      for (const x of part) add(await x.run().catch(() => null));
     }
   }
+  return rows;
 }
 
 // Dominio marcado como de pruebas en el dashboard.
-const isTest = (cfg, org) =>
-  (cfg.test_origins || []).some(x => {
-    try {
-      return new RegExp(
-        '^' +
-          x
-            .split('*')
-            .map(y => y.replace(/[.+?^${}()|[\]\\]/g, c => '\\' + c))
-            .join('.*') +
-          '$',
-        'i'
-      ).test(org);
-    } catch (e) {
-      return false;
-    }
-  });
+const isTest = (cfg, org) => arr(cfg.test_origins).some(x => match(String(x).toLowerCase(), org.toLowerCase()));
 
 export async function collect(req, env) {
   try {
     const text = await readBody(req, MAX_BODY);
     const d = JSON.parse(text);
     if (!isObj(d)) throw new Error('paquete sin formato');
-    const items = arr(d.items).map(it =>
-      isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx))
-        ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) }
-        : null
-    );
+    if (arr(d.items).length > MAX_ITEMS) trace('collect', String(d.site), d.items.length - MAX_ITEMS + ' elementos de más');
+    const items = arr(d.items)
+      .slice(0, MAX_ITEMS)
+      .map(it =>
+        isObj(it) && FP.test(it.fp) && (it.ctx == null || cleanCtx(it.ctx))
+          ? { fp: it.fp, ctx: it.ctx == null ? null : cleanCtx(it.ctx), o: cleanOutcome(it.outcome) }
+          : null
+      );
+    // Cuánto escribiría este envío. Lo que pasa del límite se descarta: el script repite lo importante en la visita siguiente.
+    // Presencia de los elementos de eventos activos: cada uno cuenta una vez por envío, aunque venga repetido.
+    const present = key => [
+      ...new Set(
+        arr(d.pres)
+          .filter(isObj)
+          .slice(0, 10)
+          .flatMap(p => arr(p[key]).slice(0, 200))
+          .filter(x => FP.test(x))
+      )
+    ];
+    const seen = present('seen'),
+      miss = present('miss');
+    const keys = [d.fires, d.unresolved, d.covered, d.vals].map(x => Object.keys(isObj(x) ? x : {}));
+    const weight = [d.items, d.steps, seen, miss, ...keys].reduce((n, x) => n + Math.min(arr(x).length, MAX_ITEMS), 1);
+    if (!(await allowed(env, req, 'collect', weight))) throw new Error('demasiadas señales por minuto desde la misma conexión');
+    if (await full(env)) throw new Error('límite diario de señales alcanzado (DAILY_ROWS)');
     const good = items.filter(Boolean),
       fires = isObj(d.fires) ? d.fires : {},
       unresolved = isObj(d.unresolved) ? d.unresolved : {},
@@ -139,7 +150,7 @@ export async function collect(req, env) {
         )
       );
       if (isTest(s.config, org)) {
-        await db.batch(st);
+        await reserve(env, st.length, () => save(db, st, s.id));
         return new Response(null, { status: 204, headers: H });
       }
     }
@@ -228,7 +239,7 @@ export async function collect(req, env) {
             .bind(o, o, o, o, o, s.id, fp)
         ); // varios resultados distintos (éxito y fallo)
     }
-    for (const fp of new Set([...Object.keys(fires), ...Object.keys(unresolved), ...Object.keys(covered)])) {
+    for (const fp of new Set([...Object.keys(fires), ...Object.keys(unresolved), ...Object.keys(covered)].slice(0, MAX_ITEMS))) {
       const f = count(fires[fp]),
         u = count(unresolved[fp]),
         c = count(covered[fp]);
@@ -272,18 +283,11 @@ export async function collect(req, env) {
       }
     }
     // Presencia en la página de los elementos de eventos activos (salud, punto 3).
-    for (const pr of arr(d.pres).filter(isObj).slice(0, 10)) {
-      for (const fp of arr(pr.seen)
-        .filter(x => FP.test(x))
-        .slice(0, 200))
-        st.push(db.prepare('update elements set last_present=?, misses=0, present_ever=1 where site=? and fp=?').bind(now, s.id, fp));
-      for (const fp of arr(pr.miss)
-        .filter(x => FP.test(x))
-        .slice(0, 200))
-        st.push(db.prepare('update elements set misses=coalesce(misses,0)+1 where site=? and fp=?').bind(s.id, fp));
-    }
+    for (const fp of seen)
+      st.push(db.prepare('update elements set last_present=?, misses=0, present_ever=1 where site=? and fp=?').bind(now, s.id, fp));
+    for (const fp of miss) st.push(db.prepare('update elements set misses=coalesce(misses,0)+1 where site=? and fp=?').bind(s.id, fp));
     if (isObj(d.inv)) st.push(db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind('inv:' + s.id, JSON.stringify(d.inv)));
-    await save(db, st, s.id);
+    await reserve(env, st.length, () => save(db, st, s.id));
   } catch (e) {
     trace('collect', null, e);
   } // siempre 204
@@ -294,6 +298,7 @@ export async function collect(req, env) {
 // contexto actual. Es pública: nunca cambia la receta, solo hace que la IA proponga otra (src/repair.js).
 export async function report(req, env) {
   try {
+    if (!(await allowed(env, req, 'report', 20)) || (await full(env))) throw new Error('demasiados avisos');
     const text = await readBody(req, MAX_BODY);
     const d = JSON.parse(text),
       missing = isObj(d)

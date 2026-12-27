@@ -10,6 +10,7 @@
     "deploy": "wrangler deploy",
     "deploy:prod": "wrangler deploy -c wrangler.prod.toml",
     "doctor": "node scripts/doctor.mjs",
+    "access": "node scripts/access.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -38,7 +39,7 @@
     ],
     "bindings": {
       "ADMIN_TOKEN": {
-        "description": "Clave para entrar al dashboard de Argoz. Usa una larga y difícil de adivinar; te la pedirá al abrirlo."
+        "description": "Clave de la instalación. Usa una larga y difícil de adivinar: Argoz te la pedirá una sola vez, para que quedes como propietario."
       }
     }
   },
@@ -56,5 +57,9 @@
   ],
   "engines": {
     "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1"
   }
 }

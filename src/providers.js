@@ -2,18 +2,35 @@
 import { publicUrl } from './http.js';
 import { modelJson, AI_MS } from './chatgpt.js';
 
+// model: el recomendado, económico y suficiente para clasificar; se elige solo si la cuenta lo ofrece. prefix: así empiezan sus claves, solo si su documentación lo dice.
 // check: ruta que valida la clave, si la lista de modelos es pública. json: su documentación admite response_format json_object. Sin él basta el prompt, que ya pide solo JSON.
 export const PROVIDERS = {
-  anthropic: { name: 'Claude (Anthropic)', url: 'https://api.anthropic.com/v1', format: 'anthropic', model: 'claude-opus-5-6' },
-  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', json: true },
-  gemini: { name: 'Gemini (Google)', url: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', json: true, check: '/key' },
-  mistral: { name: 'Mistral', url: 'https://api.mistral.ai/v1', json: true },
-  deepseek: { name: 'DeepSeek', url: 'https://api.deepseek.com', json: true },
-  groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', json: true },
-  xai: { name: 'Grok (xAI)', url: 'https://api.grok.com/v1' },
+  anthropic: {
+    name: 'Claude (Anthropic)',
+    url: 'https://api.anthropic.com/v1',
+    format: 'anthropic',
+    model: 'claude-opus-5-6',
+    prefix: 'sk-ant-'
+  },
+  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', json: true, model: 'gpt-6-luna' },
+  gemini: { name: 'Gemini (Google)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite' },
+  openrouter: {
+    name: 'OpenRouter',
+    url: 'https://openrouter.ai/api/v1',
+    json: true,
+    check: '/key',
+    model: 'openai/gpt-6-luna',
+    prefix: 'sk-or-v1-'
+  },
+  mistral: { name: 'Mistral', url: 'https://api.mistral.ai/v1', json: true, model: 'mistral-small-latest' },
+  deepseek: { name: 'DeepSeek', url: 'https://api.deepseek.com', json: true, model: 'deepseek-flash' },
+  groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', json: true, model: 'openai/gpt-oss-20b' },
+  xai: { name: 'Grok (xAI)', url: 'https://api.grok.com/v1', model: 'grok-4.3' },
   custom: { name: 'Otro compatible con OpenAI', json: true }
 };
+
+// De quién es una clave, por cómo empieza; null si no se distingue.
+export const ownerOf = key => Object.keys(PROVIDERS).find(id => PROVIDERS[id].prefix && key.startsWith(PROVIDERS[id].prefix)) || null;
 
 // Dirección base de un servicio propio (Ollama, LM Studio, una pasarela…), sin la barra final.
 export const customUrl = x => (publicUrl(x) ? x.replace(/\/+$/, '') : null);
@@ -91,7 +108,7 @@ export async function listModels({ provider, url, key }) {
   } catch {
     throw new Error('No se pudo conectar con ' + p.name);
   }
-  if ([400, 401, 403].includes(r.status)) throw new Error(p.name + ' no acepta esta clave');
+  if ([400, 401, 403].includes(r.status)) throw new Error(p.name + ' no acepta esta clave. Cópiala otra vez, entera.');
   if (r.status === 404 && provider === 'custom') return []; // no todos los servicios propios listan sus modelos
   if (!r.ok) throw new Error(`${p.name} respondió ${r.status}`);
   const j = await r.json().catch(() => ({}));

@@ -1677,6 +1677,175 @@ pre {
   gap: 16px;
   flex-wrap: wrap;
 }
+/* Entrada, activación y recuperación */
+#access {
+  max-width: 380px;
+  margin: 0 auto;
+  padding-top: 100px;
+}
+#access form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 12px;
+  text-align: left;
+}
+#access form .btn,
+#access > .btn {
+  justify-content: center;
+}
+#access form .btn {
+  margin-top: 8px;
+}
+#accessMsg {
+  min-height: 20px;
+  color: var(--text);
+}
+.access-codes {
+  display: grid;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  line-height: 1.8;
+  text-align: center;
+  user-select: all;
+}
+.access-ok {
+  display: block;
+  margin: 16px 0;
+}
+#accessCard > * + * {
+  margin-top: 14px;
+}
+/* Equipo: clientes, proyectos y personas */
+.team-c {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+.team-c:first-child {
+  margin-top: 0;
+}
+.team-c h4 {
+  margin: 0;
+  font-size: 14px;
+}
+#teamPage .card-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sheet {
+  max-height: 88vh;
+  overflow: auto;
+}
+.sheet > label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.sheet fieldset {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.sheet legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.sheet .sheet-msg {
+  min-height: 20px;
+  margin: 10px 0;
+  color: var(--red);
+}
+.team-s {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.team-s.sub {
+  padding-left: 24px;
+}
+@media (max-width: 767px) {
+  #teamPage .loc {
+    flex-wrap: wrap;
+  }
+  #teamPage .loc-m {
+    flex-basis: 100%;
+  }
+}
+/* Asistente «Conecta tu IA» */
+.ai-step {
+  margin: 18px 0 8px;
+  font-weight: 600;
+}
+.ai-step:first-child {
+  margin-top: 0;
+}
+.ai-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.ai-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-pick:hover {
+  background: var(--hover);
+}
+.ai-pick.main {
+  grid-column: 1 / -1;
+  border-color: var(--fg);
+}
+.ai-pick span {
+  color: var(--fg2);
+  font-size: 13px;
+}
+.ai-get {
+  flex-wrap: wrap;
+}
+.ai-get a {
+  color: inherit;
+  text-decoration: none;
+}
+#aiCost {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+#aiMsg {
+  outline: none;
+}
+#aiMsg:not(:empty) {
+  margin-top: 14px;
+}
+.ai-more {
+  margin-top: 14px;
+}
+.ai-more summary {
+  cursor: pointer;
+  color: var(--fg2);
+}
+.ai-more .lbl {
+  display: block;
+  margin-top: 10px;
+}
 .steps {
   margin: 0 0 14px;
   padding-left: 20px;

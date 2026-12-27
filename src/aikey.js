@@ -1,5 +1,6 @@
 // Clave de un proveedor de IA puesta en el dashboard: se guarda cifrada, con su modelo, y se elige si va antes o después de ChatGPT.
-import { PROVIDERS, customUrl, listModels } from './providers.js';
+import { PROVIDERS, customUrl, listModels, ownerOf, askProvider } from './providers.js';
+import { systemPrompt } from './prompt.js';
 import { ready as chatgptReady } from './chatgpt.js';
 import { seal, open } from './seal.js';
 
@@ -19,7 +20,9 @@ async function load(env) {
 }
 
 // Comprueba la clave pidiendo la lista de modelos y la guarda. Devuelve los modelos para elegir.
+// Si por su comienzo es de otro proveedor conocido, se usa ese: así nunca se envía al que no es.
 export async function saveKey(env, { provider, key, url }) {
+  if (provider !== 'custom' && typeof key === 'string') provider = ownerOf(key) || provider;
   const p = typeof provider === 'string' && Object.hasOwn(PROVIDERS, provider) && PROVIDERS[provider];
   if (!p) throw new Error('Proveedor desconocido');
   if (typeof key !== 'string' || !/^[\x21-\x7e]{8,500}$/.test(key)) throw new Error('Pega la clave completa, sin espacios');
@@ -44,6 +47,16 @@ export const removeKey = env => env.DB.prepare("delete from ai_state where k in 
 export async function models(env) {
   const ai = await load(env);
   return ai ? listModels(ai) : [];
+}
+
+// Clasifica un botón de ejemplo con la clave guardada, aunque ChatGPT vaya primero. Es una petición real: se cobra en esa cuenta.
+const SAMPLE = 'Solicitar presupuesto';
+export async function testKey(env, cat) {
+  const ai = await load(env);
+  if (!ai?.model) throw new Error('Guarda antes la clave y el modelo');
+  const { event } = (await askProvider(ai, systemPrompt(cat), { element: { tag: 'button', text: SAMPLE, path: '/' } })) || {};
+  if (typeof event !== 'string') throw new Error('El modelo no devolvió un evento');
+  return { text: SAMPLE, event };
 }
 
 // Qué IA responde ahora: { chatgpt: true }, { provider, … }, { env: true } (LLM_KEY) o null. Si la primera no está lista, va la otra.

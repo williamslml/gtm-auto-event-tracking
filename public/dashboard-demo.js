@@ -70,7 +70,14 @@ window.ArgozDemo = (function () {
       const models = [{ id: 'modelo-de-ejemplo', name: 'Modelo de ejemplo' }];
       if (p === '/api/ai_models') return res(models);
       const a = (D.ai = D.ai || { provider: null, model: null, first: 'chatgpt' });
-      if (m === 'PUT') Object.assign(a, b.provider === null ? { provider: null, model: null, first: 'chatgpt' } : { ...b, key: undefined });
+      if (m === 'POST') return res({ text: 'Solicitar presupuesto', event: 'generate_lead' });
+      if (m === 'PUT')
+        Object.assign(
+          a,
+          b.provider === null
+            ? { provider: null, model: null, first: 'chatgpt' }
+            : { ...b, key: undefined, ...(b.provider ? { model: models[0].id } : {}) }
+        );
       return res({
         ...a,
         name: names[a.provider] || null,

@@ -4,8 +4,10 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { Response } from 'miniflare';
 import { close } from './helpers/browser.js';
-import { demo, go, visibleText } from './helpers/dashboard.js';
+import { dashboard, demo, go, open, refused, visibleText } from './helpers/dashboard.js';
+import { button, worker } from './helpers/worker.js';
 
 after(close);
 
@@ -22,13 +24,13 @@ const VIEWS = [
 // Depende de public/demo-data.json y de la hora fija de la prueba: si los datos de ejemplo se regeneran
 // (`npm run demo:snapshot`) o cambia a propósito lo que se ve en una vista, sus huellas se actualizan en ese mismo cambio.
 const SNAPSHOT = {
-  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '1cc2e1b12b58'],
-  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', 'ac0e668df422'],
-  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', '71717a9e907f'],
-  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '9c5552991325'],
-  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '73af9bad355e'],
-  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', 'f057378c2a5b'],
-  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', '1e35769b14a2']
+  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '42a92a9f3dce'],
+  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', 'c4cb30d75131'],
+  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', 'ee0d829ff48f'],
+  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '03fb53c4f0e1'],
+  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '9c8219c0a145'],
+  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', '1affc1a9edca'],
+  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', 'acfa42aa3110']
 };
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -69,6 +71,25 @@ test('«Ver en el sitio» abre la página con el elemento marcado y el panel de 
   });
 });
 
+test('«Ver en el sitio» no sale del sitio aunque la ruta recibida lo intente', async () => {
+  await demo(async pg => {
+    const opened = await pg.evaluate(async () => {
+      let n = 0;
+      window.open = () => (n++, null);
+      const i = items.find(x => x.ctx && x.ctx.tag !== 'route');
+      for (const path of ['@mala.test/', '.mala.test/', ':444/']) {
+        i.ctx = { ...i.ctx, example: path, path };
+        await openSite(i.fp);
+      }
+      const bad = n;
+      i.ctx = { ...i.ctx, example: '/', path: '/' };
+      await openSite(i.fp);
+      return [bad, n > 0];
+    });
+    assert.deepEqual(opened, [0, true]);
+  });
+});
+
 test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la dirección no se queda a la vista', async () => {
   await demo(
     async pg => {
@@ -87,37 +108,279 @@ test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la direcc
   );
 });
 
-test('en Ajustes se añade otro proveedor de IA, se elige modelo y orden, y se quita; ChatGPT sigue conectado', async () => {
+test('«Conecta tu IA»: se elige el proveedor, se pega la clave, se prueba sola, se cambia el orden y se quita; ChatGPT sigue conectado', async () => {
   await demo(
     async pg => {
       const dialogs = [];
       pg.on('dialog', d => (dialogs.push(d.message()), d.accept()));
-      const names = await pg.locator('#aiProv option').allTextContents();
+      const names = await pg.locator('.ai-pick b').allTextContents();
       for (const n of ['Claude (Anthropic)', 'OpenAI', 'Gemini (Google)', 'OpenRouter', 'Mistral', 'DeepSeek', 'Groq', 'Grok (xAI)'])
         assert.ok(names.includes(n), n);
-      await pg.selectOption('#aiProv', 'custom');
+      await pg.click('.ai-pick:has-text("Otro compatible")');
       assert.equal(await pg.locator('#aiUrl').count(), 1);
-      await pg.selectOption('#aiProv', 'anthropic');
+      await pg.click('button:has-text("Elegir otra")');
+      await pg.click('.ai-pick:has-text("Claude")');
       assert.equal(await pg.locator('#aiUrl').count(), 0);
+      assert.equal(await pg.getAttribute('#aiGet', 'href'), 'https://platform.claude.com/keys/api-keys');
       assert.equal(await pg.getAttribute('#aiKey', 'type'), 'password');
+      await pg.click('#aiGo');
+      await pg.locator('#aiMsg', { hasText: 'Pega aquí tu clave' }).waitFor();
       await pg.fill('#aiKey', 'clave-secreta-123');
-      await pg.click('button[onclick="aiKeySave()"]');
-      await pg.fill('#aiModel', 'modelo-de-ejemplo');
+      await pg.press('#aiKey', 'Enter');
+      await pg.locator('#aiMsg', { hasText: 'Listo, tu IA funciona' }).waitFor();
+      assert.match(await pg.textContent('#aiMsg'), /Solicitar presupuesto[\s\S]*generate_lead[\s\S]*ChatGPT sigue respondiendo primero/);
       assert.ok(!(await pg.content()).includes('clave-secreta-123'));
-      await pg.click('button[onclick^="aiSave({ model"]');
-      await pg.locator('#toast.on', { hasText: 'Modelo guardado' }).waitFor();
       assert.equal(await pg.textContent('#aiName'), 'ChatGPT', 'ChatGPT va primero');
       await pg.selectOption('#aiFirst', 'key');
       await pg.locator('#aiName', { hasText: 'Claude (Anthropic)' }).waitFor();
       assert.equal(await pg.textContent('#aiTxt'), 'modelo-de-ejemplo');
+      await pg.click('.ai-more summary');
+      await pg.fill('#aiModel', 'otro-modelo');
+      await pg.click('button[onclick^="aiSave({ model"]');
+      await pg.locator('#toast.on', { hasText: 'Modelo guardado' }).waitFor();
       await pg.click('button[onclick="aiOff()"]');
       await pg.locator('#aiName', { hasText: 'ChatGPT' }).waitFor();
-      await pg.waitForSelector('#aiProv');
+      await pg.waitForSelector('.ai-pick');
       assert.deepEqual(dialogs, ['¿Quitar la clave de Claude (Anthropic)?']);
       assert.equal(await pg.locator('button[onclick="cgOff()"]').count(), 1, 'ChatGPT sigue conectado');
     },
     { rest: '#settings' }
   );
+});
+
+test('«Conecta tu IA» contra el Worker: dice qué hacer si la clave, el saldo o el modelo fallan, y reconoce de quién es la clave', async () => {
+  let accepts = false,
+    models = ['claude-opus-5-6'],
+    status = 402;
+  const w = await worker({
+    net: (url, body) => {
+      if (!accepts) return new Response('', { status: 401 });
+      if (!body) return Response.json({ data: models.map(id => ({ id })) });
+      if (status !== 200) return new Response('', { status });
+      return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"event":"generate_lead"}' }] });
+    }
+  });
+  try {
+    await dashboard(w, async pg => {
+      const says = text => pg.locator('#aiMsg', { hasText: text }).waitFor();
+      await go(pg, 'settings');
+      assert.equal(await pg.locator('.ai-pick.main', { hasText: 'Usar mi cuenta de ChatGPT' }).count(), 1);
+      await pg.click('.ai-pick:has-text("Mistral")');
+      await pg.fill('#aiKey', 'sk-ant-secreta-123');
+      // Fallar aquí responde 400 y el navegador lo anota en la consola: se simula esa única respuesta con el mismo cuerpo.
+      await pg.route('**/api/ai', async route => {
+        const r = await route.fetch();
+        await route.fulfill({ status: 200, contentType: 'application/json', body: await r.text() });
+      });
+      await pg.click('#aiGo');
+      await says('no acepta esta clave. Cópiala otra vez, entera');
+      assert.equal(await pg.inputValue('#aiKey'), 'sk-ant-secreta-123', 'se puede corregir sin empezar de nuevo');
+      accepts = true;
+      await pg.click('#aiGo');
+      await says('Tu cuenta no tiene saldo');
+      assert.match(await pg.textContent('#aiCard'), /Claude \(Anthropic\)/, 'la clave era de Claude, no de Mistral');
+      for (const [code, text] of [
+        [401, 'La clave ya no funciona'],
+        [403, 'tope de gasto'],
+        [404, 'Elige otro en Opciones avanzadas'],
+        [429, 'llegó a su límite'],
+        [500, 'La IA no respondió bien'],
+        [200, 'Listo, tu IA funciona']
+      ]) {
+        status = code;
+        await pg.click('#aiTry');
+        await says(text);
+      }
+      assert.ok(
+        w.net.every(c => c.url.startsWith('https://api.anthropic.com/')),
+        'la clave no se envía a otro proveedor'
+      );
+      // Si la cuenta no ofrece el modelo recomendado, se pide elegir uno.
+      models = ['otro'];
+      await pg.evaluate(() => (window.confirm = () => true));
+      await pg.click('button[onclick="aiOff()"]');
+      await pg.click('.ai-pick:has-text("Claude")');
+      await pg.fill('#aiKey', 'sk-ant-secreta-123');
+      await pg.click('#aiGo');
+      await says('Falta elegir un modelo');
+      await pg.fill('#aiModel', 'otro');
+      await pg.click('button[onclick^="aiSave({ model"]');
+      await pg.waitForSelector('#aiTry');
+    });
+  } finally {
+    await w.stop();
+  }
+});
+
+test('sin clave, con una equivocada o sin conexión, el dashboard dice qué pasa en lugar de quedarse cargando', async () => {
+  for (const [status, message, action] of [
+    [503, /Falta activar Argoz[\s\S]*enlace/, /Reintentar/],
+    [500, /No se pudo conectar/, /Reintentar/],
+    [0, /No se pudo conectar/, /Reintentar/]
+  ]) {
+    const r = await refused(status);
+    assert.match(r.text, message);
+    assert.match(r.text, action);
+    assert.deepEqual([r.dialogs, r.errors], [[], []], String(status));
+  }
+});
+
+// Un dispositivo con huella, simulado por el navegador. Solo Chromium lo permite; las reglas del servidor se prueban en auth.test.js.
+async function fingerprint(ctx, pg) {
+  const cdp = await ctx.newCDPSession(pg);
+  await cdp.send('WebAuthn.enable');
+  const add = () =>
+    cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true
+      }
+    });
+  const { authenticatorId } = await add();
+  return { lose: () => cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).then(add) };
+}
+const CHROMIUM = (process.env.BROWSER || 'chromium') === 'chromium';
+
+test('primer inicio: el enlace deja a su dueño dentro, y después se entra con la huella o con un código', { skip: !CHROMIUM }, async () => {
+  const key = (Date.now() + 3600e3).toString(36) + '.enlace-de-prueba',
+    w = await worker({ bindings: { SETUP_KEY: key } });
+  let hand;
+  const init = async (ctx, pg) => (hand = await fingerprint(ctx, pg));
+  const inside = pg => pg.waitForSelector('#nav button', { state: 'attached' });
+  try {
+    await open(
+      w,
+      '/dashboard#activar=' + key,
+      async pg => {
+        assert.ok(!pg.url().includes('activar'), 'el enlace no queda en la dirección');
+        await pg.fill('#accessName', 'Ana');
+        await pg.click('#access .btn.primary');
+        const codes = (await pg.locator('#accessCodes').innerText()).split('\n');
+        assert.equal(codes.length, 10);
+        assert.ok(await pg.isDisabled('#accessGo'), 'no se entra sin confirmar que se guardaron');
+        await pg.check('.access-ok input');
+        await pg.click('#accessGo');
+        await inside(pg);
+        assert.equal(await pg.evaluate(() => document.cookie + localStorage.getItem('argoz_tok')), 'null', 'la página no ve la sesión');
+        // Ajustes: sus dispositivos y salir.
+        await go(pg, 'settings');
+        await pg.waitForSelector('#accessCard .loc');
+        assert.match(await pg.innerText('#accessCard'), /Añade otro dispositivo[\s\S]*Te quedan 10 códigos/);
+        await pg.click('#accessCard button:text-is("Salir")');
+        // La huella vuelve a abrir.
+        await pg.click('#access .btn.primary:text-is("Entrar")');
+        await inside(pg);
+        // Se pierde el dispositivo: la huella ya no sirve y un código registra otro.
+        await go(pg, 'settings');
+        await pg.click('#accessCard button:text-is("Salir")');
+        await pg.waitForSelector('#access');
+        await hand.lose();
+        await pg.click('#access .btn.ghost');
+        await pg.fill('#accessCode', 'AAAA-AAAA-AAAA-AAAA');
+        await pg.click('#access .btn.primary');
+        await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('no es correcto'));
+        await pg.fill('#accessCode', codes[3]);
+        await pg.click('#access .btn.primary');
+        await inside(pg);
+        // Abrir el enlace otra vez ya no da nada.
+        await pg.evaluate(k => (location.hash = '#activar=' + k), key);
+        await pg.click('#access .btn.primary');
+        await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('ya no sirve'));
+      },
+      { ready: '#access', init, allow: /401/, host: 'localhost' }
+    );
+  } finally {
+    await w.stop();
+  }
+});
+
+test(
+  'equipo: se crea un cliente, se le asigna un proyecto y se invita a alguien, que entra y solo puede mirar lo suyo',
+  { skip: !CHROMIUM },
+  async () => {
+    const w = await worker();
+    try {
+      for (const site of ['tienda', 'ajeno'])
+        await w.approved('e1', button('Comprar'), { event: 'add_to_cart', params: {} }, { site, status: 'proposed' });
+      let link;
+      await dashboard(
+        w,
+        async pg => {
+          await w.db.prepare("insert into ai_state(k,v) values('auth:origin',?)").bind(new URL(pg.url()).origin).run();
+          await go(pg, 'team');
+          await pg.click('button:text-is("Nuevo cliente")');
+          await pg.fill('.sheet [name=name]', 'Norte <b>SA</b>');
+          await pg.click('.sheet .btn.primary');
+          await pg.waitForSelector('.team-c h4:text-is("Norte <b>SA</b>")');
+          await pg.click('.loc:has-text("tienda") button:text-is("Editar")');
+          await pg.fill('.sheet [name=name]', 'Tienda Lima');
+          await pg.selectOption('.sheet [name=client]', { label: 'Norte <b>SA</b>' });
+          await pg.click('.sheet .btn.primary');
+          await pg.waitForSelector('#siteSel optgroup[label="Norte <b>SA</b>"] option:text-is("Tienda Lima")', { state: 'attached' });
+          await pg.click('button:text-is("Invitar")');
+          await pg.fill('.sheet [name=name]', 'Leo');
+          await pg.click('.sheet .btn.primary');
+          await pg.waitForFunction(() => document.querySelector('.sheet-msg').textContent.includes('al menos un cliente'));
+          await pg.check('.sheet [name=scope][value^="c:"]');
+          await pg.click('.sheet .btn.primary');
+          link = await pg.locator('#inviteLink').innerText();
+          assert.match(link, /^http:\/\/127\.0\.0\.1:\d+\/dashboard#invitacion=[\w-]{43}$/);
+          await pg.waitForSelector('.locs:below(h4:text-is("Invitaciones pendientes")) :text-is("Leo")');
+        },
+        { allow: /400/ }
+      );
+      await w.db.prepare("delete from ai_state where k='auth:origin'").run();
+      await open(
+        w,
+        '/dashboard' + link.slice(link.indexOf('#')),
+        async pg => {
+          assert.ok(!pg.url().includes('invitacion'), 'el enlace no queda en la dirección');
+          await pg.click('#access .btn.primary');
+          await pg.check('.access-ok input');
+          await pg.click('#accessGo');
+          await pg.waitForSelector('#nav button', { state: 'attached' });
+          await pg.waitForFunction(() => document.getElementById('crumbSite').textContent === 'Tienda Lima');
+          assert.deepEqual(await pg.locator('#siteSel option').allTextContents(), ['Tienda Lima']);
+          assert.doesNotMatch(await pg.innerText('#nav'), /Equipo/);
+          await pg.waitForFunction(() => document.querySelector('#det').textContent.includes('add_to_cart'));
+          assert.equal(await pg.locator('.main button:has-text("Aprobar"), .main button:has-text("Descartar")').count(), 0);
+          await go(pg, 'settings');
+          await pg.waitForSelector('#accessCard .loc');
+          assert.doesNotMatch(await pg.innerText('#content'), /ChatGPT|Conecta tu IA/);
+          assert.ok(await pg.isDisabled('#dup'));
+          await pg.click('#accessCard button:text-is("Salir")');
+          await pg.waitForSelector('#access');
+        },
+        { ready: '#access', init: fingerprint, host: 'localhost' }
+      );
+    } finally {
+      await w.stop();
+    }
+  }
+);
+
+test('si la sesión termina con el dashboard abierto, se pide entrar', async () => {
+  const w = await worker();
+  try {
+    await dashboard(
+      w,
+      async pg => {
+        await w.db.prepare('delete from sessions').run();
+        await pg.evaluate(() => {
+          loadAll();
+        });
+        await pg.waitForSelector('#access');
+        assert.match(await pg.innerText('#access'), /Entra en Argoz/);
+      },
+      { allow: /401/ }
+    );
+  } finally {
+    await w.stop();
+  }
 });
 
 const toast = pg => pg.locator('#toast.on');

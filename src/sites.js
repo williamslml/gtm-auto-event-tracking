@@ -34,7 +34,7 @@ export async function getSite(env, id, create = true) {
     r = await get();
   }
   const saved = readJson(r?.config); // una configuración dañada no deja al sitio sin responder: valen los valores por defecto
-  return r && { id, config: { ...structuredClone(DEF), ...(isObj(saved) ? saved : {}) } };
+  return r && { id, client: r.client_id ?? null, config: { ...structuredClone(DEF), ...(isObj(saved) ? saved : {}) } };
 }
 
 // Qué hacer con un evento que el sitio ya envía. dedupe_site es el ajuste anterior: apagado equivale a replace.

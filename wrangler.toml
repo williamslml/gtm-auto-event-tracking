@@ -3,6 +3,7 @@
 name = "argoz"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+preview_urls = false   # una versión antigua no queda abierta en otra dirección, con su forma de entrar y la misma base
 
 [assets]
 directory = "./public"
@@ -18,6 +19,13 @@ binding = "CACHE"
 
 [vars]
 MODEL_FAMILY = "luna"   # solo modelos de ChatGPT cuyo nombre contenga "luna"
+DAILY_ROWS = "80000"   # filas que las señales pueden escribir al día. El plan gratis admite 100.000: el resto se reserva para entrar. En el plan de pago, quita esta línea
 
 [triggers]
 crons = ["*/10 * * * *", "0 3 * * *"]   # cada 10 min: clasificar y reparar · 03:00: purga
+
+# Freno a una avalancha desde una misma conexión: elementos de /collect por minuto. namespace_id no se puede repetir en tu cuenta.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "7301"
+simple = { limit = 3000, period = 60 }

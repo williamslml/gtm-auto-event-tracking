@@ -19,10 +19,11 @@ Sesión de Cloudflare en la terminal: `npx wrangler login`.
 <!-- Crear el secreto nuevo, guardarlo en el gestor de secretos, desplegar, comprobar y solo entonces revocar el anterior. Cada paso con el comando exacto. -->
 1. Guardar el valor nuevo: `npx wrangler secret put <NOMBRE>` (`ADMIN_TOKEN`, `TOKEN_KEY` o `LLM_KEY`). Se aplica al momento, sin volver a desplegar.
 2. Según el secreto:
-   - `ADMIN_TOKEN`: el anterior deja de servir al instante. Si no hay `TOKEN_KEY`, hay que volver a conectar ChatGPT (Ajustes → ChatGPT) y a guardar la clave del proveedor de IA (Ajustes → Otros proveedores) y el webhook de avisos (Ajustes → Avisos), porque se cifran con una clave derivada de este.
+   - `ADMIN_TOKEN`: no afecta a los dispositivos ni a las sesiones de quienes ya entran. Si no hay `TOKEN_KEY`, hay que volver a conectar ChatGPT (Ajustes → ChatGPT) y a guardar la clave del proveedor de IA (Ajustes → Conecta tu IA) y el webhook de avisos (Ajustes → Avisos), porque se cifran con una clave derivada de este.
    - `TOKEN_KEY`: hay que volver a conectar ChatGPT.
-   - `LLM_KEY`: revocar la clave anterior en el proveedor. La que se puso en el dashboard se cambia en Ajustes → Otros proveedores: quitarla y guardar la nueva.
-3. Si se filtró la sesión de ChatGPT: Ajustes → ChatGPT → Desconectar, y volver a conectar.
+   - `LLM_KEY`: revocar la clave anterior en el proveedor. La que se puso en el dashboard se cambia en Ajustes → Conecta tu IA: quitarla y guardar la nueva.
+3. Si alguien pudo entrar al dashboard: Ajustes → Acceso → Cerrar todas las sesiones, y quitar los dispositivos que no se reconozcan. Si el propietario perdió su acceso y sus códigos: `npm run access -- <dirección> --recuperar`, que retira sus dispositivos y sesiones anteriores.
+4. Si se filtró la sesión de ChatGPT: Ajustes → ChatGPT → Desconectar, y volver a conectar.
 
 ## Cómo comprobar que salió bien
 

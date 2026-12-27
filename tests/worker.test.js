@@ -26,6 +26,12 @@ describe('/collect', () => {
     assert.equal(JSON.parse(e.outcomes).length, 2);
   });
 
+  test('un envío con miles de elementos guarda como mucho 1000', async () => {
+    const many = Array.from({ length: 1500 }, (_, i) => ({ fp: 'z' + i.toString(36), ctx: { tag: 'a', path: '/' } }));
+    await x.w.collect({ site: 'abuso', items: many, fires: Object.fromEntries(many.map(i => [i.fp, 1])) });
+    assert.equal((await x.w.one("select count(*) n from elements where site='abuso'")).n, 1000);
+    assert.equal((await x.w.one("select count(*) n from stats where site='abuso'")).n, 1000);
+  });
   test('un elemento mal formado no descarta los demás ni los contadores', async () => {
     const { w } = x,
       bad = [
@@ -354,15 +360,21 @@ describe('capturas', () => {
     assert.equal(await send({}), 403);
     assert.equal(await send({ t: { a: 1 } }), 403);
   });
+  // La firma, hecha aquí con la misma clave que el Worker.
+  const signed = async (key, exp) => {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = Buffer.from(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('demo|cap1|' + exp))).toString('base64url');
+    return exp.toString(36) + '.' + sig.slice(0, 32);
+  };
   test('un permiso vencido se rechaza aunque la firma sea correcta', async () => {
-    const e = Date.now() - 1000,
-      k = await crypto.subtle.importKey('raw', new TextEncoder().encode('cap|' + TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, [
-        'sign'
-      ]);
-    const sig = Buffer.from(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('demo|cap1|' + e)))
-      .toString('base64url')
-      .slice(0, 32);
-    assert.equal(await send({ t: e.toString(36) + '.' + sig }), 403);
+    await x.w.api('captoken?fp=cap1');
+    const key = 'cap|' + (await x.w.one("select v from ai_state where k='auth:salt'")).v + '|' + TOKEN;
+    assert.equal(await send({ t: await signed(key, Date.now() + 60000) }), 204, 'la firma es la correcta');
+    assert.equal(await send({ t: await signed(key, Date.now() - 1000) }), 403);
+  });
+  test('con un permiso en la mano no se puede averiguar la clave de la instalación', async () => {
+    const t = (await x.w.api('captoken?fp=cap1')).body.t;
+    assert.notEqual(await signed('cap|' + TOKEN, parseInt(t, 36)), t);
   });
   test('no acepta otra cosa que un JPEG de tamaño razonable', async () => {
     const t = (await x.w.api('captoken?fp=cap1')).body.t;

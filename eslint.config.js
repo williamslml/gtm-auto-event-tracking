@@ -48,7 +48,20 @@ const rules = Object.fromEntries(
 );
 rules['no-unused-vars'] = ['error', { vars: 'local', args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }];
 export default [
-  { ignores: ['public/argoz.js', 'public/dashboard.js', '.agents/', '.claude/', '.wrangler/', 'test-site/', 'test-pagos/'] },
+  {
+    ignores: [
+      'public/argoz.js',
+      'public/dashboard.js',
+      'public/access.js',
+      'public/team.js',
+      'public/webauthn.js',
+      '.agents/',
+      '.claude/',
+      '.wrangler/',
+      'test-site/',
+      'test-pagos/'
+    ]
+  },
   {
     files: ['**/*.{js,mjs}'],
     linterOptions: { reportUnusedDisableDirectives: 'error' },
@@ -57,10 +70,23 @@ export default [
   },
   { files: ['src/*.js'], rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }] } },
   { files: ['src/site/*.js', 'public/*.js'], languageOptions: { sourceType: 'script', globals: browser } },
+  // access.js y dashboard.js comparten página: cada uno usa funciones del otro.
+  {
+    files: ['src/site/access.js'],
+    languageOptions: { globals: names('$ esc modal toast callout ago accessLink inviteLink SimpleWebAuthnBrowser') },
+    rules: { 'no-unused-vars': 'off' }
+  },
+  { files: ['src/site/dashboard.js'], languageOptions: { globals: names('showAccess showLogin showInvite drawDevices rTeam') } },
+  {
+    files: ['src/site/team.js'],
+    languageOptions: {
+      globals: { ...names('$ esc toast callout ago tip loadSites render setSite authPost confirmed'), ...names('view', 'writable') }
+    }
+  },
   {
     files: ['scripts/*.mjs', 'tests/**/*.js'],
     languageOptions: { globals: names('process Buffer') },
     rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }] }
   },
-  { files: ['tests/**/*.js'], languageOptions: { globals: { ...browser, ...names('argozFlush l b0 items openSite') } } }
+  { files: ['tests/**/*.js'], languageOptions: { globals: { ...browser, ...names('argozFlush l b0 items openSite loadAll') } } }
 ];

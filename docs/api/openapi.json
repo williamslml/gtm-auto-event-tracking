@@ -27,11 +27,19 @@
     },
     {
       "name": "Dashboard",
-      "description": "Rutas de `/api/`. Piden la cabecera `x-admin-token`, salvo `/api/ping`. Sin `ADMIN_TOKEN` configurado solo responden en local."
+      "description": "Rutas de `/api/`. Piden una sesión, salvo `/api/ping`. Los cambios solo se aceptan desde el propio dashboard: si no, `403`. Sin `ADMIN_TOKEN` configurado solo responden en local."
     },
     {
       "name": "ChatGPT",
       "description": "Conexión con ChatGPT. Mismo acceso que el resto de `/api/`."
+    },
+    {
+      "name": "Acceso",
+      "description": "Entrada al dashboard con llaves de acceso (WebAuthn). Las operaciones con llave van en dos pasos: `start` da el reto y `finish` recibe la respuesta del dispositivo. Todas las de `POST` exigen venir del propio dashboard."
+    },
+    {
+      "name": "Equipo",
+      "description": "Clientes, proyectos, personas e invitaciones. Solo para el propietario: a los demás, `403`."
     }
   ],
   "paths": {
@@ -217,6 +225,9 @@
         "summary": "Lista los sitios",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -241,6 +252,16 @@
                       "elements": {
                         "type": "integer",
                         "description": "Número de elementos del sitio."
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Nombre del cliente."
                       }
                     },
                     "required": [
@@ -258,6 +279,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -274,6 +298,9 @@
         ],
         "summary": "Lista los elementos de un sitio con su receta",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -303,6 +330,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -319,6 +349,9 @@
         ],
         "summary": "Historial del plan de medición",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -349,6 +382,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -365,6 +401,9 @@
         ],
         "summary": "Aprueba, descarta o restaura un elemento",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -419,6 +458,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -436,6 +478,9 @@
         "summary": "Aprueba en bloque las propuestas",
         "description": "No incluye las recetas sensibles ni las que tienen una duda por resolver. El dashboard no la usa hoy.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -465,6 +510,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -482,6 +530,9 @@
         "summary": "Resuelve la duda de una propuesta",
         "description": "Con `use: \"alternative\"` la receta pasa a ser la alternativa; con cualquier otro valor se queda la actual. En los dos casos la duda se borra.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -530,6 +581,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -547,6 +601,9 @@
         "summary": "Cambia el nombre de salida de un evento",
         "description": "El nombre interno no cambia. Con `out` vacío se quita el nombre propio. El dashboard no la usa hoy.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -598,6 +655,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "409": {
             "description": "Otro evento ya sale con ese nombre.",
             "content": {
@@ -625,6 +685,9 @@
         "summary": "Lee la configuración del sitio",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -650,6 +713,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -665,6 +731,9 @@
         "summary": "Cambia la configuración del sitio",
         "description": "Solo cambia las claves que recibe; las demás quedan como estaban. Las claves que no conoce se ignoran.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -701,6 +770,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -717,6 +789,9 @@
         ],
         "summary": "Lee el catálogo de eventos y parámetros",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -775,6 +850,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -790,6 +868,9 @@
         "summary": "Guarda el catálogo propio del sitio",
         "description": "El dashboard tiene la función que la llama (`saveCatalog`), pero hoy ninguna pantalla la usa.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -826,6 +907,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -843,6 +927,9 @@
         "summary": "Fuerza una pasada de clasificación",
         "description": "El dashboard no la usa hoy.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -888,6 +975,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -904,6 +994,9 @@
         ],
         "summary": "Transiciones más frecuentes entre acciones",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -954,6 +1047,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -970,6 +1066,9 @@
         ],
         "summary": "Reglas por página y rutas vistas",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1029,6 +1128,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1044,6 +1146,9 @@
         "summary": "Guarda las reglas por página",
         "description": "Sustituye todas las reglas. Las que no traen `pattern` se descartan.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1091,6 +1196,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1107,6 +1215,9 @@
         ],
         "summary": "Avisos de los eventos de las páginas vigiladas",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1168,6 +1279,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1184,6 +1298,9 @@
         ],
         "summary": "Salud de cada evento activo",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1227,6 +1344,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1243,6 +1363,9 @@
         ],
         "summary": "IA que clasifica y proveedor con clave",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1347,6 +1470,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1361,6 +1487,9 @@
         ],
         "summary": "Guardar la clave, elegir modelo u orden, o quitar la clave",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1545,8 +1674,83 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "$ref": "#/components/responses/SinAdminToken"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Probar la clave con un botón de ejemplo",
+        "description": "Hace una petición real al proveedor, que se cobra en esa cuenta. No guarda nada.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La IA respondió.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "description": "Texto del botón de ejemplo."
+                    },
+                    "event": {
+                      "type": "string",
+                      "description": "Evento que propone la IA."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SitioInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutorizado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "502": {
+            "description": "No hay clave guardada o el proveedor falló.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           },
           "503": {
             "$ref": "#/components/responses/SinAdminToken"
@@ -1561,6 +1765,9 @@
         ],
         "summary": "Modelos de texto del proveedor con clave",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1598,6 +1805,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1629,6 +1839,9 @@
         ],
         "summary": "Servicio al que se avisa cuando un evento cae",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1671,6 +1884,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1685,6 +1901,9 @@
         ],
         "summary": "Guardar o quitar el webhook de avisos",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1759,6 +1978,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1773,6 +1995,9 @@
         ],
         "summary": "Enviar un mensaje de prueba",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1827,6 +2052,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1859,6 +2087,9 @@
         "summary": "Envíos por día de los últimos 7 días",
         "description": "El dashboard no la usa hoy.",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1919,6 +2150,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1935,6 +2169,9 @@
         ],
         "summary": "Permiso firmado para guardar una captura",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -1980,6 +2217,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -1996,6 +2236,9 @@
         ],
         "summary": "Huellas que tienen captura",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2025,6 +2268,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -2041,6 +2287,9 @@
         ],
         "summary": "Imagen de una captura",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2071,6 +2320,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "404": {
             "description": "`{ \"error\": \"sin captura\" }`.",
             "content": {
@@ -2098,6 +2350,9 @@
         "summary": "Estado de la instalación, de la IA y de los elementos",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -2123,6 +2378,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -2139,6 +2397,9 @@
         ],
         "summary": "Estado de la conexión con ChatGPT",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2172,6 +2433,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "500": {
             "$ref": "#/components/responses/ErrorInterno"
           },
@@ -2188,6 +2452,9 @@
         ],
         "summary": "Empieza la conexión",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2231,6 +2498,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "405": {
             "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
             "content": {
@@ -2257,6 +2527,9 @@
         ],
         "summary": "Completa la conexión",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2309,6 +2582,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "405": {
             "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
             "content": {
@@ -2335,6 +2611,9 @@
         ],
         "summary": "Elige el modelo",
         "security": [
+          {
+            "session": []
+          },
           {
             "adminToken": []
           }
@@ -2387,6 +2666,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "405": {
             "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
             "content": {
@@ -2415,6 +2697,9 @@
         "description": "El dashboard no la usa hoy.",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -2446,6 +2731,9 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           },
           "405": {
             "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
@@ -2474,6 +2762,9 @@
         "summary": "Desconecta ChatGPT",
         "security": [
           {
+            "session": []
+          },
+          {
             "adminToken": []
           }
         ],
@@ -2506,6 +2797,9 @@
           "401": {
             "$ref": "#/components/responses/NoAutorizado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "405": {
             "description": "Solo acepta POST: `{ \"error\": \"método no permitido\" }`.",
             "content": {
@@ -2524,6 +2818,2260 @@
           }
         }
       }
+    },
+    "/api/auth/state": {
+      "get": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Si hay propietario y quién ha entrado",
+        "responses": {
+          "200": {
+            "description": "Estado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "owner": {
+                      "type": "boolean"
+                    },
+                    "open": {
+                      "type": "boolean",
+                      "description": "En local y sin clave: no hace falta entrar."
+                    },
+                    "user": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/claim/start": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Empezar el alta del propietario, o su recuperación",
+        "description": "Con propietario, solo vale un enlace nuevo de `npm run access`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "La del enlace de un solo uso o, sin propietario, `ADMIN_TOKEN`."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El reto. Vale 5 minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "object",
+                      "description": "Opciones de WebAuthn para el navegador."
+                    },
+                    "flow": {
+                      "type": "string",
+                      "description": "Reto cifrado, que se devuelve en `finish`."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El enlace o la clave no sirve, caducó o ya se usó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/claim/finish": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Terminar el alta",
+        "description": "Gasta el enlace. Al recuperar, retira los dispositivos y las sesiones anteriores.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flow": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "description": "Respuesta del dispositivo, en el formato JSON de WebAuthn."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hecho. Abre la sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": 1
+                    },
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Códigos de recuperación. Solo se muestran aquí."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "set-cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "La sesión."
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El enlace o la clave no sirve, caducó o ya se usó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Otra persona usó el enlace a la vez.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login/start": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Empezar la entrada",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El reto. Vale 5 minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "object",
+                      "description": "Opciones de WebAuthn para el navegador."
+                    },
+                    "flow": {
+                      "type": "string",
+                      "description": "Reto cifrado, que se devuelve en `finish`."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Las llaves son de otra dirección: el mensaje dice cuál.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos en un minuto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login/finish": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Terminar la entrada",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flow": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "description": "Respuesta del dispositivo, en el formato JSON de WebAuthn."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hecho. Abre la sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "set-cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "La sesión."
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No se reconoce el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La respuesta ya se usó, o la dirección es otra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/recover/start": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Empezar con un código de recuperación",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El reto. Vale 5 minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "object",
+                      "description": "Opciones de WebAuthn para el navegador."
+                    },
+                    "flow": {
+                      "type": "string",
+                      "description": "Reto cifrado, que se devuelve en `finish`."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El código no es correcto o ya se usó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Las llaves son de otra dirección: el mensaje dice cuál.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/recover/finish": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Registrar un dispositivo con el código",
+        "description": "Gasta el código y cierra las demás sesiones.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flow": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "description": "Respuesta del dispositivo, en el formato JSON de WebAuthn."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hecho. Abre la sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "set-cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "La sesión."
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El código ya no sirve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El código se usó a la vez en otro sitio, o la dirección es otra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/devices": {
+      "get": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Dispositivos de quien ha entrado",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "integer"
+                          },
+                          "used_at": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "codes": {
+                      "type": "integer",
+                      "description": "Códigos de recuperación que quedan."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device/start": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Empezar a añadir un dispositivo",
+        "description": "Pide haber entrado en los últimos 10 minutos.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El reto. Vale 5 minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "object",
+                      "description": "Opciones de WebAuthn para el navegador."
+                    },
+                    "flow": {
+                      "type": "string",
+                      "description": "Reto cifrado, que se devuelve en `finish`."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device/finish": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Añadir el dispositivo",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flow": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "description": "Respuesta del dispositivo, en el formato JSON de WebAuthn."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El dispositivo ya estaba añadido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device/remove": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Quitar un dispositivo",
+        "description": "El único que queda no se puede quitar (`400`). Cierra las demás sesiones.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/codes": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Crear códigos de recuperación nuevos",
+        "description": "Los anteriores dejan de servir.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Los códigos. Solo se muestran aquí.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Salir",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "type": "boolean",
+                    "description": "Cerrar todas las sesiones de la persona."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/invite/start": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Empezar a aceptar una invitación",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El reto. Vale 5 minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "type": "object",
+                      "description": "Opciones de WebAuthn para el navegador."
+                    },
+                    "flow": {
+                      "type": "string",
+                      "description": "Reto cifrado, que se devuelve en `finish`."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "La invitación no sirve, caducó o ya se usó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Las llaves son de otra dirección: el mensaje dice cuál.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos en un minuto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/invite/finish": {
+      "post": {
+        "tags": [
+          "Acceso"
+        ],
+        "summary": "Aceptar la invitación",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flow": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "description": "Respuesta del dispositivo, en el formato JSON de WebAuthn."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hecho. Abre la sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": 1
+                    },
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Códigos de recuperación. Solo se muestran aquí."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "set-cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "La sesión."
+              }
+            }
+          },
+          "400": {
+            "description": "El cuerpo no es válido, se agotó el tiempo o no se pudo comprobar el dispositivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "La invitación no sirve, caducó o ya se usó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Otra persona usó el enlace a la vez.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ErrorInterno"
+          },
+          "503": {
+            "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team": {
+      "get": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Clientes, proyectos, personas e invitaciones",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hecho.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "sites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "client": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "elements": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "last": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "scopes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "description": "`c:<cliente>` (todos sus proyectos) o `s:<sitio>`."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "invites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "integer"
+                          },
+                          "again": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/log": {
+      "get": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Actividad de acceso: las últimas 50",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hecho.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "t": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/client": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Crear o renombrar un cliente",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hecho.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/client/remove": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Quitar un cliente. Sus proyectos quedan sin asignar",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/site": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Crear, nombrar o asignar un proyecto",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard, o hay que confirmar con la llave (`\"again\": true`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/invite": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Invitar a una persona",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "editor",
+                      "viewer"
+                    ]
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "`c:<cliente>` (todos sus proyectos) o `s:<sitio>`."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El enlace. Solo se muestra aquí.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string"
+                    },
+                    "hours": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard, o hay que confirmar con la llave (`\"again\": true`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/invite/remove": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Retirar una invitación",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/person": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Cambiar lo que puede ver y hacer una persona",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "editor",
+                      "viewer"
+                    ]
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "`c:<cliente>` (todos sus proyectos) o `s:<sitio>`."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard, o hay que confirmar con la llave (`\"again\": true`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/person/link": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Enlace nuevo para quien perdió su acceso",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "El enlace. Solo se muestra aquí.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string"
+                    },
+                    "hours": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard, o hay que confirmar con la llave (`\"again\": true`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/person/remove": {
+      "post": {
+        "tags": [
+          "Equipo"
+        ],
+        "summary": "Quitar el acceso a una persona",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No hay sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No es el propietario, la petición no viene del dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ya no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2532,7 +5080,13 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-admin-token",
-        "description": "Igual al secreto `ADMIN_TOKEN`."
+        "description": "Igual al secreto `ADMIN_TOKEN`. Solo vale mientras la instalación no tiene propietario."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-argoz",
+        "description": "Sesión que abren las rutas de `/api/auth/`. En local, sin https, la cookie se llama `argoz`."
       }
     },
     "parameters": {
@@ -2586,7 +5140,7 @@
         }
       },
       "NoAutorizado": {
-        "description": "Falta `x-admin-token` o no coincide: `{ \"error\": \"unauthorized\" }`.",
+        "description": "No hay sesión o terminó: `{ \"error\": \"unauthorized\" }`.",
         "content": {
           "application/json": {
             "schema": {
@@ -2607,6 +5161,16 @@
       },
       "SinAdminToken": {
         "description": "El Worker no tiene `ADMIN_TOKEN` y la petición no es local: `{ \"error\": \"ADMIN_TOKEN no configurado\" }`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "SinPermiso": {
+        "description": "Su papel no lo permite, o no tiene asignado ese sitio (o no existe): `{ \"error\": \"sin permiso\" }`.",
         "content": {
           "application/json": {
             "schema": {
@@ -3141,6 +5705,13 @@
               "string",
               "null"
             ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Quién lo hizo. `null` si fue Argoz, si es anterior al inicio de sesión o, para quien no es propietario, si esa persona ya no tiene acceso al sitio."
           }
         }
       },

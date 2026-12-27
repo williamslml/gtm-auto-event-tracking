@@ -100,8 +100,8 @@ Usuario real
 | **D1** | Sitios (con su configuración y sus nombres de salida), huellas, recetas, estadísticas, pasos, historial, reparaciones y estado interno |
 | **KV** | Caché de las recetas de cada sitio (clave `r:<sitio>`, una hora) y capturas de elementos (clave `cap:`) |
 | **Cron Triggers** | Cada 10 minutos: clasificación, auto-reparación y renovación de la sesión de ChatGPT. A las 03:00: purga |
-| **Access** | Opcional y recomendado, delante del dashboard. La API se protege con la cabecera `x-admin-token` (sección 13.2) |
-| **Secrets** | `ADMIN_TOKEN` (clave del dashboard), `TOKEN_KEY` (cifrado de tokens, opcional) y `LLM_KEY` (API key de respaldo, opcional). La dirección del webhook de avisos no es un secreto del Worker: se guarda cifrada en D1 |
+| **Access** | Opcional y recomendado, delante del dashboard. La API se protege con la sesión del dashboard (sección 13.2) |
+| **Secrets** | `ADMIN_TOKEN` (clave de la instalación: cifra lo guardado y permite activar la primera vez), `SETUP_KEY` (enlace de un solo uso de `npm run access`), `TOKEN_KEY` (cifrado de tokens, opcional) y `LLM_KEY` (API key de respaldo, opcional). La dirección del webhook de avisos no es un secreto del Worker: se guarda cifrada en D1 |
 
 D1 actúa como cola de trabajo (estado `pending`), así que no se necesita Queues.
 
@@ -302,8 +302,10 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 - Al implementar: confirmar el contrato exacto y las limitaciones del preview en developers.openai.com. El flujo está pensado para apps de código abierto.
 
 **B. Otro proveedor, con clave puesta en el dashboard**
-- Ajustes → Otros proveedores: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/providers.js`.
-- Al guardar la clave se comprueba pidiendo la lista de modelos, y después se elige uno. Con Claude se propone `claude-opus-5-6`.
+- Ajustes → Conecta tu IA, un asistente de tres pasos (elegir, conseguir la clave, pegarla): Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/providers.js`.
+- Al guardar la clave se comprueba pidiendo la lista de modelos. Si la cuenta ofrece el modelo recomendado de la tabla, se elige solo; si no, lo elige la persona. Se puede cambiar en Opciones avanzadas.
+- Las claves de Claude (`sk-ant-`) y OpenRouter (`sk-or-v1-`) se reconocen por su comienzo y van a su proveedor aunque se haya elegido otro. Con un servicio propio se respeta la dirección escrita.
+- Después se clasifica un botón de ejemplo: es una petición real, que se cobra en la cuenta de la persona, y se avisa antes. Si falla, el dashboard dice qué hacer (clave, saldo o modelo).
 - La clave se guarda **cifrada** en D1, como los tokens de ChatGPT.
 
 **C. Clave del Worker (respaldo)**
@@ -587,7 +589,7 @@ Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `s
 | `/report` | POST | Aviso de una receta activa que ya no lee un dato obligatorio; responde siempre 204 |
 | `/capture` | POST | Guarda la captura de un elemento, solo con un permiso firmado |
 
-**Del dashboard** (`/api/*`, con la cabecera `x-admin-token` y `?site=`; `/api/ping` no la pide):
+**Del dashboard** (`/api/*`, con la sesión de quien entró y `?site=`; `/api/ping` no la pide). Las de acceso, `/api/auth/*`, están en [openapi.json](../../api/openapi.json):
 
 | Ruta | Método | Función |
 |---|---|---|
@@ -607,7 +609,7 @@ Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `s
 | `/api/alerts` | GET | Avisos de caída y de datos sin resolver en las páginas vigiladas |
 | `/api/health` | GET | Estado de la instalación, de la IA y de los elementos |
 | `/api/health_events` | GET | Salud de cada evento activo |
-| `/api/ai` | GET, PUT | IA con clave: ver cuál responde, guardar la clave, elegir modelo y orden, o quitarla |
+| `/api/ai` | GET, PUT, POST | IA con clave: ver cuál responde, guardar la clave, elegir modelo y orden, o quitarla; `POST` la prueba con un botón de ejemplo |
 | `/api/ai_models` | GET | Modelos de texto que ofrece esa clave |
 | `/api/webhook` | GET, PUT, POST | Webhook de avisos: ver el servicio, guardarlo o quitarlo, y enviar una prueba |
 | `/api/activity` | GET | Envíos por día de los últimos 7 días |
@@ -669,7 +671,8 @@ Renombrar un evento solo cambia el valor de `event_name`. Si cambias las claves 
 
 ### 13.2 Seguridad
 
-- `/api/*` exige la cabecera `x-admin-token`, igual a `ADMIN_TOKEN`; sin `ADMIN_TOKEN` configurado solo responde en local. Se recomienda poner además Access delante del dashboard. La conexión con ChatGPT solo se inicia desde esa API.
+- `/api/*` exige una sesión, que se abre con una llave de acceso (huella, rostro o PIN) o con un código de recuperación. El propietario se da de alta con un enlace de un solo uso. Los detalles están en [security](../../guidelines/security.md#acceso). Mientras no hay propietario vale la cabecera `x-admin-token`, igual a `ADMIN_TOKEN`; sin ese secreto, la API solo responde en local. Se recomienda poner además Access delante del dashboard. La conexión con ChatGPT solo se inicia desde esa API.
+- Clientes y personas: cada proyecto (sitio) pertenece a un cliente, y cada persona ve los clientes o proyectos asignados, como editor o lector. Los sitios nuevos quedan sin asignar, a la vista solo del propietario. Los ejemplos que recibe la IA son del mismo cliente ([0010](../../adr/0010-clientes-aislados-en-una-instalacion.md)).
 - `/collect` abierto, con límite de tamaño, lista de orígenes permitidos por sitio y descarte silencioso.
 - `/capture` solo acepta una imagen con un permiso firmado (HMAC) que caduca en una hora.
 - Tokens cifrados en reposo; ninguna clave en el script.

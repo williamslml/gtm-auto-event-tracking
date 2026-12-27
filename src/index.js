@@ -8,6 +8,7 @@ import { DEF, getSite, outName, policy } from './sites.js';
 import { collect, report } from './collect.js';
 import { captureIn } from './capture.js';
 import { api } from './api.js';
+import { purge } from './auth.js';
 import { notify } from './alerts.js';
 
 // preview=1 (modo debug del script): incluye también las propuestas no sensibles, marcadas para simular sin hacer push.
@@ -108,6 +109,8 @@ export default {
     if (event.cron === '0 3 * * *') {
       // purga
       await env.DB.batch([
+        ...purge(env),
+        env.DB.prepare("delete from ai_state where substr(k,1,5)='rows:' and k<?").bind('rows:' + new Date().toISOString().slice(0, 10)),
         env.DB.prepare('delete from steps where t<?').bind(Date.now() - 30 * 864e5),
         env.DB.prepare('delete from stats where day<?').bind(new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10)), // solo lo necesario para la salud
         env.DB.prepare("delete from ai_state where substr(k,1,7)='report:' and json_extract(v,'$.t')<?").bind(Date.now() - 30 * 864e5),

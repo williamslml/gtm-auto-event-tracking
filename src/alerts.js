@@ -16,11 +16,18 @@ const loadState = async (env, id) => readJson(await read(env, stateKey(id)), {})
 
 export const validHook = publicUrl;
 // La dirección es un secreto: se guarda cifrada y nunca vuelve al navegador, solo su dominio. base: el dashboard al que enlaza el aviso.
-export const saveHook = async (env, id, url, base) => {
+// by: quién la guardó. Cuando esa persona deja de ver el sitio, la dirección se borra (src/team.js).
+export const saveHook = async (env, id, url, base, by) => {
+  await removeHook(env, id);
+  if (by) await write(env, 'hookby:' + id, by);
   await write(env, hookKey(id), await seal(env, { url, base }));
-  await env.DB.prepare('delete from ai_state where k=?').bind(stateKey(id)).run();
 };
-export const removeHook = (env, id) => env.DB.prepare('delete from ai_state where k in (?,?)').bind(hookKey(id), stateKey(id)).run();
+// Borra los avisos de los sitios que devuelve una consulta. Es una sentencia, para ir en el mismo lote que lo que cambia el acceso.
+export const dropHooks = (env, sites, ...b) =>
+  env.DB.prepare(
+    `delete from ai_state where substr(k,1,instr(k,':')) in ('hook:','hookstate:','hookby:') and substr(k,instr(k,':')+1) in (${sites})`
+  ).bind(...b);
+export const removeHook = (env, id) => dropHooks(env, '?', id).run();
 const loadHook = async (env, id) => {
   const saved = await read(env, hookKey(id));
   return saved ? open(env, saved) : null;

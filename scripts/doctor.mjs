@@ -33,4 +33,6 @@ if (h.status === 200) {
   const none = /^(sin proveedor|mock)/.test(String(j.ai));
   ok(!none, none ? 'Sin IA: conecta ChatGPT o guarda una clave en el dashboard → Ajustes' : 'IA: ' + j.ai);
   if (j.error) console.log('  ⚠ Último error de la IA:', j.error);
-} else ok(false, 'Acceso con tu clave → ' + h.status + ' (revisa ADMIN_TOKEN)');
+} else if (h.status === 401 && (await (await get('/api/auth/state')).json()).owner)
+  ok(true, 'Tiene propietario: se entra con su dispositivo, no con ADMIN_TOKEN');
+else ok(false, 'Acceso con tu clave → ' + h.status + ' (revisa ADMIN_TOKEN)');
