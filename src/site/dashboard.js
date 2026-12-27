@@ -40,12 +40,13 @@ let inst = 'gtm',
   aiModels = [],
   aiProof = null,
   PAGES = { rules: [], paths: [] },
-  FLOWS = [],
-  ALERTS = [],
   HEALTH = {},
   SITES = [],
   cgConnecting = false,
-  ME = null;
+  ME = null,
+  loading = true, // los datos del sitio elegido aún no están: ninguna vista se pinta con los de otro
+  failed = false,
+  loads = 0;
 // Sin sesión (demo, o en local sin clave) no hay papeles. La API comprueba siempre el permiso: aquí solo se oculta lo que no se puede usar.
 const boss = () => !ME || ME.role === 'owner',
   readOnly = () => !!ME && ME.role === 'viewer';
@@ -74,9 +75,60 @@ const loadScript = src =>
 // Las pantallas de acceso solo se cargan cuando hacen falta.
 let accessLoading;
 const loadAccess = () => (accessLoading ||= Promise.all(['/webauthn.js', '/access.js'].map(loadScript)));
-const A = p => '/api/' + p + (p.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(site);
-const getJ = async p => (await F(A(p))).json();
-const post = (p, b) => F(A(p), { method: 'POST', body: JSON.stringify(b || {}) });
+const A = (p, id = site) => '/api/' + p + (p.includes('?') ? '&' : '?') + 'site=' + encodeURIComponent(id);
+// Un dato dañado que ya está guardado puede traer su propio toString: se quita, porque rompería cualquier texto que lo use.
+const harmless = (k, v) => (['toString', 'valueOf', 'toJSON'].includes(k) ? undefined : v);
+const UNREACHABLE = 'No se pudo conectar con Argoz. Revisa tu conexión y vuelve a intentarlo.';
+// Toda llamada a la API: devuelve los datos o falla con un mensaje para la persona. Un fallo interno no se le muestra tal cual.
+async function call(url, o) {
+  const r = await F(url, o).catch(() => null);
+  if (!r) throw new Error(UNREACHABLE);
+  let data = null;
+  try {
+    data = JSON.parse(await r.text(), harmless);
+  } catch (e) {
+    if (r.ok) throw new Error(UNREACHABLE);
+  }
+  if (r.ok) return data;
+  throw new Error(
+    r.status !== 500 && data && data.error ? data.error : 'Argoz no pudo completar la acción. Vuelve a intentarlo en un momento.'
+  );
+}
+const getJ = (p, id) => call(A(p, id));
+// Cambia datos del sitio `id`: siempre el sitio del que salieron, aunque mientras tanto se elija otro.
+const send = (method, p, b, id) => call(A(p, id), { method, body: JSON.stringify(b || {}) });
+// Una acción cada vez. Si falla se dice por qué y se vuelve a pintar lo que hay guardado.
+let busy = false;
+async function once(work, repaint) {
+  if (busy) return render(); // ya hay una en curso: el control vuelve a mostrar lo guardado
+  busy = true;
+  document.querySelector('.main').setAttribute('aria-busy', 'true');
+  try {
+    await work();
+  } catch (e) {
+    toast(e.message, true);
+    if (repaint) await repaint();
+  } finally {
+    busy = false;
+    document.querySelector('.main').removeAttribute('aria-busy');
+  }
+}
+// Vuelve a pintar sin perder el foco ni la posición de la lista. Si el control ya no está, el foco pasa al evento elegido o al contenido.
+const sameControl = el =>
+  [el.tagName, el.id, ...['onclick', 'onchange', 'data-k', 'data-o', 'data-p'].map(a => el.getAttribute(a))].join('|');
+function keeping(paint) {
+  const el = document.activeElement,
+    kept = el && el !== document.body && $('content').contains(el) ? sameControl(el) : null,
+    top = $('lb') ? $('lb').scrollTop : 0;
+  paint();
+  if ($('lb')) $('lb').scrollTop = top;
+  if (!kept || document.activeElement !== document.body) return;
+  const next =
+    [...$('content').querySelectorAll('button,input,select,textarea,[tabindex]')].find(x => sameControl(x) === kept) ||
+    document.querySelector('.it.on') ||
+    $('content');
+  next.focus({ preventScroll: true });
+}
 // Tooltip propio (el nativo tarda y queda cortado dentro de tablas con overflow): cualquier elemento con data-tip.
 const tip = t => `<span class="tip" tabindex="0" data-tip="${esc(t)}">${ic('info')}</span>`;
 const tipbox = document.createElement('div');
@@ -232,7 +284,7 @@ function elLabel(i) {
   const kind =
     { a: 'Enlace', button: 'Botón', input: 'Botón', img: 'Imagen', iframe: 'Iframe', select: 'Selector', summary: 'Desplegable' }[c.tag] ||
     'Elemento';
-  const g = c.group && c.group.count > 1 ? ` · 1 de ${c.group.count} opciones` : '';
+  const g = c.group && Number(c.group.count) > 1 ? ` · 1 de ${c.group.count} opciones` : '';
   return kind + (t ? ' ' + q(t) : '') + g;
 }
 // Línea corta para la lista: elemento y página.
@@ -314,7 +366,6 @@ function go(v) {
 }
 function setSite(v) {
   site = v;
-  sel = null;
   localStorage.setItem('argoz_site', v);
   history.replaceState(null, '', '?' + (DEMO ? 'demo=1&' : '') + 'site=' + encodeURIComponent(v) + '#' + view);
   loadAll();
@@ -330,7 +381,8 @@ const counts = () => {
   return n;
 };
 
-function render() {
+const render = () => keeping(draw);
+function draw() {
   const n = counts();
   $('nav').innerHTML = VIEWS.map(
     ([k, l]) =>
@@ -343,18 +395,20 @@ function render() {
   $('title').textContent = VIEWS.find(x => x[0] === view)[1];
   $('crumbSite').textContent = siteLabel();
   $('crumbSel').value = $('siteSel').value = site;
-  $('barActs').innerHTML =
-    view === 'docs'
+  $('barActs').innerHTML = loading
+    ? ''
+    : view === 'docs'
       ? `<button class="btn" onclick="docExport('md')" data-tip="Para compartir o pegar en un documento">Exportar Markdown</button><button class="btn" onclick="docExport('csv')" data-tip="Para abrir en una hoja de cálculo">Exportar CSV</button>`
       : view === 'events' && n.review
         ? `<button class="btn" onclick="approveAll()">Aprobar todos</button>`
         : '';
+  if (loading && view !== 'team')
+    return failed ? blocked() : ($('content').innerHTML = '<div class="empty" style="padding-top:140px">Cargando…</div>');
   ({ events: rEvents, docs: rDocs, pages: rPages, catalog: rCatalog, settings: rSettings, team: () => rTeam() })[view]();
 }
 const siteLabel = () => (SITES.find(x => x.id === site) || {}).name || site;
 // A quien solo mira no se le ofrecen cambios: los botones que guardan se quitan y los ajustes se ven sin poder tocarse.
-const SAVES =
-  /(^|\W)(act|gAct|choose|approveAll|toggle|addRule|savePages|saveCatalog|saveCfgPatch|saveHook|testHook|saveFrames|setTest|saveAuto)\(/;
+const SAVES = /(^|\W)(act|gAct|choose|approveAll|toggle|saveCfgPatch|saveHook|testHook|saveFrames|setTest|saveAuto)\(/;
 function lock() {
   for (const el of document.querySelectorAll('.main [onclick],.main [onchange],.main [onkeydown]')) {
     const call = ['onclick', 'onchange', 'onkeydown'].map(a => el.getAttribute(a) || '').join(' ');
@@ -363,7 +417,7 @@ function lock() {
     else el.disabled = true;
   }
   document.querySelectorAll('.main [data-save]').forEach(el => el.remove()); // botones de guardar que aún no se pueden pulsar
-  document.querySelectorAll('#hook,#frames,#catJson').forEach(el => (el.readOnly = true));
+  document.querySelectorAll('#hook,#frames').forEach(el => (el.readOnly = true));
 }
 
 // ===== Eventos =====
@@ -462,7 +516,7 @@ function rEvents() {
   const warn = rd
     ? notice('info', 'Posible rediseño', `${HE.__site.down} eventos dejaron de aparecer. Argoz los recupera solo.`)
     : !CG.connected && !AI.active
-      ? notice('action', 'Sin IA conectada', 'Argoz no analizará acciones nuevas.', `<a onclick="go('settings')">Conectar</a>`)
+      ? notice('action', 'Sin IA conectada', 'Argoz no analizará acciones nuevas.', `<button onclick="go('settings')">Conectar</button>`)
       : HEALTH.full
         ? notice(
             'info',
@@ -476,13 +530,13 @@ function rEvents() {
                 'problem',
                 `${bad} ${bad === 1 ? 'evento con problemas' : 'eventos con problemas'}`,
                 'Eventos activos que no se están enviando bien.',
-                filter !== 'active' ? `<a onclick="filter='active';rEvents()">Ver</a>` : ''
+                filter !== 'active' ? `<button onclick="filter='active';render()">Ver</button>` : ''
               )
             : '';
   $('content').innerHTML = `<div class="split">
     <div class="list">
       <div class="list-tools">
-        <div class="ltabs" style="align-items:center">${seg.map(([k, l, c]) => `<button class="${filter === k ? 'on' : ''}" onclick="filter='${k}';phoneDetail=false;rEvents()">${l}<span class="cnt">${c}</span></button>`).join('')}<span class="grow"></span>${tip('Atajos: ↑ ↓ para moverte, A para aprobar, D para descartar.')}</div>
+        <div class="ltabs" style="align-items:center">${seg.map(([k, l, c]) => `<button class="${filter === k ? 'on' : ''}" onclick="filter='${k}';phoneDetail=false;render()">${l}<span class="cnt">${c}</span></button>`).join('')}<span class="grow"></span>${tip('Atajos: ↑ ↓ para moverte, A para aprobar, D para descartar.')}</div>
         ${warn}
       </div>
       <div class="list-body" id="lb"></div>
@@ -619,9 +673,23 @@ function viewBtn(i, small) {
       (note ? ' ' + note : '');
   return `<button class="btn ghost ${small ? 'sm' : ''}" data-tip="${esc(t)}" onclick="openSite('${esc(i.fp)}')">${small ? 'Ver ↗' : 'Ver en el sitio ↗'}</button>`;
 }
-async function openSite(fp) {
-  const i = items.find(x => x.fp === fp),
-    org = (HEALTH.install || {}).origin;
+// La dirección del sitio sale de sus señales, y cualquiera puede enviarlas con otro dominio. Si hay más de uno y no está fijado
+// cuáles son los del sitio, decide la persona (se recuerda): la página que se abre recibe permiso para guardar una captura.
+function siteOrigin(then) {
+  const main = (HEALTH.install || {}).origin,
+    k = 'argoz_origin_' + site,
+    seen = (HEALTH.origins || []).map(o => o.origin).filter(o => !(CFG.test_origins || []).includes(o)),
+    chosen = localStorage.getItem(k);
+  if (!main || seen.length < 2 || (CFG.origins || []).includes(main)) return then(main);
+  if (seen.includes(chosen)) return then(chosen);
+  choice('¿Cuál es la dirección de tu sitio?', 'Llegan señales de varias. Elige la tuya: si no reconoces alguna, no la abras.', seen, o => {
+    localStorage.setItem(k, o);
+    then(o);
+  });
+}
+const openSite = fp => new Promise(done => siteOrigin(org => done(openAt(fp, org))));
+async function openAt(fp, org) {
+  const i = items.find(x => x.fp === fp);
   if (!i || !org) return;
   const p = realPath(i),
     u = new URL(org + p),
@@ -636,7 +704,7 @@ async function openSite(fp) {
     try {
       const r = await getJ('captoken?fp=' + encodeURIComponent(i.fp));
       if (r.t) u.searchParams.set('argoz_cap', r.t);
-    } catch (e) {}
+    } catch (e) {} // sin permiso de captura, la página se abre igual
   }
   if (w) {
     w.opener = null;
@@ -647,16 +715,17 @@ async function openSite(fp) {
 const capURL = {};
 function capImgs() {
   document.querySelectorAll('img[data-cap]').forEach(async im => {
-    const fp = im.dataset.cap;
-    if (capURL[fp]) {
-      im.src = capURL[fp];
+    const fp = im.dataset.cap,
+      k = site + ':' + fp; // dos sitios pueden tener la misma huella
+    if (capURL[k]) {
+      im.src = capURL[k];
       return;
     }
     try {
       const r = await F(A('capture?fp=' + encodeURIComponent(fp)));
       if (r.ok) {
-        capURL[fp] = URL.createObjectURL(await r.blob());
-        im.src = capURL[fp];
+        capURL[k] = URL.createObjectURL(await r.blob());
+        im.src = capURL[k];
       }
     } catch (e) {}
   });
@@ -769,53 +838,65 @@ function nextOf(k) {
     j = l.findIndex(x => x.key === k);
   return (l[j + 1] || l[j - 1] || {}).key;
 }
-async function act(fp, status) {
+// Guarda la decisión de cada ubicación en el sitio del que salió. Si se eligió otro evento mientras tanto, se respeta.
+async function decide(list, status, msg, next) {
+  await once(async () => {
+    const id = site,
+      was = sel;
+    for (const fp of list) await send('POST', 'status', { fp, status }, id);
+    toast(msg);
+    if (id === site && sel === was) sel = next;
+    await refreshItems();
+  }, refreshItems);
+}
+function act(fp, status) {
   const i = items.find(x => x.fp === fp),
     k = i && gkey(i),
     g = groups().find(x => x.key === k);
   const last = g && (status === 'approved' || status === 'rejected') && g.prop.length <= 1 && filter === 'review';
-  const nx = last ? nextOf(k) : sel;
-  await post('status', { fp, status });
-  toast(
+  return decide(
+    [fp],
+    status,
     {
       approved: 'Evento aprobado',
       rejected: 'Evento descartado',
       ignored: 'Evento descartado',
       pending: 'Evento restaurado · se volverá a analizar'
-    }[status]
+    }[status],
+    last ? nextOf(k) : sel
   );
-  sel = nx;
-  await refreshItems();
 }
 // Acción sobre todo el evento: aprobar las ubicaciones listas, descartar las pendientes, desactivar o restaurar.
-async function gAct(k, what) {
+function gAct(k, what) {
   if (readOnly()) return; // los atajos de teclado también llegan aquí
   const g = groups().find(x => x.key === k);
   if (!g) return;
   const list =
     what === 'approve' ? g.prop.filter(v => !doubt(v) && !incomplete(v)) : what === 'reject' ? g.prop : what === 'off' ? g.on : g.off;
-  const status = { approve: 'approved', reject: 'rejected', off: 'rejected', restore: 'pending' }[what],
-    nx = nextOf(k);
-  for (const v of list) await post('status', { fp: v.fp, status });
-  toast(
+  return decide(
+    list.map(v => v.fp),
+    { approve: 'approved', reject: 'rejected', off: 'rejected', restore: 'pending' }[what],
     {
       approve: 'Evento aprobado',
       reject: 'Evento descartado',
       off: 'Evento desactivado',
       restore: 'Evento restaurado · se volverá a analizar'
-    }[what]
+    }[what],
+    filter !== 'all' && (what !== 'approve' || filter === 'review') ? nextOf(k) : sel
   );
-  if (filter !== 'all' && (what !== 'approve' || filter === 'review')) sel = nx;
-  await refreshItems();
 }
 async function choose(fp, use) {
   const i = items.find(x => x.fp === fp),
-    nx = nextOf(i && gkey(i));
-  await post('review', { fp, use });
-  if (use !== 'ignore') await post('status', { fp, status: 'approved' });
-  toast('Evento aprobado');
-  sel = nx;
-  await refreshItems();
+    next = nextOf(i && gkey(i)),
+    id = site;
+  await once(async () => {
+    const was = sel;
+    await send('POST', 'review', { fp, use }, id);
+    await send('POST', 'status', { fp, status: 'approved' }, id);
+    toast('Evento aprobado');
+    if (id === site && sel === was) sel = next;
+    await refreshItems();
+  }, refreshItems);
 }
 function approveAll() {
   const ok = items.filter(i => i.status === 'proposed' && !doubt(i) && !i.sensitive && !incomplete(i)),
@@ -826,32 +907,74 @@ function approveAll() {
     `Aprobar ${ng} ${ng === 1 ? 'evento' : 'eventos'}`,
     `Se enviarán a GTM.${rest ? ` ${rest} ${rest === 1 ? 'ubicación queda pendiente' : 'ubicaciones quedan pendientes'} (duda, dato sensible o incompleto).` : ''}`,
     'Aprobar',
-    async () => {
-      for (const i of ok) await post('status', { fp: i.fp, status: 'approved' });
-      toast(`${ng} ${ng === 1 ? 'evento aprobado' : 'eventos aprobados'}`);
-      refreshItems();
-    }
+    () =>
+      decide(
+        ok.map(i => i.fp),
+        'approved',
+        `${ng} ${ng === 1 ? 'evento aprobado' : 'eventos aprobados'}`,
+        sel
+      )
   );
 }
-function modal(title, body, okLabel, onOk) {
-  const m = document.createElement('div');
+// Safari no da el foco al botón que se pulsa: sin esto no se sabría a dónde devolverlo.
+document.addEventListener(
+  'click',
+  e => {
+    const b = e.target.closest('button');
+    if (b && document.activeElement === document.body) b.focus({ preventScroll: true });
+  },
+  true
+);
+// Ventana sobre la página: retiene el foco, se cierra con Escape y al cerrarse lo devuelve a donde estaba. `box` es su contenido.
+function dialog(box, close = () => {}) {
+  const back = document.activeElement,
+    m = document.createElement('div');
   m.className = 'modal';
-  m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${body}</p><div class="row"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div></div>`;
-  const close = () => {
+  m.appendChild(box);
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', box.querySelector('h3').textContent);
+  const shut = () => {
       m.remove();
-      document.removeEventListener('keydown', esck);
+      document.removeEventListener('keydown', keys);
+      if (back && back.isConnected) back.focus();
+      close();
     },
-    esck = e => e.key === 'Escape' && close();
+    keys = e => {
+      if (e.key === 'Escape') return shut();
+      if (e.key !== 'Tab') return;
+      const l = [...box.querySelectorAll('button,input,select,textarea,a[href]')].filter(x => !x.disabled),
+        edge = e.shiftKey ? l[0] : l[l.length - 1];
+      if (document.activeElement !== edge && box.contains(document.activeElement)) return;
+      e.preventDefault();
+      (e.shiftKey ? l[l.length - 1] : l[0]).focus();
+    };
   m.onclick = e => {
-    if (e.target === m || e.target.hasAttribute('data-x')) close();
+    if (e.target === m || e.target.hasAttribute('data-x')) shut();
   };
-  m.querySelector('[data-ok]').onclick = () => {
-    close();
+  document.addEventListener('keydown', keys);
+  document.body.appendChild(m);
+  return shut;
+}
+function modal(title, body, okLabel, onOk) {
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.innerHTML = `<h3>${esc(title)}</h3><p>${body}</p><div class="row"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div>`;
+  const shut = dialog(box);
+  box.querySelector('[data-ok]').onclick = () => {
+    shut();
     onOk();
   };
-  document.addEventListener('keydown', esck);
-  document.body.appendChild(m);
-  m.querySelector('[data-ok]').focus();
+  box.querySelector('[data-ok]').focus();
+}
+// Elegir una opción de una lista corta.
+function choice(title, text, options, onPick) {
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.innerHTML = `<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="ai-picks">${options.map(o => `<button class="ai-pick"><b>${esc(o)}</b></button>`).join('')}</div><div class="row" style="margin-top:18px"><button class="btn" data-x>Cancelar</button></div>`;
+  const shut = dialog(box);
+  box.querySelectorAll('.ai-pick').forEach((b, k) => (b.onclick = () => (shut(), onPick(options[k]))));
+  box.querySelector('.ai-pick').focus();
 }
 // Atajos de teclado (para quien revisa muchos): ↑/↓ o J/K, A aprobar, D descartar.
 document.addEventListener('keydown', e => {
@@ -894,12 +1017,21 @@ function numOf(t) {
   const n = parseFloat(x);
   return isNaN(n) ? null : n;
 }
+// Un patrón que no es válido no se usa: lo propone la IA.
+const regex = (pattern, flags) => {
+  try {
+    return new RegExp(pattern, flags);
+  } catch (e) {
+    return null;
+  }
+};
 function pickFrom(texts, s) {
   const L = (texts || []).filter(x => x && x.t); // incluye el texto del propio elemento clicado, como argoz.js
   if (!L.length) return UNK;
   let v;
   if (s.pick === 'match') {
-    const re = new RegExp(s.pattern, 'i');
+    const re = regex(s.pattern, 'i');
+    if (!re) return UNK;
     for (const x of L) {
       const m = re.exec(x.t);
       if (m) {
@@ -935,7 +1067,9 @@ function sample(s, i, depth = 0) {
       case 'page':
         return pickFrom(c.view || (c.heading ? [{ t: c.heading, fs: 30 }] : []), s);
       case 'rows': {
-        const rows = ((c.rows || {}).sample || []).filter(r => !s.match || new RegExp(s.match).test(r.map(x => x.t).join(' ')));
+        const re = s.match ? regex(s.match) : null;
+        if (s.match && !re) return UNK;
+        const rows = ((c.rows || {}).sample || []).filter(r => !re || re.test(r.map(x => x.t).join(' ')));
         return rows.length
           ? rows.map(r =>
               Object.fromEntries(Object.entries(s.of || {}).map(([k, sub]) => [k, sample(sub, { ctx: { item: { texts: r } } }, depth + 1)]))
@@ -947,7 +1081,8 @@ function sample(s, i, depth = 0) {
       case 'path': {
         const seg = (c.path || '').split('/').filter(Boolean);
         if (s.pattern) {
-          const m = new RegExp(s.pattern).exec(c.path || '');
+          const re = regex(s.pattern),
+            m = re && re.exec(c.path || '');
           return m ? (m[1] ?? m[0]) : UNK;
         }
         const k = s.index < 0 ? seg.length + s.index : s.index || 0;
@@ -1018,28 +1153,11 @@ function fill(t, m) {
   for (const k in t) o[k] = fill(t[k], m);
   return o;
 }
-// Visor tipo "Data Layer" de la vista previa de GTM: claves y valores, sin código.
-function treeHTML(o) {
-  const val = v =>
-    v === UNK
-      ? '<span class="dl-unk">al disparar</span>'
-      : typeof v === 'number'
-        ? `<span class="dl-num">${v}</span>`
-        : typeof v === 'boolean'
-          ? `<span class="dl-num">${v}</span>`
-          : `<span class="dl-str">"${esc(v)}"</span>`;
-  const rows = x =>
-    Object.entries(x)
-      .map(([k, v]) =>
-        v && typeof v === 'object' && v !== UNK
-          ? `<div class="dl-row"><span class="dl-k">${esc(k)}</span><span class="dl-t">${Array.isArray(v) ? v.length + (v.length === 1 ? ' elemento' : ' elementos') : ''}</span></div><div class="dl-nest">${rows(v)}</div>`
-          : `<div class="dl-row"><span class="dl-k">${esc(k)}</span>${val(v)}</div>`
-      )
-      .join('');
-  return rows(o);
-}
 async function refreshItems() {
-  items = await getJ('elements');
+  const id = site,
+    fresh = await getJ('elements').catch(() => null);
+  if (!fresh || id !== site) return; // sin respuesta se queda lo que se ve; de otro sitio, no se pinta
+  items = fresh;
   render();
 }
 
@@ -1155,13 +1273,12 @@ async function rDocs() {
     }
     <div class="card"><div class="card-h"><h3>Historial${tip('Qué se añadió o cambió en el plan y cuándo.')}</h3></div><div class="card-b" id="chg"><span class="muted">Cargando…</span></div></div>
   </div>`;
-  try {
-    CHANGES = await getJ('changes');
-  } catch (e) {
-    CHANGES = [];
-  }
-  const el = $('chg');
-  if (!el) return;
+  const id = site,
+    el = $('chg'),
+    list = await getJ('changes').catch(() => null);
+  if (id !== site || !el.isConnected) return;
+  if (!list) return (el.innerHTML = '<span class="muted">No se pudo cargar. Vuelve a entrar en esta vista para reintentarlo.</span>');
+  CHANGES = list;
   el.innerHTML = CHANGES.length
     ? `<div class="chg">${CHANGES.slice(0, 20)
         .map(
@@ -1171,6 +1288,11 @@ async function rDocs() {
         .join('')}</div>`
     : '<span class="muted">Sin cambios registrados todavía.</span>';
 }
+// Una hoja de cálculo ejecuta lo que empieza por = + - @: un apóstrofo delante lo deja en texto. Un número se queda como está.
+const cell = x => {
+  const t = String(x || '');
+  return /^[=+\-@\t\r]/.test(t) && !/^-\d+([.,]\d+)?$/.test(t) ? "'" + t : t;
+};
 // Exportar el plan (Markdown para compartir / CSV para hoja de cálculo).
 function docExport(fmt) {
   const gs = docGroups();
@@ -1200,7 +1322,7 @@ function docExport(fmt) {
         .flatMap(g =>
           docRows(g).map(r =>
             [nm(g.rep), r.k, valsTxt(r), r.kind, r.note, [...new Set(g.on.map(v => (v.ctx || {}).path || '/'))].join(' ')]
-              .map(x => '"' + String(x || '').replace(/"/g, '""') + '"')
+              .map(x => '"' + cell(x).replace(/"/g, '""') + '"')
               .join(',')
           )
         )
@@ -1232,28 +1354,29 @@ function rPages() {
     <tbody>${rows.map(x => `<tr><td><span class="mono" style="font-size:13px">${esc(x.pattern)}</span></td>${Object.keys(sec).length ? `<td>${sec[x.pattern] ? `<span class="badge">${esc(SEC[sec[x.pattern]] || sec[x.pattern])}</span>` : '<span class="muted">—</span>'}</td>` : ''}<td>${sw(x.pattern, 'track', !rule(x.pattern).ignore)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Sin páginas.</td></tr>'}</tbody></table>
     </div></div>`;
 }
-async function savePages() {
-  await F(A('pages'), { method: 'PUT', body: JSON.stringify({ rules: PAGES.rules }) });
-  PAGES = await getJ('pages');
-  rPages();
-  toast('Ajuste guardado');
+async function savePages(rules) {
+  const id = site;
+  await once(
+    async () => {
+      await send('PUT', 'pages', { rules }, id);
+      toast('Ajuste guardado');
+      const fresh = await getJ('pages', id);
+      if (id !== site) return;
+      PAGES = fresh;
+      if (view === 'pages') keeping(rPages);
+    },
+    () => view === 'pages' && !loading && keeping(rPages)
+  );
 }
 function toggle(p, f, v) {
-  let r = PAGES.rules.find(x => x.pattern === p);
-  if (!r) {
-    r = { pattern: p };
-    PAGES.rules.push(r);
-  }
-  if (f === 'track') r.ignore = !v;
-  else r[f] = v;
-  PAGES.rules = PAGES.rules.filter(x => x.priority || x.watch || x.ignore);
-  savePages();
-}
-function addRule() {
-  const p = $('np').value.trim();
-  if (!p) return;
-  if (!PAGES.rules.some(r => r.pattern === p)) PAGES.rules.push({ pattern: p, watch: true });
-  savePages();
+  const old = PAGES.rules.find(x => x.pattern === p) || { pattern: p },
+    r = { ...old, ...(f === 'track' ? { ignore: !v } : { [f]: v }) };
+  return savePages(
+    PAGES.rules
+      .filter(x => x.pattern !== p)
+      .concat(r)
+      .filter(x => x.priority || x.watch || x.ignore)
+  );
 }
 
 // ===== Catálogo =====
@@ -1280,7 +1403,7 @@ function rCatalog() {
   ];
   $('content').innerHTML = `<div class="page">
     <div class="head"><h2>Knowledge${tip('Eventos y parámetros que Argoz puede usar en cualquier sitio. Lo que no esté aquí no se mide.')}</h2></div>
-    <div class="cat-bar"><div class="ltabs">${tabs.map(([g, t, c]) => `<button class="${catTab === g ? 'on' : ''}" onclick="catTab='${g}';rCatalog()">${t}<span class="cnt">${c}</span></button>`).join('')}</div>
+    <div class="cat-bar"><div class="ltabs">${tabs.map(([g, t, c]) => `<button class="${catTab === g ? 'on' : ''}" onclick="catTab='${g}';render()">${t}<span class="cnt">${c}</span></button>`).join('')}</div>
     <select class="input" style="margin-bottom:6px" onchange="catGroup=this.value;rCatList()" aria-label="Grupo"><option value="all">Todos los grupos</option>${GROUPS.filter(
       ([g]) => all.some(e => e.group === g)
     )
@@ -1312,29 +1435,6 @@ function rCatList() {
     ? `<div class="card">${l.map(([k, e]) => `<div class="cat-ev"><div class="m"><b class="evn">${esc(k)}</b><div>${esc(e.desc || '')}</div></div>${u.has(e) && catTab === 'all' ? '<span class="badge green">En uso</span>' : ''}${e.conversion ? '<span class="badge">Conversión</span>' : ''}<span class="badge">${esc(gname(e.group))}</span></div>`).join('')}</div>`
     : `<div class="empty"><b>Sin resultados</b></div>`;
 }
-async function saveCatalog() {
-  let v;
-  try {
-    v = JSON.parse($('catJson').value);
-  } catch {
-    return toast('JSON no válido', 1);
-  }
-  const j = await (await F(A('catalog'), { method: 'PUT', body: JSON.stringify(v) })).json();
-  if (j.error) return toast(j.error, 1);
-  CAT = await getJ('catalog');
-  rCatalog();
-  toast('Catálogo guardado');
-}
-function exportCatalog() {
-  const blob = new Blob(
-    [JSON.stringify({ site, events: CAT.effective.events, params: CAT.effective.params, item_fields: CAT.standard.item_fields }, null, 2)],
-    { type: 'application/json' }
-  );
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'catalogo-' + site + '.json';
-  a.click();
-}
 
 // ===== Ajustes =====
 function chatCard() {
@@ -1347,7 +1447,7 @@ function chatCard() {
       ${
         cgConnecting
           ? `<div style="margin-top:16px"><ol class="steps"><li>Inicia sesión en la pestaña de ChatGPT.</li><li>Verás una página que no carga. Es normal.</li><li>Pega aquí su dirección:</li></ol>
-        <div style="display:flex;gap:8px"><input id="cgUrl" class="input" style="flex:1" placeholder="http://127.0.0.1:1455/auth/callback?code=…"><button class="btn primary" onclick="cgFinish()">Completar</button><button class="btn ghost" onclick="cgConnecting=false;rSettings()">Cancelar</button></div></div>`
+        <div style="display:flex;gap:8px"><input id="cgUrl" class="input" style="flex:1" placeholder="http://127.0.0.1:1455/auth/callback?code=…"><button class="btn primary" onclick="cgFinish()">Completar</button><button class="btn ghost" onclick="cgConnecting=false;reSettings()">Cancelar</button></div></div>`
           : ''
       }
     </div></div>`;
@@ -1375,7 +1475,10 @@ async function install() {
   if (ask) await ask.prompt();
   drawInstall();
 }
-function rSettings() {
+// Al volver a pintarse no se pierde lo que se está escribiendo. `saved` es el campo que se acaba de guardar: ese muestra lo guardado.
+const TYPED = ['ga4', 'hook', 'frames', 'cgUrl', 'aiKey', 'aiUrl', 'aiModel'];
+function rSettings(saved) {
+  const typed = TYPED.filter(id => id !== saved && $(id) && $(id).value !== $(id).defaultValue).map(id => [id, $(id).value]);
   Promise.resolve().then(() => drawInstall()); // cuando ya esté pintada la tarjeta
   if (ME) loadAccess().then(() => drawDevices()); // la tarjeta Acceso se completa sola
   const snip = `<script src="${location.origin}/argoz.js" data-site="${site}" async><\/script>`;
@@ -1395,7 +1498,7 @@ function rSettings() {
       <div class="locs" style="margin-bottom:18px">${HEALTH.origins.map(o => `<div class="loc"><div class="loc-m"><div class="loc-t"><span class="mono">${esc(o.origin)}</span></div><div class="loc-s">Última señal ${ago(o.last)}</div></div><label class="set-row" style="gap:8px;font-size:13px"><span class="muted">Pruebas</span><span class="sw"><input type="checkbox" ${(CFG.test_origins || []).includes(o.origin) ? 'checked' : ''} data-o="${esc(o.origin)}" onchange="setTest(this.dataset.o,this.checked)"><span></span></span></label></div>`).join('')}</div>`
           : ''
       }
-      <div class="tabs2"><button class="${inst === 'gtm' ? 'on' : ''}" onclick="inst='gtm';rSettings()">Google Tag Manager</button><button class="${inst === 'code' ? 'on' : ''}" onclick="inst='code';rSettings()">Código</button></div>
+      <div class="tabs2"><button class="${inst === 'gtm' ? 'on' : ''}" onclick="inst='gtm';reSettings()">Google Tag Manager</button><button class="${inst === 'code' ? 'on' : ''}" onclick="inst='code';reSettings()">Código</button></div>
       ${
         inst === 'gtm'
           ? '<ol class="steps"><li>Crea una etiqueta <b>HTML personalizado</b>.</li><li>Pega el script:</li></ol>'
@@ -1440,30 +1543,40 @@ function rSettings() {
       <div class="set-row"><label class="sw"><input type="checkbox" id="auto" ${CFG.auto_approve ? 'checked' : ''} onchange="saveAuto()"><span></span></label><span class="grow">Activar</span>
         <label for="thr" class="muted">Seguridad mínima${tip('Confianza de la IA en su propuesta. A mayor valor, menos eventos se aprueban solos.')}</label><select id="thr" class="input" onchange="saveAuto()" ${CFG.auto_approve ? '' : 'disabled'}>${[80, 85, 90, 95].map(v => `<option value="${v}" ${v === Math.round((CFG.auto_threshold || 0.9) * 100) ? 'selected' : ''}>${v}%</option>`).join('')}</select></div></div></div>
   </div>`;
+  for (const [id, value] of typed) if ($(id)) $(id).value = value;
 }
-async function saveCfgPatch(patch, msg) {
-  CFG = { ...CFG, ...patch };
-  await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) });
-  toast(msg || 'Ajuste guardado');
-  rSettings();
+const reSettings = saved => view === 'settings' && !loading && keeping(() => rSettings(saved));
+async function saveCfgPatch(patch, msg, saved) {
+  const id = site;
+  await once(async () => {
+    await send('PUT', 'config', patch, id);
+    toast(msg || 'Ajuste guardado');
+    if (id !== site) return;
+    CFG = { ...CFG, ...patch };
+    reSettings(saved);
+  }, reSettings);
 }
 // Webhook de avisos: la dirección no vuelve al navegador, solo el servicio al que avisa.
 async function saveHook(url) {
   if (!url && !HOOK.host) return toast('Pega la dirección del webhook', true);
-  const r = await (await F(A('webhook'), { method: 'PUT', body: JSON.stringify({ url }) })).json();
-  if (r.error && !r.host) return toast(r.error, true);
-  HOOK = r;
-  toast(url ? 'Avisos activados. Envía una prueba.' : 'Avisos desactivados');
-  rSettings();
+  const id = site;
+  await once(async () => {
+    const r = await send('PUT', 'webhook', { url }, id);
+    toast(url ? 'Avisos activados. Envía una prueba.' : 'Avisos desactivados');
+    if (id !== site) return;
+    HOOK = r;
+    reSettings('hook');
+  });
 }
 async function testHook() {
-  const r = await (await post('webhook')).json();
-  if (r.error) toast(r.error, true);
-  else {
-    HOOK = r;
+  const id = site;
+  await once(async () => {
+    const r = await send('POST', 'webhook', {}, id);
     toast('Mensaje enviado: revisa el canal');
-    rSettings();
-  }
+    if (id !== site) return;
+    HOOK = r;
+    reSettings();
+  });
 }
 function saveFrames() {
   const l = $('frames')
@@ -1477,20 +1590,20 @@ function saveFrames() {
         }
       }),
     bad = l.find(x => !/^https?:\/\/[\w.-]+(:\d+)?$/.test(x));
-  if (bad) return toast('No es un dominio válido: ' + bad);
-  saveCfgPatch({ allowed_frame_origins: [...new Set(l)] }, 'Dominios guardados');
+  if (bad) return toast('No es un dominio válido: ' + bad, true);
+  return saveCfgPatch({ allowed_frame_origins: [...new Set(l)] }, 'Dominios guardados', 'frames');
 }
 function setTest(o, on) {
   const l = new Set(CFG.test_origins || []);
   on ? l.add(o) : l.delete(o);
-  saveCfgPatch({ test_origins: [...l] }, on ? 'Marcado como dominio de pruebas' : 'Ya no es dominio de pruebas');
+  return saveCfgPatch({ test_origins: [...l] }, on ? 'Marcado como dominio de pruebas' : 'Ya no es dominio de pruebas');
 }
-async function saveAuto() {
-  const patch = { auto_approve: $('auto').checked, auto_threshold: +$('thr').value / 100 };
-  CFG = { ...CFG, ...patch };
-  await F(A('config'), { method: 'PUT', body: JSON.stringify(patch) });
-  toast(CFG.auto_approve ? 'Aprobación automática activada' : 'Aprobación automática desactivada');
-  rSettings();
+function saveAuto() {
+  const on = $('auto').checked;
+  return saveCfgPatch(
+    { auto_approve: on, auto_threshold: +$('thr').value / 100 },
+    on ? 'Aprobación automática activada' : 'Aprobación automática desactivada'
+  );
 }
 function copySnip() {
   navigator.clipboard.writeText(document.querySelector('.code code').textContent);
@@ -1595,11 +1708,6 @@ const ago = t => {
   const m = Math.round((Date.now() - t) / 6e4);
   return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`;
 };
-// Mini gráfica de 7 días (barras).
-function spark(v) {
-  const mx = Math.max(1, ...v);
-  return `<svg class="spark" viewBox="0 0 ${v.length * 7} 18" aria-hidden="true">${v.map((x, k) => `<rect x="${k * 7}" y="${18 - Math.max(1.5, (x / mx) * 18)}" width="5" height="${Math.max(1.5, (x / mx) * 18)}" rx="1"/>`).join('')}</svg>`;
-}
 
 // ===== ChatGPT =====
 async function cgLoad() {
@@ -1609,7 +1717,7 @@ async function cgLoad() {
     document.querySelector('.side .ai').classList.add('hide');
     return;
   }
-  [CG, AI] = await Promise.all(['/api/chatgpt/status', '/api/ai'].map(async p => (await F(p)).json()));
+  [CG, AI] = await Promise.all(['/api/chatgpt/status', '/api/ai'].map(p => call(p).catch(e => ({ error: e.message }))));
   $('aiDot').className = 'dot ' + (CG.connected && CG.plan ? (CG.error || CG.paused_until > Date.now() ? 'amber' : 'green') : '');
   const m = (CG.models || []).find(x => x.slug === CG.model);
   $('aiTxt').textContent = CG.connected
@@ -1665,10 +1773,7 @@ function aiWhy(error) {
     }[status] || 'La IA no respondió bien. Vuelve a probar o elige otro modelo en Opciones avanzadas.'
   );
 }
-const aiPut = async (method, body) =>
-  F('/api/ai', { method, body: JSON.stringify(body) })
-    .then(r => r.json())
-    .catch(() => ({ error: 'No se pudo conectar con Argoz. Vuelve a intentarlo.' }));
+const aiPut = (method, body) => call('/api/ai', { method, body: JSON.stringify(body) }).catch(e => ({ error: e.message }));
 
 function aiCard() {
   const head = `<div class="card" id="aiCard"><div class="card-h"><h3>Conecta tu IA${tip('Usa otra IA además de ChatGPT o en su lugar. El uso se cobra en tu cuenta de ese proveedor, y los textos de tu sitio que hacen falta para clasificar se envían allí, ya sin datos personales.')}</h3></div><div class="card-b">`;
@@ -1732,18 +1837,20 @@ function aiConnected() {
       <datalist id="aiModels">${aiModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</datalist></details>`;
 }
 function aiPick(id) {
+  if ($('aiKey')) $('aiKey').value = ''; // la clave escrita era para otro proveedor
   aiNew = id;
-  rSettings();
+  reSettings('aiUrl');
   const next = id ? $('aiGet') || $('aiUrl') : document.querySelector('.ai-pick');
   if (next) next.focus();
 }
 async function aiSave(patch, msg) {
-  const r = await aiPut('PUT', patch);
-  if (r.error) return toast(r.error, true);
-  if (patch.first === undefined) aiProof = null;
-  await cgLoad();
-  toast(msg);
-  rSettings();
+  await once(async () => {
+    await call('/api/ai', { method: 'PUT', body: JSON.stringify(patch) });
+    if (patch.first === undefined) aiProof = null;
+    await cgLoad();
+    toast(msg);
+    reSettings('aiModel');
+  }, reSettings);
 }
 // Guarda la clave (se comprueba al guardarla) y la prueba. Si no vale, la casilla se queda como está para corregirla.
 async function aiConnect() {
@@ -1780,13 +1887,13 @@ async function aiTest() {
 async function aiShow() {
   await cgLoad();
   if (view !== 'settings') return;
-  rSettings();
+  reSettings();
   if ($('aiMsg')) $('aiMsg').focus();
 }
 // La lista de modelos se pide al ir a cambiarlo, no en cada visita.
 async function aiList() {
   if (aiModels.length) return;
-  const r = await (await F('/api/ai_models')).json().catch(() => null);
+  const r = await call('/api/ai_models').catch(() => null);
   if (!Array.isArray(r)) return;
   aiModels = r;
   $('aiModels').innerHTML = r.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
@@ -1797,45 +1904,54 @@ async function aiOff() {
   await aiSave({ provider: null }, 'Clave quitada');
 }
 async function cgStart() {
-  const r = await (await F('/api/chatgpt/start', { method: 'POST' })).json();
-  if (r.error) return toast(r.error, 1);
-  window.open(r.url, '_blank', 'noopener');
-  cgConnecting = true;
-  rSettings();
+  await once(async () => {
+    const { url } = await call('/api/chatgpt/start', { method: 'POST' });
+    window.open(url, '_blank', 'noopener');
+    cgConnecting = true;
+    reSettings();
+  });
 }
 async function cgFinish() {
-  const r = await (await F('/api/chatgpt/finish', { method: 'POST', body: JSON.stringify({ url: $('cgUrl').value }) })).json();
-  if (r.error) return toast(r.error, 1);
-  cgConnecting = false;
-  await cgLoad();
-  toast('ChatGPT conectado');
-  render();
-}
-async function cgModel(m) {
-  const r = await (await F('/api/chatgpt/model', { method: 'POST', body: JSON.stringify({ model: m }) })).json();
-  if (r.error) return toast(r.error, 1);
-  await cgLoad();
-  toast('Modelo cambiado');
+  await once(async () => {
+    await call('/api/chatgpt/finish', { method: 'POST', body: JSON.stringify({ url: $('cgUrl').value }) });
+    cgConnecting = false;
+    await cgLoad();
+    toast('ChatGPT conectado');
+    render();
+  });
 }
 async function cgOff() {
   if (!confirm('¿Desconectar ChatGPT?' + (AI.model ? '' : ' Se detendrá el análisis.'))) return;
-  await F('/api/chatgpt/disconnect', { method: 'POST' });
-  await cgLoad();
-  render();
+  await once(async () => {
+    await call('/api/chatgpt/disconnect', { method: 'POST' });
+    await cgLoad();
+    toast('ChatGPT desconectado');
+    render();
+  });
 }
 
 // ===== Carga =====
 async function loadAll() {
-  let caps;
-  [items, CFG, CAT, PAGES, FLOWS, ALERTS, HEALTH, HE, caps, HOOK] = await Promise.all(
-    ['elements', 'config', 'catalog', 'pages', 'flows', 'alerts', 'health', 'health_events', 'captures', 'webhook'].map(p =>
-      getJ(p).catch(() => null)
-    )
+  const turn = ++loads,
+    id = site;
+  loading = true;
+  failed = false;
+  sel = null;
+  items = [];
+  phoneDetail = false;
+  [CFG, CAT, PAGES, HEALTH, HE, HOOK] = [{}, null, { rules: [], paths: [] }, {}, {}, {}];
+  render();
+  const [list, cfg, cat, pages, health, he, caps, hook] = await Promise.all(
+    ['elements', 'config', 'catalog', 'pages', 'health', 'health_events', 'captures', 'webhook'].map(p => getJ(p, id).catch(() => null))
   );
-  items = items || [];
-  HE = HE || {};
-  HOOK = HOOK || {};
-  CAPS = new Set(Array.isArray(caps) ? caps : []);
+  if (turn !== loads) return; // se eligió otro sitio mientras tanto
+  // Sin lo imprescindible no se pinta nada: guardar encima de unos ajustes que no llegaron borraría los que hay.
+  failed = !Array.isArray(list) || !cfg || !cat || !pages;
+  if (!failed) {
+    [items, CFG, CAT, PAGES, HEALTH, HE, HOOK] = [list, cfg, cat, pages, health || {}, he || {}, hook || {}];
+    CAPS = new Set(Array.isArray(caps) ? caps : []);
+    loading = false;
+  }
   render();
 }
 // Los sitios que puede ver quien entró, agrupados por cliente. Devuelve la respuesta si falló.

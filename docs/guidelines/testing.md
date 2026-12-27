@@ -25,7 +25,9 @@ Para probar a mano:
 |---|---|---|
 | Lógica del catálogo, de las páginas y de la lectura del cuerpo | `tests/catalog.test.js`, `tests/body.test.js` | `node:test` |
 | Worker con D1 y KV locales; la IA la responde la prueba | `tests/worker.test.js`, `tests/ai.test.js` | Miniflare |
+| Contrato de la API y de las rutas del script: cada dirección, método y papel, con su respuesta exacta | `tests/contract.test.js` | Miniflare |
 | Script del sitio en un navegador real | `tests/script-values.test.js`, `tests/script-events.test.js` | Playwright (Chromium; con `BROWSER`, Firefox o WebKit) |
+| Una visita completa: contenido y orden del `dataLayer` y de lo que se envía a `/collect` | `tests/script-packets.test.js` | Playwright |
 | Recorrido completo y dashboard contra el Worker | `tests/e2e.test.js` | Miniflare y Playwright |
 | Acceso: alta del propietario, llaves, sesión, recuperación y los ataques que deben fallar | `tests/auth.test.js` | Miniflare y un dispositivo simulado (`tests/helpers/passkey.js`) |
 | Clientes, proyectos, papeles, invitaciones y límites de las rutas públicas | `tests/team.test.js` | Miniflare y varios dispositivos simulados |
@@ -34,6 +36,7 @@ Para probar a mano:
 | Proveedores de IA con clave; cada servicio lo simula la prueba | `tests/providers.test.js` | Miniflare |
 | Avisos por webhook cuando un evento cae; el servicio lo simula la prueba | `tests/alerts.test.js` | Miniflare |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
+| Dashboard contra el Worker cuando algo va mal: fallos al guardar, respuestas tardías, datos dañados, doble pulsación y teclado | `tests/dashboard-safety.test.js` | Miniflare y Playwright |
 | Lo que se sirve (`public/argoz.js`, `dashboard.js`, `access.js`, `team.js`, `dashboard.css` y `webauthn.js`) coincide con lo que genera `npm run build` desde `src/site/` y la librería de llaves | `tests/build.test.js` | `node:test` y esbuild |
 
 Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script que se sirve (`public/argoz.js`, el minificado), `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
@@ -49,4 +52,5 @@ Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js`
 - Se prueba el código real, nunca una copia de sus funciones.
 - Las huellas de `script-values.test.js` no se cambian: si esa prueba falla, las recetas ya aprobadas dejarían de funcionar.
 - Las huellas del texto visible de `dashboard.test.js` solo se actualizan en el cambio que regenera los datos de ejemplo (`npm run demo:snapshot`) o que cambia a propósito lo que se ve.
+- `tests/fixtures/` guarda lo que responden la API (`contract.json`) y lo que envía el script (`packets.json`). Solo se vuelven a grabar en el cambio que los modifica a propósito: `CONTRACT_WRITE=1 node --test tests/contract.test.js` y `PACKETS_WRITE=1 node --test tests/script-packets.test.js`.
 - Comando: `npm test`. Un solo archivo: `node --test tests/worker.test.js`.

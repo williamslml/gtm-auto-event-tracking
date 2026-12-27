@@ -80,7 +80,7 @@ export default [
   {
     files: ['src/site/team.js'],
     languageOptions: {
-      globals: { ...names('$ esc toast callout ago tip loadSites render setSite authPost confirmed'), ...names('view', 'writable') }
+      globals: { ...names('$ esc toast callout ago tip loadSites render setSite authPost confirmed dialog'), ...names('view', 'writable') }
     }
   },
   {

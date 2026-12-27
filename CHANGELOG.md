@@ -29,6 +29,13 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 
 ### Fixed
+- Al cambiar de sitio en el dashboard, lo del anterior desaparece al momento y lo que se guarda va siempre al sitio que se ve. Antes, durante la carga, una regla de página podía guardarse en otro sitio.
+- Una acción que no se pudo guardar ya no se anuncia como hecha: el aviso dice qué pasó, y pulsar dos veces la envía una sola vez.
+- Guardar un ajuste no borra lo que se escribía en otro campo, y al aprobar se conservan lo elegido y la posición de la lista.
+- Una señal con datos mal formados, o un patrón inválido propuesto por la IA, ya no impide abrir Eventos.
+- "Ver en el sitio" pregunta cuál es la dirección cuando llegan señales de varios dominios: antes abría la que más señales tenía, aunque fuera de otra persona.
+- El CSV exportado sale con texto donde una hoja de cálculo leería una fórmula.
+- Accesibilidad del dashboard: los avisos se anuncian, las ventanas retienen y devuelven el foco, y todo lo que se pulsa se alcanza con el teclado.
 - Una regla por página con muchos comodines ya no puede dejar bloqueado el análisis de los sitios.
 - «Ver en el sitio» solo abre el sitio instalado, aunque la ruta recibida apunte a otro.
 - El permiso de captura ya no permite probar claves hasta dar con `ADMIN_TOKEN`, y `/collect` guarda como mucho 1000 elementos por envío (el script nunca envía tantos).

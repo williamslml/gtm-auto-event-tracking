@@ -346,7 +346,7 @@ test(
           await pg.waitForFunction(() => document.getElementById('crumbSite').textContent === 'Tienda Lima');
           assert.deepEqual(await pg.locator('#siteSel option').allTextContents(), ['Tienda Lima']);
           assert.doesNotMatch(await pg.innerText('#nav'), /Equipo/);
-          await pg.waitForFunction(() => document.querySelector('#det').textContent.includes('add_to_cart'));
+          await pg.waitForFunction(() => document.querySelector('#det')?.textContent.includes('add_to_cart'));
           assert.equal(await pg.locator('.main button:has-text("Aprobar"), .main button:has-text("Descartar")').count(), 0);
           await go(pg, 'settings');
           await pg.waitForSelector('#accessCard .loc');

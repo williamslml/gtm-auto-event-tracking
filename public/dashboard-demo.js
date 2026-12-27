@@ -8,6 +8,7 @@ window.ArgozDemo = (function () {
   function seedActive(data) {
     const ev = (data.catalog && data.catalog.effective && data.catalog.effective.events) || {};
     for (const s of Object.values(data.sites)) {
+      s.config = { test_origins: ['https://staging.example-shop.dev'], ...s.config }; // el segundo dominio de la demo es el de pruebas
       let n = 0;
       for (const e of s.elements) {
         const req = (ev[e.event] || {}).req || [],

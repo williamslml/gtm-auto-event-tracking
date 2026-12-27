@@ -7,22 +7,11 @@ const teamPost = (path, body) => authPost('../team/' + path, body);
 
 // Formulario en una ventana. `run` recibe lo escrito; si falla, el motivo se muestra ahí mismo y no se pierde nada.
 function sheet(title, html, okLabel, run) {
-  const back = document.activeElement,
-    m = document.createElement('div');
-  m.className = 'modal';
-  m.innerHTML = `<form class="box sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3>${html}
-    <p class="sheet-msg" role="alert"></p><div class="row"><button type="button" class="btn" data-x>${okLabel ? 'Cancelar' : 'Cerrar'}</button>${okLabel ? `<button class="btn primary">${esc(okLabel)}</button>` : ''}</div></form>`;
-  const close = () => {
-      m.remove();
-      document.removeEventListener('keydown', esck);
-      if (back && back.isConnected) back.focus();
-    },
-    esck = e => e.key === 'Escape' && close(),
-    f = m.firstElementChild;
-  // Con llaves: si devolviera false, el navegador cancelaría el envío del formulario.
-  m.onclick = e => {
-    if (e.target === m || e.target.hasAttribute('data-x')) close();
-  };
+  const f = document.createElement('form');
+  f.className = 'box sheet';
+  f.innerHTML = `<h3>${esc(title)}</h3>${html}
+    <p class="sheet-msg" role="alert"></p><div class="row"><button type="button" class="btn" data-x>${okLabel ? 'Cancelar' : 'Cerrar'}</button>${okLabel ? `<button class="btn primary">${esc(okLabel)}</button>` : ''}</div>`;
+  const close = dialog(f);
   f.onsubmit = async e => {
     e.preventDefault();
     const b = f.querySelector('.btn.primary'),
@@ -38,8 +27,6 @@ function sheet(title, html, okLabel, run) {
     }
     b.disabled = false;
   };
-  document.addEventListener('keydown', esck);
-  document.body.appendChild(m);
   (f.querySelector('input,select') || f.querySelector('button')).focus();
 }
 async function teamLoad() {

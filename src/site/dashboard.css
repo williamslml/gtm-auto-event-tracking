@@ -1500,7 +1500,11 @@ kbd {
   background: #fffbeb;
   color: #b45309;
 }
-.ntc a {
+.ntc button {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
   color: inherit;
   font-weight: 500;
   text-decoration: underline;
@@ -2443,4 +2447,13 @@ td {
   .ltabs > .tip {
     display: none;
   }
+}
+
+/* El contenido recibe el foco cuando el control que lo tenía desaparece: no es un control, no lleva marca. */
+#content:focus {
+  outline: none;
+}
+/* Una dirección larga se parte en lugar de salirse. */
+.ai-pick b {
+  overflow-wrap: anywhere;
 }

@@ -64,6 +64,50 @@ describe('/collect', () => {
     assert.equal(await w.el('m2'), null);
   });
 
+  test('lo que no tiene el tipo esperado se quita del contexto; lo que envía el script se conserva', async () => {
+    const { w } = x,
+      bad = { toString: 0, valueOf: 0 },
+      saved = async fp => JSON.parse((await w.el(fp)).ctx);
+    const good = {
+      ...button('Talla M'),
+      zone: 'contenido',
+      group: { count: 3, options: ['S', 'M'] },
+      cmp: { count: 4 },
+      view: [{ t: 'Mat', fs: 20, fw: 700 }],
+      item: { texts: [{ t: '$10', fs: 12 }] },
+      rows: { sample: [[{ t: 'Fila' }]] },
+      query: [{ name: 'q', shape: '3 dígitos' }]
+    };
+    await w.collect({
+      items: [
+        { fp: 'g1', ctx: good },
+        {
+          fp: 'g2',
+          ctx: {
+            ...good,
+            zone: bad,
+            group: { count: bad, options: [bad, 'S'] },
+            cmp: bad,
+            view: [{ t: bad }, { t: 'Mat', fs: bad }],
+            item: { texts: [{ t: bad }, { t: '$10' }] },
+            rows: { sample: [[{ t: bad }, { t: 'Fila' }]] },
+            query: [{ name: bad }, { name: 'q', shape: bad }]
+          }
+        },
+        { fp: 'g3', ctx: { ...good, group: 'x', cmp: 3 } }
+      ]
+    });
+    assert.deepEqual(await saved('g1'), good);
+    const { zone, group, cmp, view, item, rows, query } = await saved('g2');
+    assert.deepEqual([zone, group, cmp], [undefined, undefined, undefined]);
+    assert.deepEqual(
+      [view, item, rows, query],
+      [[{ t: 'Mat' }], { texts: [{ t: '$10' }] }, { sample: [[{ t: 'Fila' }]] }, [{ name: 'q' }]]
+    );
+    const g3 = await saved('g3');
+    assert.deepEqual([g3.group, g3.cmp], [undefined, undefined]);
+  });
+
   test('más de 50 sentencias: un fallo a mitad no pierde el resto', async () => {
     const { w } = x,
       items = Array.from({ length: 120 }, (_, i) => ({ fp: 'n' + i, ctx: button('B' + i) }));

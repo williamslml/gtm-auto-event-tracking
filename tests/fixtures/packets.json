@@ -1,0 +1,2420 @@
+{
+ "dataLayer": [
+  {
+   "event": "atm_event",
+   "event_name": "select_size",
+   "event_data": {
+    "size": "S",
+    "zone": "ficha",
+    "source": "argoz"
+   }
+  },
+  {
+   "event_data": null,
+   "ecommerce": null
+  },
+  {
+   "event": "atm_ecommerce",
+   "event_name": "add_to_cart",
+   "ecommerce": {
+    "currency": "CLP",
+    "value": 24990,
+    "items": [
+     {
+      "item_name": "Mat Pro",
+      "price": 24990,
+      "quantity": 1
+     }
+    ]
+   }
+  },
+  {
+   "event_data": null,
+   "ecommerce": null
+  },
+  {
+   "event": "atm_ecommerce",
+   "event_name": "purchase",
+   "ecommerce": {
+    "transaction_id": "A-100",
+    "currency": "CLP",
+    "value": 24990,
+    "items": [
+     {
+      "item_name": "Mat Pro",
+      "price": 24990
+     }
+    ]
+   }
+  },
+  {
+   "event_data": null,
+   "ecommerce": null
+  }
+ ],
+ "sent": {
+  "site": "demo",
+  "sid": "(sesión)",
+  "items": {
+   "o06prj": {
+    "ctx": {
+     "tag": "route",
+     "role": "",
+     "type": "",
+     "text": "",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "Mat Pro",
+     "types": [
+      "Product"
+     ],
+     "og": "",
+     "from": "",
+     "query": [],
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    }
+   },
+   "1sq5ua4": {
+    "ctx": {
+     "tag": "button",
+     "role": "",
+     "type": "submit",
+     "text": "S",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgb(238, 238, 238)",
+      "fs": "14px"
+     },
+     "neighbors": [
+      {
+       "sel": "#cat",
+       "near": "a#cat",
+       "text": "Catálogo"
+      },
+      {
+       "sel": "#wa",
+       "near": "a#wa",
+       "text": "WhatsApp"
+      },
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "#add",
+       "near": "button#add",
+       "text": "Agregar al carrito"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button.buy",
+       "text": "Agregar"
+      }
+     ],
+     "data": [
+      "data-size"
+     ],
+     "item": {
+      "twins": 0,
+      "texts": [
+       {
+        "t": "Mat Pro",
+        "fs": 32,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$24.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "S",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "M",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "L",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar al carrito",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "También te puede gustar",
+        "fs": 24,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Cinta",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$4.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bolso",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$14.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Suscribirme",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       }
+      ]
+     },
+     "group": {
+      "count": 3,
+      "options": [
+       "M",
+       "L"
+      ]
+     },
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    },
+    "outcome": {
+     "url": null,
+     "added": [],
+     "net": []
+    }
+   },
+   "jl07gu": {
+    "ctx": {
+     "tag": "list",
+     "role": "",
+     "type": "",
+     "text": "3 elementos",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "También te puede gustar",
+     "types": [
+      "Product"
+     ],
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "count": 3,
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "item": {
+      "twins": 0,
+      "texts": [
+       {
+        "t": "Mat Pro",
+        "fs": 32,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$24.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "S",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "M",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "L",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar al carrito",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "También te puede gustar",
+        "fs": 24,
+        "fw": 700,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": true
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Cinta",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "$4.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": true
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Bolso",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "$14.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": true
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "Suscribirme",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       }
+      ]
+     },
+     "data": []
+    }
+   },
+   "1wf6ccj": {
+    "ctx": {
+     "tag": "button",
+     "role": "",
+     "type": "submit",
+     "text": "Agregar al carrito",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "Mat Pro",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgb(238, 238, 238)",
+      "fs": "14px"
+     },
+     "neighbors": [
+      {
+       "sel": "#cat",
+       "near": "a#cat",
+       "text": "Catálogo"
+      },
+      {
+       "sel": "#wa",
+       "near": "a#wa",
+       "text": "WhatsApp"
+      },
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button",
+       "text": "S"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button.buy",
+       "text": "Agregar"
+      }
+     ],
+     "data": [],
+     "item": {
+      "twins": 0,
+      "texts": [
+       {
+        "t": "Mat Pro",
+        "fs": 32,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$24.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "S",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "M",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "L",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar al carrito",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       },
+       {
+        "t": "También te puede gustar",
+        "fs": 24,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Cinta",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$4.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bolso",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$14.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Suscribirme",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       }
+      ]
+     },
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    },
+    "outcome": {
+     "url": null,
+     "added": [],
+     "net": []
+    }
+   },
+   "125yuxq": {
+    "ctx": {
+     "tag": "button",
+     "role": "",
+     "type": "submit",
+     "text": "Agregar",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "Bloque",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgb(238, 238, 238)",
+      "fs": "14px"
+     },
+     "neighbors": [
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button",
+       "text": "S"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "#add",
+       "near": "button#add",
+       "text": "Agregar al carrito"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(2)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Cinta"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(2)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$4.990"
+      }
+     ],
+     "data": [],
+     "item": {
+      "twins": 2,
+      "texts": [
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       }
+      ]
+     },
+     "cmp": {
+      "count": 3
+     },
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    },
+    "outcome": {
+     "url": null,
+     "added": [],
+     "net": []
+    }
+   },
+   "152tdhn": {
+    "ctx": {
+     "tag": "a",
+     "role": "",
+     "type": "",
+     "text": "Catálogo",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgba(0, 0, 0, 0)",
+      "fs": "16px"
+     },
+     "neighbors": [
+      {
+       "sel": "#wa",
+       "near": "a#wa",
+       "text": "WhatsApp"
+      },
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button",
+       "text": "S"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "#add",
+       "near": "button#add",
+       "text": "Agregar al carrito"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button.buy",
+       "text": "Agregar"
+      }
+     ],
+     "data": [],
+     "item": null,
+     "href": "/",
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    },
+    "outcome": {
+     "url": null,
+     "added": [],
+     "net": []
+    }
+   },
+   "ujrd3z": {
+    "ctx": {
+     "tag": "form",
+     "role": "",
+     "type": "",
+     "text": "",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgba(0, 0, 0, 0)",
+      "fs": "16px"
+     },
+     "neighbors": [
+      {
+       "sel": "#cat",
+       "near": "a#cat",
+       "text": "Catálogo"
+      },
+      {
+       "sel": "#wa",
+       "near": "a#wa",
+       "text": "WhatsApp"
+      },
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button",
+       "text": "S"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "#add",
+       "near": "button#add",
+       "text": "Agregar al carrito"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      }
+     ],
+     "data": [],
+     "item": {
+      "twins": 0,
+      "texts": [
+       {
+        "t": "Mat Pro",
+        "fs": 32,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$24.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "S",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "M",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "L",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar al carrito",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "También te puede gustar",
+        "fs": 24,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Cinta",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$4.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bolso",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$14.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Suscribirme",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": true
+       }
+      ]
+     },
+     "formId": "news",
+     "fields": "correo:email",
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    },
+    "outcome": {
+     "url": "/gracias",
+     "added": [
+      {
+       "role": "p",
+       "text": "Gracias, te escribiremos pronto"
+      }
+     ],
+     "net": []
+    }
+   },
+   "1tzdm72": {
+    "ctx": {
+     "tag": "button",
+     "role": "",
+     "type": "submit",
+     "text": "Pagar",
+     "path": "/",
+     "title": "Tienda",
+     "heading": "Mat Pro",
+     "vis": {
+      "w": 0,
+      "h": 0,
+      "y": 0,
+      "bg": "rgb(238, 238, 238)",
+      "fs": "14px"
+     },
+     "neighbors": [
+      {
+       "sel": "#cat",
+       "near": "a#cat",
+       "text": "Catálogo"
+      },
+      {
+       "sel": "#wa",
+       "near": "a#wa",
+       "text": "WhatsApp"
+      },
+      {
+       "sel": "main:nth-of-type(1)>h1:nth-of-type(1)",
+       "near": "h1",
+       "text": "Mat Pro"
+      },
+      {
+       "sel": "#price",
+       "near": "p#price",
+       "text": "$24.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+       "near": "button",
+       "text": "S"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(2)",
+       "near": "button",
+       "text": "M"
+      },
+      {
+       "sel": "main:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(3)",
+       "near": "button",
+       "text": "L"
+      },
+      {
+       "sel": "#add",
+       "near": "button#add",
+       "text": "Agregar al carrito"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>h2:nth-of-type(1)",
+       "near": "h2",
+       "text": "También te puede gustar"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>h3:nth-of-type(1)",
+       "near": "h3",
+       "text": "Bloque"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>p:nth-of-type(1)",
+       "near": "p.p",
+       "text": "$9.990"
+      },
+      {
+       "sel": "main:nth-of-type(1)>section:nth-of-type(1)>article:nth-of-type(1)>a:nth-of-type(1)",
+       "near": "a",
+       "text": "Ver"
+      }
+     ],
+     "data": [],
+     "item": {
+      "twins": 0,
+      "texts": [
+       {
+        "t": "Mat Pro",
+        "fs": 32,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$24.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "S",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "M",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "L",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar al carrito",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "También te puede gustar",
+        "fs": 24,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bloque",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$9.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Cinta",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$4.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Bolso",
+        "fs": 19,
+        "fw": 700,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "$14.990",
+        "fs": 16,
+        "fw": 400,
+        "num": true,
+        "self": false
+       },
+       {
+        "t": "Ver",
+        "fs": 16,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Agregar",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       },
+       {
+        "t": "Suscribirme",
+        "fs": 14,
+        "fw": 400,
+        "num": false,
+        "self": false
+       }
+      ]
+     },
+     "rows": {
+      "count": 3,
+      "sample": [
+       [
+        {
+         "t": "Bloque",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$9.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ],
+       [
+        {
+         "t": "Cinta",
+         "fs": 19,
+         "fw": 700
+        },
+        {
+         "t": "$4.990",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Ver",
+         "fs": 16,
+         "fw": 400
+        },
+        {
+         "t": "Agregar",
+         "fs": 14,
+         "fw": 400
+        }
+       ]
+      ],
+      "groups": [
+       {
+        "count": 3,
+        "sample": [
+         "Bloque",
+         "$9.990",
+         "Ver",
+         "Agregar"
+        ]
+       }
+      ]
+     },
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 32
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      },
+      {
+       "t": "También te puede gustar",
+       "fs": 24
+      },
+      {
+       "t": "Bloque",
+       "fs": 19
+      },
+      {
+       "t": "$9.990",
+       "fs": 16
+      },
+      {
+       "t": "Cinta",
+       "fs": 19
+      },
+      {
+       "t": "$4.990",
+       "fs": 16
+      },
+      {
+       "t": "Bolso",
+       "fs": 19
+      },
+      {
+       "t": "$14.990",
+       "fs": 16
+      }
+     ],
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    }
+   },
+   "1dzyrxf": {
+    "ctx": {
+     "tag": "route",
+     "role": "",
+     "type": "",
+     "text": "",
+     "path": "/gracias",
+     "title": "Tienda",
+     "heading": "Gracias por tu compra",
+     "types": [
+      "Product"
+     ],
+     "og": "",
+     "from": "Pagar",
+     "query": [
+      {
+       "name": "order",
+       "shape": "4 dígitos"
+      }
+     ],
+     "view": [
+      {
+       "t": "Catálogo",
+       "fs": 16
+      },
+      {
+       "t": "WhatsApp",
+       "fs": 16
+      },
+      {
+       "t": "Gracias por tu compra",
+       "fs": 32
+      },
+      {
+       "t": "Pedido",
+       "fs": 16
+      },
+      {
+       "t": "A-100",
+       "fs": 16
+      },
+      {
+       "t": "Mat Pro",
+       "fs": 16
+      },
+      {
+       "t": "$24.990",
+       "fs": 16
+      }
+     ],
+     "rows": null,
+     "currency": "CLP",
+     "stores": {
+      "local": {},
+      "session": {},
+      "cookies": []
+     }
+    }
+   }
+  },
+  "fires": {
+   "1sq5ua4": 1,
+   "1wf6ccj": 1,
+   "1dzyrxf": 1
+  },
+  "steps": [
+   {
+    "fp": "o06prj",
+    "n": 1
+   },
+   {
+    "fp": "1sq5ua4",
+    "n": 2
+   },
+   {
+    "fp": "jl07gu",
+    "n": 3
+   },
+   {
+    "fp": "1wf6ccj",
+    "n": 4
+   },
+   {
+    "fp": "125yuxq",
+    "n": 5
+   },
+   {
+    "fp": "152tdhn",
+    "n": 6
+   },
+   {
+    "fp": "ujrd3z",
+    "n": 7
+   },
+   {
+    "fp": "1tzdm72",
+    "n": 8
+   },
+   {
+    "fp": "1dzyrxf",
+    "n": 9
+   }
+  ],
+  "inv": {
+   "jsonld": [
+    "Product"
+   ],
+   "meta": []
+  },
+  "vals": {
+   "1sq5ua4": {
+    "size": [
+     "S"
+    ],
+    "zone": [
+     "ficha"
+    ],
+    "source": [
+     "argoz"
+    ]
+   },
+   "1wf6ccj": {
+    "currency": [
+     "CLP"
+    ],
+    "value": [
+     "24990"
+    ],
+    "items.item_name": [
+     "Mat Pro"
+    ]
+   },
+   "1dzyrxf": {
+    "currency": [
+     "CLP"
+    ],
+    "value": [
+     "24990"
+    ],
+    "items.item_name": [
+     "Mat Pro"
+    ]
+   }
+  }
+ },
+ "reports": [],
+ "errors": []
+}

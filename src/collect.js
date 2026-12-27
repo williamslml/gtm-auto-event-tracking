@@ -24,21 +24,36 @@ const TEXTS = [
   'currency',
   'choice',
   'media',
-  'host'
+  'host',
+  'zone',
+  'example'
 ];
+// Listas de textos con su aspecto ({ t, fs, fw… }): solo valores simples. Un objeto con su propio toString rompería a quien lo lea.
+const simple = o => Object.fromEntries(Object.entries(o).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)));
+const entries = list =>
+  arr(list)
+    .filter(isObj)
+    .map(simple)
+    .filter(o => Object.values(o).some(v => typeof v === 'string'));
 function cleanCtx(c) {
   if (!isObj(c) || typeof c.tag !== 'string' || !/^[\w-]{1,40}$/.test(c.tag) || typeof c.path !== 'string') return null;
   const o = { ...c };
   for (const k of TEXTS) if (o[k] != null && typeof o[k] !== 'string') delete o[k];
   for (const k of ['types', 'data']) if (o[k] != null) o[k] = arr(o[k]).filter(x => typeof x === 'string');
-  for (const k of ['view', 'neighbors', 'query']) if (o[k] != null) o[k] = arr(o[k]).filter(isObj);
+  for (const k of ['view', 'neighbors', 'query']) if (o[k] != null) o[k] = entries(o[k]);
+  // Cuántos elementos iguales hay (botones gemelos o tarjetas de un listado) y qué opciones muestran.
+  for (const k of ['group', 'cmp'])
+    if (o[k] != null) {
+      if (!isObj(o[k]) || !Number.isFinite(o[k].count)) delete o[k];
+      else
+        o[k] = { count: o[k].count, ...(Array.isArray(o[k].options) ? { options: o[k].options.filter(x => typeof x === 'string') } : {}) };
+    }
   if (o.item != null) {
-    if (isObj(o.item) && Array.isArray(o.item.texts)) o.item = { ...o.item, texts: o.item.texts.filter(isObj) };
+    if (isObj(o.item) && Array.isArray(o.item.texts)) o.item = { ...o.item, texts: entries(o.item.texts) };
     else delete o.item;
   }
   if (o.rows != null) {
-    if (isObj(o.rows) && Array.isArray(o.rows.sample))
-      o.rows = { ...o.rows, sample: o.rows.sample.filter(Array.isArray).map(r => r.filter(isObj)) };
+    if (isObj(o.rows) && Array.isArray(o.rows.sample)) o.rows = { ...o.rows, sample: o.rows.sample.filter(Array.isArray).map(entries) };
     else delete o.rows;
   }
   for (const k of ['stores', 'rows', 'neighbors']) if (JSON.stringify(o).length > MAX_CTX) delete o[k]; // demasiado grande: primero sobra lo accesorio
