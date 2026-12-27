@@ -427,7 +427,10 @@ describe('ecommerce', P, () => {
       params: { coupon: { source: 'dom', selector: '#cup' }, shipping: num('#ship') }
     });
   };
-  const last = async pg => (await pg.evaluate(() => JSON.parse(JSON.stringify(dataLayer)))).filter(x => x.event).pop();
+  const last = async pg => {
+    await pg.waitForFunction(() => dataLayer.some(x => x.event_name === 'begin_checkout'));
+    return (await pg.evaluate(() => JSON.parse(JSON.stringify(dataLayer)))).filter(x => x.event).pop();
+  };
   test(
     'checkout sin productos a la vista: se completa con el carrito, con cupón y envío; otra pestaña ve lo mismo',
     run({ pages: { '/': cart, '/checkout': checkout } }, async s => {
