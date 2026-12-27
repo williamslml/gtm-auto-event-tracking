@@ -1147,6 +1147,8 @@ describe('entorno', P, () => {
     assert.deepEqual(await s.events(), ['view_item', 'add_to_cart']);
     await ms(s, 2600);
     await s.flush();
+    // El envío puede tardar en llegar: se espera a que llegue, no un tiempo fijo.
+    for (let i = 0; i < 100 && !s.sent.length; i++) await ms(s, 50);
     assert.ok(s.sent.length);
   };
   test(
