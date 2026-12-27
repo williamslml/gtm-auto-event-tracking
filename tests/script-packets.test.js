@@ -30,43 +30,32 @@ const steady = (key, value) =>
         ? value.replace(/127\.0\.0\.1:\d+/g, '(sitio)')
         : value;
 
-// El script envía cada pocos segundos: cuántos paquetes salen depende de lo rápido que vaya el equipo. Se unen en el orden de llegada;
-// las claves de cada paquete y de cada elemento conservan su orden.
-function joined(packets) {
-  const all = {};
-  for (const p of packets)
-    for (const [k, v] of Object.entries(p)) {
-      if (k === 'items')
-        for (const { fp, ctx, outcome } of v) {
-          const o = ((all.items ||= {})[fp] ||= {});
-          if (ctx) o.ctx = ctx;
-          if (outcome) o.outcome = outcome;
-        }
-      else if (Array.isArray(v)) (all[k] ||= []).push(...v);
-      else if (['fires', 'unresolved', 'covered'].includes(k)) for (const fp in v) (all[k] ||= {})[fp] = (all[k][fp] || 0) + v[fp];
-      else all[k] = v && typeof v === 'object' ? { ...all[k], ...v } : v;
-    }
-  return all;
-}
+// El script envía cada 4 s: en qué paquete cae cada cosa dependería de lo rápido que vaya el equipo. Sin ese reloj, todo sale junto al final.
+const noClock = () => {
+  const every = window.setInterval;
+  window.setInterval = (f, ms, ...a) => (ms === 4000 ? 0 : every(f, ms, ...a));
+};
 
 test('una visita completa deja el mismo dataLayer y los mismos paquetes', { timeout: 60_000 }, async () => {
-  const s = await site({ pages: { '/': HOME, '/gracias': HOME } });
+  const s = await site({ pages: { '/': HOME, '/gracias': HOME }, init: noClock });
   try {
     await s.learn('/', '#add', ecommerce('add_to_cart'));
     await s.learn('/', '.tallas button', { event: 'select_size', params: { size: { source: 'element' }, zone: C('ficha') } });
     s.route('/gracias', purchase);
-    await s.go('/');
+    await s.go('/', { wait: 2000 }); // hasta que da por vista la lista
+    s.sent.length = 0; // lo que enviaron al cerrarse las páginas de learn(): puede llegar tarde
     const click = async sel => {
       await s.page.locator(sel).first().click();
-      await s.page.waitForTimeout(1200); // el script mira qué pasó tras cada acción antes de darla por vista
+      await s.page.waitForTimeout(2800); // el script mira durante 2,5 s qué pasó tras cada acción
     };
     for (const sel of ['.tallas button', '#add', '.card .buy', '#cat']) await click(sel);
     await s.page.fill('[name=correo]', 'ana@correo.test');
     await click('#news button');
     await click('#spa');
     await s.flush();
-    const got = JSON.stringify({ dataLayer: await s.dl(), sent: joined(s.sent), reports: s.reports, errors: s.errors }, steady, 1) + '\n';
+    const got = JSON.stringify({ dataLayer: await s.dl(), packets: s.sent, reports: s.reports, errors: s.errors }, steady, 1) + '\n';
     if (process.env.PACKETS_WRITE) await writeFile(FILE, got);
+    assert.equal(s.sent.length, 1);
     if (process.env.PACKETS_OUT) await writeFile(process.env.PACKETS_OUT, got);
     assert.equal(got, (await readFile(FILE, 'utf8')).replace(/\r\n/g, '\n'));
     assert.ok(!got.includes('ana@correo.test'));
