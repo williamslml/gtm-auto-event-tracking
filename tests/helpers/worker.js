@@ -17,7 +17,7 @@ export const TOKEN = 'clave-de-prueba';
 export const SITE = 'https://tienda.test';
 
 // Huella de una página, con la función real del Worker: h36('route|/ruta').
-export { h36 } from '../../src/templates.js';
+export { h36 } from '../../src/ai/templates.ts';
 
 export const llm = o => Response.json({ choices: [{ message: { content: typeof o === 'string' ? o : JSON.stringify(o) } }] });
 

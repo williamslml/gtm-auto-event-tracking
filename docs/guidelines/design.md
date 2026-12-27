@@ -10,13 +10,13 @@ Cómo es y cómo se comporta la interfaz para quien la usa. Manda sobre el crite
 |---|---|---|
 | `--fg` | `#171717` | Texto principal |
 | `--fg2` | `#4d4d4d` | Texto secundario |
-| `--muted` | `#8f8f8f` | Texto atenuado |
+| `--muted` | `#6b6b6b` | Texto atenuado |
 | `--line` · `--line2` | `#ebebeb` · `#dedede` | Bordes y separadores |
 | `--soft` · `--soft2` | `#fafafa` · `#f3f3f3` | Fondos suaves |
 | `--hover` | `#f5f5f5` | Fondo al pasar el puntero |
 | `--green` | `#18a058` | Correcto, activo |
 | `--amber` | `#d98a00` | Aviso |
-| `--red` | `#e5484d` | Error, caído |
+| `--red` | `#b42318` | Error, caído |
 | `--r` | `8px` | Radio de los bordes |
 | `--sans` | Geist, Inter, fuentes del sistema | Texto |
 | `--mono` | Geist Mono, monoespaciadas del sistema | Código, huellas y nombres de eventos |
@@ -24,7 +24,7 @@ Cómo es y cómo se comporta la interfaz para quien la usa. Manda sobre el crite
 ## Componentes
 
 <!-- Qué componentes existen, cuándo usar cada uno y dónde están. -->
-No hay librería de componentes. Son clases de CSS de `src/site/dashboard.css`, y el HTML lo escriben las funciones de `src/site/dashboard.js`. Antes de crear una clase nueva, usa una de estas:
+No hay librería externa. Son clases de CSS de `src/site/dashboard.css` y componentes de React de `src/site/dashboard/components/`. Antes de crear una clase o un componente nuevo, usa uno de estos:
 
 | Componente | Clase o función | Cuándo se usa |
 |---|---|---|
@@ -62,7 +62,7 @@ No hay librería de componentes. Son clases de CSS de `src/site/dashboard.css`, 
 
 ## Accesibilidad
 
-- Contraste mínimo 4,5:1 en texto normal.
+- Contraste mínimo 4,5:1 en texto normal y 3:1 en el borde de casillas e interruptores.
 - Foco visible en todo elemento interactivo.
 - Objetivos táctiles de al menos 24 × 24 píxeles.
 - Nunca se transmite información solo con el color.

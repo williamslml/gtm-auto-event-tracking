@@ -3,11 +3,9 @@ import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { button, worker } from './helpers/worker.js';
 import { authenticator, visitor } from './helpers/passkey.js';
-import { METHODS } from '../src/routes.js';
-import { TEAM } from '../src/team.js';
+import { PANEL as ROUTES, TEAM } from './helpers/routes.js';
 
 const link = () => (Date.now() + 3600e3).toString(36) + '.enlace-de-prueba-largo';
-const ROUTES = Object.entries(METHODS).flatMap(([path, methods]) => methods.map(method => [method, path]));
 
 // Una agencia: Ana es la propietaria; hay dos clientes, con dos sitios y uno, y un sitio sin asignar.
 async function agency(options) {
@@ -91,12 +89,11 @@ describe('aislamiento entre clientes', () => {
     for (const v of [editor, viewer]) {
       for (const p of ['status', 'start', 'finish', 'model', 'models', 'disconnect'])
         for (const method of ['GET', 'POST']) assert.equal((await ask(v, method, 'chatgpt/' + p, 'norte-a')).status, 403, p);
-      for (const p of TEAM.reads) assert.equal((await v.call('team' + (p && '/' + p))).status, 403, p);
-      for (const p of TEAM.writes) assert.equal((await x.team(p, {}, v)).status, 403, p);
+      for (const [method, p] of TEAM) assert.equal((await v.call(p, method === 'GET' ? undefined : {})).status, 403, p);
       assert.equal((await ask(v, 'GET', 'nueva', 'norte-a')).status, 403);
     }
-    for (const p of TEAM.writes) assert.equal((await x.team(p, {}, visitor(x.w))).status, 401, p);
-    assert.equal((await visitor(x.w).call('team')).status, 401);
+    for (const [method, p] of TEAM) assert.equal((await visitor(x.w).call(p, method === 'GET' ? undefined : {})).status, 401, p);
+    assert.ok(TEAM.length >= 11 && ROUTES.length >= 27, 'la tabla está completa');
   });
   test('la cuenta y los errores de la IA no se enseñan a los clientes', async () => {
     await x.w.db.prepare("insert or replace into ai_state(k,v) values('error','fallo en sur')").run();

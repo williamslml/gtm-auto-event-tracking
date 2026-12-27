@@ -12,7 +12,7 @@ Estas dos rutas las llama el script desde sitios de terceros, muchas veces al ce
 
 ## Alternativas
 - Responder `400` o `500` con el motivo: el script no puede hacer nada con él, y le diría a quien prueba la ruta qué se valida.
-- Responder `413` a un cuerpo grande: mismo problema. El cuerpo se descarta igual, sin guardarlo en memoria (`src/body.js`).
+- Responder `413` a un cuerpo grande: mismo problema. El cuerpo se descarta igual, sin guardarlo en memoria (`src/platform/body.ts`).
 
 ## Consecuencias
 - El sitio nunca ve un error de Argoz en estas rutas.

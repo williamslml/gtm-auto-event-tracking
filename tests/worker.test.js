@@ -64,6 +64,50 @@ describe('/collect', () => {
     assert.equal(await w.el('m2'), null);
   });
 
+  test('lo que no tiene el tipo esperado se quita del contexto; lo que envía el script se conserva', async () => {
+    const { w } = x,
+      bad = { toString: 0, valueOf: 0 },
+      saved = async fp => JSON.parse((await w.el(fp)).ctx);
+    const good = {
+      ...button('Talla M'),
+      zone: 'contenido',
+      group: { count: 3, options: ['S', 'M'] },
+      cmp: { count: 4 },
+      view: [{ t: 'Mat', fs: 20, fw: 700 }],
+      item: { texts: [{ t: '$10', fs: 12 }] },
+      rows: { sample: [[{ t: 'Fila' }]] },
+      query: [{ name: 'q', shape: '3 dígitos' }]
+    };
+    await w.collect({
+      items: [
+        { fp: 'g1', ctx: good },
+        {
+          fp: 'g2',
+          ctx: {
+            ...good,
+            zone: bad,
+            group: { count: bad, options: [bad, 'S'] },
+            cmp: bad,
+            view: [{ t: bad }, { t: 'Mat', fs: bad }],
+            item: { texts: [{ t: bad }, { t: '$10' }] },
+            rows: { sample: [[{ t: bad }, { t: 'Fila' }]] },
+            query: [{ name: bad }, { name: 'q', shape: bad }]
+          }
+        },
+        { fp: 'g3', ctx: { ...good, group: 'x', cmp: 3 } }
+      ]
+    });
+    assert.deepEqual(await saved('g1'), good);
+    const { zone, group, cmp, view, item, rows, query } = await saved('g2');
+    assert.deepEqual([zone, group, cmp], [undefined, undefined, undefined]);
+    assert.deepEqual(
+      [view, item, rows, query],
+      [[{ t: 'Mat' }], { texts: [{ t: '$10' }] }, { sample: [[{ t: 'Fila' }]] }, [{ name: 'q' }]]
+    );
+    const g3 = await saved('g3');
+    assert.deepEqual([g3.group, g3.cmp], [undefined, undefined]);
+  });
+
   test('más de 50 sentencias: un fallo a mitad no pierde el resto', async () => {
     const { w } = x,
       items = Array.from({ length: 120 }, (_, i) => ({ fp: 'n' + i, ctx: button('B' + i) }));
@@ -412,6 +456,8 @@ describe('base de datos', () => {
             "create table elements(site text, fp text, kind text, ctx text, outcome text, count integer default 1, paths text, recipe_id integer, alias_of text, status text default 'pending', first_seen integer, last_seen integer, primary key(site, fp))",
             "create table recipes(id integer primary key autoincrement, site text, event text, kind text default 'custom', params text, confidence real, reason text, sensitive integer default 0, created_by text, updated_at integer)",
             'create table ai_state(k text primary key, v text)',
+            'create table stats(site text, fp text, day text, fires integer default 0, unresolved integer default 0, primary key(site, fp, day))',
+            "insert into ai_state values('schema','4')",
             "insert into sites values('demo','demo','{\"prefix\":\"v1_\"}')",
             "insert into recipes(site,event,params) values('demo','share','{}')",
             "insert into elements(site,fp,kind,ctx,paths,recipe_id,status) values('demo','viejo','button','{\"tag\":\"button\",\"path\":\"/\"}','[\"/\"]',1,'approved')"
@@ -422,10 +468,12 @@ describe('base de datos', () => {
       assert.equal((await w.recipes()).recipes.viejo.out, 'v1_share');
       await w.collect({
         items: [{ fp: 'nuevo', ctx: button('n'), outcome: { url: '/a' } }],
+        fires: { viejo: 2 },
         vals: { viejo: { option: ['a'] } },
         pres: [{ seen: ['viejo'] }]
       });
       assert.ok(await w.el('nuevo'));
+      assert.deepEqual(await w.one("select fires,covered from stats where fp='viejo'"), { fires: 2, covered: 0 });
       assert.equal((await w.el('viejo')).present_ever, 1);
       assert.equal((await w.api('elements')).body.length, 2);
     } finally {
@@ -614,6 +662,12 @@ describe('métodos de la API', () => {
     for (const path of ['sites', 'elements', 'changes', 'flows', 'alerts', 'health_events', 'activity', 'health', 'captures'])
       for (const method of ['POST', 'PUT']) assert.equal((await call(path, method)).status, 405, method + ' ' + path);
     for (const path of ['catalog', 'config', 'pages']) assert.equal((await call(path, 'POST')).status, 405, path);
+  });
+  test('una huella que se llama como algo de JavaScript no rompe la actividad', async () => {
+    await x.w.collect({ site: 'met', fires: { constructor: 1 } });
+    const r = await x.w.api('activity', { site: 'met' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.by.constructor.fires.at(-1), 1);
   });
   test('cada ruta sigue respondiendo con su método', async () => {
     for (const path of [

@@ -11,34 +11,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Unbounded:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/dashboard.css">
+<script type="module" src="/dashboard.js"></script>
 </head>
 <body>
-<div class="app">
-  <aside class="side">
-    <div class="side-top">
-      <div class="logo" aria-label="Argoz"><svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M5 16c3-5.3 6.8-8 11-8s8 2.7 11 8c-3 5.3-6.8 8-11 8s-8-2.7-11-8z" fill="#fff"/><circle cx="16" cy="16" r="4.6"/><circle cx="17.6" cy="14.4" r="1.4" fill="#fff"/></svg><span class="lbt">argoz</span></div>
-      <div class="picker"><select id="siteSel" onchange="setSite(this.value)" aria-label="Sitio"></select><svg class="i" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></div>
-    </div>
-    <nav class="nav" id="nav"></nav>
-    <div class="side-foot">
-      <button class="ai" onclick="go('settings')"><span id="aiDot" class="dot"></span><span><b id="aiName">ChatGPT</b><span class="s" id="aiTxt">…</span></span></button>
-      <div id="demoTag" class="demo hide"><span class="dot amber"></span>Demo · sin guardar<a href="?">Salir</a></div>
-    </div>
-  </aside>
-
-  <main class="main">
-    <header class="bar">
-      <span class="mlogo" aria-label="Argoz"><svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M5 16c3-5.3 6.8-8 11-8s8 2.7 11 8c-3 5.3-6.8 8-11 8s-8-2.7-11-8z" fill="#fff"/><circle cx="16" cy="16" r="4.6"/><circle cx="17.6" cy="14.4" r="1.4" fill="#fff"/></svg></span>
-      <div class="crumb"><span class="site" id="crumbSite"></span><select id="crumbSel" class="crumb-sel" onchange="setSite(this.value)" aria-label="Sitio"></select><span class="sep">/</span><h1 id="title"></h1></div>
-      <span class="grow"></span>
-      <div id="barActs" style="display:flex;gap:8px"></div>
-    </header>
-    <div class="content" id="content"><div class="empty" style="padding-top:140px">Cargando…</div></div>
-  </main>
+<div id="root">
+  <!-- Lo que se ve hasta que carga el código. Después lo pinta src/site/dashboard/. -->
+  <div class="app">
+    <aside class="side"><div class="side-top"><div class="logo"><svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M5 16c3-5.3 6.8-8 11-8s8 2.7 11 8c-3 5.3-6.8 8-11 8s-8-2.7-11-8z" fill="#fff"/><circle cx="16" cy="16" r="4.6"/><circle cx="17.6" cy="14.4" r="1.4" fill="#fff"/></svg><span class="lbt">argoz</span></div></div></aside>
+    <main class="main"><header class="bar"></header><div class="content"><div class="empty tall">Cargando…</div></div></main>
+  </div>
 </div>
-<nav class="tabbar" id="tabbar" aria-label="Secciones"></nav>
-<div class="toast" id="toast"></div>
-
-<script src="/dashboard.js"></script>
+<div class="toast" id="toast" role="status"></div>
+<noscript>Argoz necesita JavaScript para funcionar.</noscript>
 </body>
 </html>

@@ -250,7 +250,7 @@ Con `?argoz_debug` imprime cada captura y cada push en consola.
 - **Entrada:** contexto del elemento, resultado observado, eventos que el sitio ya tiene, hasta 3 recetas parecidas aprobadas a mano (de cualquier sitio) y el inventario de datos expuestos.
 - **Salida (JSON estricto):** `{ event, params, confidence, reason, conversion, section, success_text }`. El tipo (`standard`, `ecommerce` o `custom`) no lo decide la IA: sale del catálogo.
 - **Reglas del prompt:**
-  - El nombre del evento tiene que estar en el catálogo: el estándar de GA4 más el propio del sitio (`src/catalog.js`). La IA no inventa nombres.
+  - El nombre del evento tiene que estar en el catálogo: el estándar de GA4 más el propio del sitio (`src/catalog/`). La IA no inventa nombres.
   - Reutilizar un nombre existente si el comportamiento se parece.
   - Si ningún evento del catálogo encaja, devolver `ignore`. Un evento nuevo se añade antes al catálogo propio del sitio (`PUT /api/catalog`).
   - Devolver `ignore` para elementos sin valor analítico.
@@ -290,7 +290,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 
 ### 6.6 Proveedor de IA
 
-`src/aikey.js` elige quién responde: ChatGPT si está conectado y sin pausa; si no, el proveedor con clave de Ajustes; si no, la clave del Worker (`LLM_KEY`). En Ajustes se puede poner la clave antes que ChatGPT. Sin ninguno, el dashboard avisa de que falta una IA.
+`src/ai/key.ts` elige quién responde: ChatGPT si está conectado y sin pausa; si no, el proveedor con clave de Ajustes; si no, la clave del Worker (`LLM_KEY`). En Ajustes se puede poner la clave antes que ChatGPT. Sin ninguno, el dashboard avisa de que falta una IA.
 
 **A. Sign in with ChatGPT (principal)**
 - Autorización desde el dashboard. Scopes: identidad, `offline_access` y `resource.invoke` con `chatgpt.tokens.use.direct`.
@@ -302,7 +302,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 - Al implementar: confirmar el contrato exacto y las limitaciones del preview en developers.openai.com. El flujo está pensado para apps de código abierto.
 
 **B. Otro proveedor, con clave puesta en el dashboard**
-- Ajustes → Conecta tu IA, un asistente de tres pasos (elegir, conseguir la clave, pegarla): Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/providers.js`.
+- Ajustes → Conecta tu IA, un asistente de tres pasos (elegir, conseguir la clave, pegarla): Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/ai/providers.ts`.
 - Al guardar la clave se comprueba pidiendo la lista de modelos. Si la cuenta ofrece el modelo recomendado de la tabla, se elige solo; si no, lo elige la persona. Se puede cambiar en Opciones avanzadas.
 - Las claves de Claude (`sk-ant-`) y OpenRouter (`sk-or-v1-`) se reconocen por su comienzo y van a su proveedor aunque se haya elegido otro. Con un servicio propio se respeta la dirección escrita.
 - Después se clasifica un botón de ejemplo: es una petición real, que se cobra en la cuenta de la persona, y se avisa antes. Si falla, el dashboard dice qué hacer (clave, saldo o modelo).
@@ -315,7 +315,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 
 ## 7. Modelo de datos
 
-El esquema real está en `schema.sql`. El Worker lo aplica solo al arrancar (`src/schema.js`): crea lo que falta y añade las columnas nuevas a las bases creadas con versiones anteriores. El resumen por entidad está en [data-model](../../data-model.md).
+El esquema real está en `schema.sql`. El Worker lo aplica solo al arrancar (`src/platform/schema.ts`): crea lo que falta y añade las columnas nuevas a las bases creadas con versiones anteriores. El resumen por entidad está en [data-model](../../data-model.md).
 
 ```sql
 create table if not exists sites(id text primary key, name text, config text);   -- config: JSON con los ajustes del sitio
@@ -343,7 +343,7 @@ create index if not exists idx_el on elements(site, status);
 create index if not exists idx_steps on steps(site, sid, i);
 ```
 
-Columnas que `src/schema.js` añade a una base anterior si faltan: en `elements`, `outcomes`, `section`, `vals`, `last_present`, `misses` y `present_ever`; en `recipes`, `confirm`, `review` y `approved_how`.
+Columnas que `src/platform/schema.ts` añade a una base anterior si faltan: en `elements`, `outcomes`, `section`, `vals`, `last_present`, `misses` y `present_ever`; en `recipes`, `confirm`, `review` y `approved_how`.
 
 Valores de `elements.status`: `pending`, `proposed`, `approved`, `healed`, `rejected`, `ignored` y `merged` (un elemento sustituido por el que lo reemplazó).
 
@@ -570,7 +570,7 @@ Política por sitio (`duplicate_policy`):
 
 ## 11. Endpoints
 
-Las rutas reales del Worker (`src/index.js`, `src/api.js`, `src/collect.js` y `src/capture.js`). El contrato completo, con parámetros, cuerpos y respuestas, está en [openapi.json](../../api/openapi.json), y sus reglas en [api](../../guidelines/api.md).
+Las rutas reales del Worker (`src/app/routes.ts`). El contrato completo, con parámetros, cuerpos y respuestas, está en [openapi.json](../../api/openapi.json), y sus reglas en [api](../../guidelines/api.md).
 
 **Archivos estáticos** (no pasan por el Worker, salvo `/`):
 
@@ -728,38 +728,29 @@ Para sitios con mucho tráfico, el plan Workers Paid (5 USD al mes) quita estos 
 
 ```
 AGENTS.md  CLAUDE.md  README.md  CHANGELOG.md  LICENSE
-package.json            # comandos; solo dependencias de desarrollo
+package.json            # comandos y dependencias
 wrangler.toml           # configuración del Worker
 schema.sql              # esquema de la base
 src/
-  index.js              # reparte cada petición, sirve las recetas y ejecuta las tareas programadas
-  api.js                # API del dashboard
-  collect.js            # señales del script (/collect) y avisos de recetas (/report)
-  capture.js            # capturas
-  sites.js              # sitios: configuración por defecto y nombres de salida
-  http.js               # respuestas, formatos y comparación de claves
-  ai.js                 # clasificación por lotes con la IA
-  prompt.js, llm.js     # prompt del sistema y proveedor de IA
-  recipe.js             # normalización, validación y limpieza de recetas
-  similarity.js, examples.js, templates.js   # similitud, ejemplos aprobados y plantillas de página
-  repair.js             # reparación de recetas activas
-  conversion.js         # confirmación de conversiones y duplicados
-  store.js              # escrituras compartidas
-  providers.js, aikey.js   # proveedores de IA con clave propia
-  chatgpt.js            # Sign in with ChatGPT y cifrado de sus tokens
-  catalog.js            # catálogo de eventos y parámetros
-  schema.js             # crea y actualiza la base sola
-  body.js               # lectura con tope del cuerpo de las rutas públicas
-  pages.js              # reglas por página, lectura tolerante de JSON y registros
+  index.js              # entrada del Worker: exporta app/worker.ts
+  app/                  # tabla de rutas, puerta de permisos y tareas programadas
+  access/  team/        # inicio de sesión; clientes, proyectos y personas
+  sites/  events/       # configuración de un sitio; elementos y decisiones
+  signals/  recipes/    # señales del script; recetas que ejecuta
+  ai/  catalog/         # clasificación y proveedores; eventos y parámetros
+  health/  captures/    # salud y avisos; imágenes de los elementos
+  platform/  shared/    # base, cifrado y límites; tipos y validadores comunes
+  site/                 # fuentes del script (argoz/) y del dashboard (dashboard/, dashboard.css)
 public/
-  argoz.js              # script del sitio: generado y minificado con npm run build (fuente: src/site/argoz.js)
+  argoz.js              # script del sitio: generado y minificado con npm run build (fuente: src/site/argoz/)
   argoz-debug.js        # panel de depuración
   dashboard.html        # dashboard: marcado
   dashboard.css         # dashboard: estilos, generados y minificados (fuente: src/site/dashboard.css)
   argoz.webmanifest     # nombre e iconos para instalar el dashboard como app
-  dashboard.js          # dashboard: código, generado y minificado (fuente: src/site/dashboard.js)
-  dashboard-demo.js     # datos de ejemplo del dashboard (?demo=1)
-  demo-data.json
+  dashboard.js          # dashboard: código, generado y minificado (fuente: src/site/dashboard/)
+  app/                  # dashboard: lo que se carga cuando hace falta (acceso, equipo y demo), generado
+  demo-data.json        # datos de ejemplo del dashboard (?demo=1)
+  _headers              # cabeceras de seguridad y política de contenido
   index.html            # tienda de ejemplo; solo en local
 scripts/
   doctor.mjs            # comprueba una instalación

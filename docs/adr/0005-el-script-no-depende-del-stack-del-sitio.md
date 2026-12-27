@@ -18,5 +18,5 @@ El script trabaja sobre lo que ve una persona y sobre la estructura de la págin
 ## Consecuencias
 - Un mismo script sirve para cualquier sitio y cualquier idioma.
 - Lo que la página ofrezca se aprovecha como ayuda, con respaldo si no está: roles y pistas en `id` o clases para la zona del clic, y `id` o clases sin hash para los selectores.
-- El servidor rechaza los selectores con clases con hash o cadenas largas de posición (`BADSEL` en `src/ai.js`) y la IA recibe la orden de no apoyarse en ellos.
+- El servidor rechaza los selectores con clases con hash o cadenas largas de posición (`BADSEL` en `src/recipes/read-signs.ts`) y la IA recibe la orden de no apoyarse en ellos.
 - Queda prohibido en [coding](../guidelines/coding.md): depender del stack, y poner listas de palabras, expresiones de precios o eventos fijos en el script.

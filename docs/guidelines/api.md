@@ -1,6 +1,6 @@
 # API
 
-Las reglas de la API de este proyecto. El contrato está en [openapi.json](../api/openapi.json). Se mantiene a mano, en el mismo cambio que modifica la API: no hay framework del que generarlo.
+Las reglas de la API de este proyecto. El contrato está en [openapi.json](../api/openapi.json). Se mantiene a mano, en el mismo cambio que modifica la API: no se genera desde el código. `tests/contract.test.js` fija lo que responde cada ruta.
 
 ## Rutas
 

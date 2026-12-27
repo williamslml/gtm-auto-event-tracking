@@ -15,7 +15,7 @@ Los términos del negocio y cómo se llaman en el código. Si un término aparec
 | Estado | En qué punto de la revisión está un elemento: pendiente, propuesto, aprobado, descartado | `elements.status` |
 | Historial del plan | Qué evento o parámetro se añadió o cambió y cuándo | tabla `changes` |
 | Huella | Identificador estable de un elemento, calculado por el script | `fp` |
-| Knowledge | Eventos y parámetros que se pueden medir, iguales para todos los sitios | `src/catalog.js` (`catalogFor`) |
+| Knowledge | Eventos y parámetros que se pueden medir, iguales para todos los sitios | `src/catalog/catalog.ts` (`catalogFor`) |
 | Paso | Una acción dentro de un recorrido de una sesión | tabla `steps` |
 | Plantilla de salida | La forma en que cada evento llega al `dataLayer` | `template` en la configuración del sitio |
 | Lector | Persona que solo mira lo que tiene asignado | `users.role = 'viewer'` |

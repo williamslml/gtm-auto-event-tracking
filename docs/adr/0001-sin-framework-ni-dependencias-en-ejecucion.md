@@ -2,7 +2,7 @@
 
 | Status | Date |
 |---|---|
-| Accepted | 2026-12-26 |
+| Superseded by [0011](0011-typescript-hono-y-react.md) | 2026-12-26 |
 
 ## Contexto
 El script se carga en sitios de terceros y no puede pesar ni romper nada. El Worker corre en el plan gratuito de Cloudflare, con poco tiempo de CPU por petición. Lo instala una sola persona, que también lo mantiene.

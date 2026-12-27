@@ -49,21 +49,35 @@ async function show(pg, view) {
   }
 }
 
-// Pulsa «Ver en el sitio» de la ubicación con esa huella y devuelve la dirección que se abre, sin salir a la red.
+// Pulsa «Ver» en una ubicación de ese tipo y devuelve la dirección que se abre, sin salir a la red.
 async function seen(pg, pick) {
   await pg.context().route('https://www.ejemplo.com/**', route => route.fulfill({ contentType: 'text/html', body: 'sitio' }));
-  const fp = await pg.evaluate(isRoute => items.find(i => i.ctx && (i.ctx.tag === 'route') === isRoute).fp, pick === 'página');
-  const [popup] = await Promise.all([pg.waitForEvent('popup'), pg.evaluate(f => openSite(f), fp)]);
+  const { sites } = JSON.parse(await readFile(new URL('../public/demo-data.json', import.meta.url), 'utf8'));
+  const [site, found] = Object.entries(sites)
+    .flatMap(([id, s]) => s.elements.map(i => [id, i]))
+    .find(([id, i]) => {
+      const same = sites[id].elements.filter(x => x.event === i.event);
+      return i.event && i.status === 'proposed' && same.every(x => (x.ctx.tag === 'route') === (pick === 'página'));
+    });
+  await pickSite(pg, site);
+  const row = pg.locator('.it', { has: pg.locator(`.it-t:text-is("${found.event}")`) }).first();
+  for (const tab of ['Pendientes', 'Activos']) {
+    await pg.locator('.ltabs button', { hasText: tab }).click();
+    if (await row.count()) break;
+  }
+  await row.click();
+  const [popup] = await Promise.all([pg.waitForEvent('popup'), pg.locator('#det').getByRole('button', { name: /^Ver/ }).first().click()]);
   await popup.waitForURL('https://www.ejemplo.com/**');
   const url = new URL(popup.url());
   await popup.close();
-  return { fp, q: url.searchParams };
+  const fps = sites[site].elements.filter(i => i.event === found.event).map(i => i.fp);
+  return { fps, q: url.searchParams };
 }
 
 test('«Ver en el sitio» abre la página con el elemento marcado y el panel de depuración', async () => {
   await demo(async pg => {
     const el = await seen(pg, 'elemento');
-    assert.equal(el.q.get('argoz_find'), el.fp);
+    assert.ok(el.fps.includes(el.q.get('argoz_find')));
     assert.equal(el.q.get('argoz_debug'), '1');
     const route = await seen(pg, 'página');
     assert.equal(route.q.get('argoz_find'), null);
@@ -72,36 +86,50 @@ test('«Ver en el sitio» abre la página con el elemento marcado y el panel de 
 });
 
 test('«Ver en el sitio» no sale del sitio aunque la ruta recibida lo intente', async () => {
-  await demo(async pg => {
-    const opened = await pg.evaluate(async () => {
-      let n = 0;
-      window.open = () => (n++, null);
-      const i = items.find(x => x.ctx && x.ctx.tag !== 'route');
-      for (const path of ['@mala.test/', '.mala.test/', ':444/']) {
-        i.ctx = { ...i.ctx, example: path, path };
-        await openSite(i.fp);
+  const w = await worker();
+  try {
+    for (const [i, example] of ['@mala.test/', '.mala.test/', ':444/', '/'].entries()) {
+      await w.approved('v' + i, button('Botón ' + i), { event: 'evento_' + i }, { status: 'proposed' });
+      const ctx = { ...button('Botón ' + i), example, path: example };
+      await w.db
+        .prepare('update elements set ctx=? where fp=?')
+        .bind(JSON.stringify(ctx), 'v' + i)
+        .run();
+    }
+    await w.collect({ items: [{ fp: 'v3', ctx: button('Botón 3') }] }, { origin: 'https://tienda.test' });
+    await dashboard(w, async pg => {
+      await pg.evaluate(() => {
+        window.opened = 0;
+        window.open = () => (window.opened++, null);
+      });
+      for (const [name, expected] of [
+        ['evento_0', 0],
+        ['evento_1', 0],
+        ['evento_2', 0],
+        ['evento_3', 1]
+      ]) {
+        await pg.locator('.it', { hasText: name }).click();
+        await pg.locator('#det').getByRole('button', { name: /^Ver/ }).first().click();
+        assert.equal(await pg.evaluate(() => window.opened > 0), expected > 0, name);
       }
-      const bad = n;
-      i.ctx = { ...i.ctx, example: '/', path: '/' };
-      await openSite(i.fp);
-      return [bad, n > 0];
     });
-    assert.deepEqual(opened, [0, true]);
-  });
+  } finally {
+    await w.stop();
+  }
 });
 
 test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la dirección no se queda a la vista', async () => {
   await demo(
     async pg => {
-      await pg.click('button[onclick^="saveHook($"]');
+      await pg.click('#hookCard button:text-is("Guardar")');
       await pg.locator('#toast.on', { hasText: 'Pega la dirección' }).waitFor();
       await pg.fill('#hook', 'https://hooks.slack.com/services/T0/B0/secreto');
-      await pg.click('button[onclick^="saveHook($"]');
+      await pg.click('#hookCard button:text-is("Guardar")');
       await pg.locator('#content', { hasText: 'Avisa en hooks.slack.com' }).waitFor();
       assert.ok(!(await pg.content()).includes('secreto'));
-      await pg.click('button[onclick="testHook()"]');
+      await pg.click('#hookCard button:text-is("Enviar prueba")');
       await pg.locator('#toast.on', { hasText: 'Mensaje enviado' }).waitFor();
-      await pg.click('button[onclick="saveHook(\'\')"]');
+      await pg.click('#hookCard button:text-is("Quitar")');
       await pg.waitForSelector('#hook');
     },
     { rest: '#settings' }
@@ -136,13 +164,13 @@ test('«Conecta tu IA»: se elige el proveedor, se pega la clave, se prueba sola
       assert.equal(await pg.textContent('#aiTxt'), 'modelo-de-ejemplo');
       await pg.click('.ai-more summary');
       await pg.fill('#aiModel', 'otro-modelo');
-      await pg.click('button[onclick^="aiSave({ model"]');
+      await pg.click('#aiModel + button');
       await pg.locator('#toast.on', { hasText: 'Modelo guardado' }).waitFor();
-      await pg.click('button[onclick="aiOff()"]');
+      await pg.click('#aiCard button:text-is("Quitar")');
       await pg.locator('#aiName', { hasText: 'ChatGPT' }).waitFor();
       await pg.waitForSelector('.ai-pick');
       assert.deepEqual(dialogs, ['¿Quitar la clave de Claude (Anthropic)?']);
-      assert.equal(await pg.locator('button[onclick="cgOff()"]').count(), 1, 'ChatGPT sigue conectado');
+      assert.equal(await pg.locator('button:text-is("Desconectar")').count(), 1, 'ChatGPT sigue conectado');
     },
     { rest: '#settings' }
   );
@@ -161,52 +189,51 @@ test('«Conecta tu IA» contra el Worker: dice qué hacer si la clave, el saldo 
     }
   });
   try {
-    await dashboard(w, async pg => {
-      const says = text => pg.locator('#aiMsg', { hasText: text }).waitFor();
-      await go(pg, 'settings');
-      assert.equal(await pg.locator('.ai-pick.main', { hasText: 'Usar mi cuenta de ChatGPT' }).count(), 1);
-      await pg.click('.ai-pick:has-text("Mistral")');
-      await pg.fill('#aiKey', 'sk-ant-secreta-123');
-      // Fallar aquí responde 400 y el navegador lo anota en la consola: se simula esa única respuesta con el mismo cuerpo.
-      await pg.route('**/api/ai', async route => {
-        const r = await route.fetch();
-        await route.fulfill({ status: 200, contentType: 'application/json', body: await r.text() });
-      });
-      await pg.click('#aiGo');
-      await says('no acepta esta clave. Cópiala otra vez, entera');
-      assert.equal(await pg.inputValue('#aiKey'), 'sk-ant-secreta-123', 'se puede corregir sin empezar de nuevo');
-      accepts = true;
-      await pg.click('#aiGo');
-      await says('Tu cuenta no tiene saldo');
-      assert.match(await pg.textContent('#aiCard'), /Claude \(Anthropic\)/, 'la clave era de Claude, no de Mistral');
-      for (const [code, text] of [
-        [401, 'La clave ya no funciona'],
-        [403, 'tope de gasto'],
-        [404, 'Elige otro en Opciones avanzadas'],
-        [429, 'llegó a su límite'],
-        [500, 'La IA no respondió bien'],
-        [200, 'Listo, tu IA funciona']
-      ]) {
-        status = code;
-        await pg.click('#aiTry');
-        await says(text);
-      }
-      assert.ok(
-        w.net.every(c => c.url.startsWith('https://api.anthropic.com/')),
-        'la clave no se envía a otro proveedor'
-      );
-      // Si la cuenta no ofrece el modelo recomendado, se pide elegir uno.
-      models = ['otro'];
-      await pg.evaluate(() => (window.confirm = () => true));
-      await pg.click('button[onclick="aiOff()"]');
-      await pg.click('.ai-pick:has-text("Claude")');
-      await pg.fill('#aiKey', 'sk-ant-secreta-123');
-      await pg.click('#aiGo');
-      await says('Falta elegir un modelo');
-      await pg.fill('#aiModel', 'otro');
-      await pg.click('button[onclick^="aiSave({ model"]');
-      await pg.waitForSelector('#aiTry');
-    });
+    await dashboard(
+      w,
+      async pg => {
+        const says = text => pg.locator('#aiMsg', { hasText: text }).waitFor();
+        await go(pg, 'settings');
+        assert.equal(await pg.locator('.ai-pick.main', { hasText: 'Usar mi cuenta de ChatGPT' }).count(), 1);
+        await pg.click('.ai-pick:has-text("Mistral")');
+        await pg.fill('#aiKey', 'sk-ant-secreta-123');
+        await pg.click('#aiGo');
+        await says('no acepta esta clave. Cópiala otra vez, entera');
+        assert.equal(await pg.inputValue('#aiKey'), 'sk-ant-secreta-123', 'se puede corregir sin empezar de nuevo');
+        accepts = true;
+        await pg.click('#aiGo');
+        await says('Tu cuenta no tiene saldo');
+        assert.match(await pg.textContent('#aiCard'), /Claude \(Anthropic\)/, 'la clave era de Claude, no de Mistral');
+        for (const [code, text] of [
+          [401, 'La clave ya no funciona'],
+          [403, 'tope de gasto'],
+          [404, 'Elige otro en Opciones avanzadas'],
+          [429, 'llegó a su límite'],
+          [500, 'La IA no respondió bien'],
+          [200, 'Listo, tu IA funciona']
+        ]) {
+          status = code;
+          await pg.click('#aiTry');
+          await says(text);
+        }
+        assert.ok(
+          w.net.every(c => c.url.startsWith('https://api.anthropic.com/')),
+          'la clave no se envía a otro proveedor'
+        );
+        // Si la cuenta no ofrece el modelo recomendado, se pide elegir uno.
+        models = ['otro'];
+        await pg.evaluate(() => (window.confirm = () => true));
+        await pg.click('#aiCard button:text-is("Quitar")');
+        await pg.click('.ai-pick:has-text("Claude")');
+        await pg.fill('#aiKey', 'sk-ant-secreta-123');
+        await pg.click('#aiGo');
+        await says('Falta elegir un modelo');
+        await pg.fill('#aiModel', 'otro');
+        await pg.click('#aiModel + button');
+        await pg.waitForSelector('#aiTry');
+      },
+      { allow: /400|502/ }
+    );
   } finally {
     await w.stop();
   }
@@ -346,7 +373,7 @@ test(
           await pg.waitForFunction(() => document.getElementById('crumbSite').textContent === 'Tienda Lima');
           assert.deepEqual(await pg.locator('#siteSel option').allTextContents(), ['Tienda Lima']);
           assert.doesNotMatch(await pg.innerText('#nav'), /Equipo/);
-          await pg.waitForFunction(() => document.querySelector('#det').textContent.includes('add_to_cart'));
+          await pg.waitForFunction(() => document.querySelector('#det')?.textContent.includes('add_to_cart'));
           assert.equal(await pg.locator('.main button:has-text("Aprobar"), .main button:has-text("Descartar")').count(), 0);
           await go(pg, 'settings');
           await pg.waitForSelector('#accessCard .loc');
@@ -406,10 +433,9 @@ test('si la sesión termina con el dashboard abierto, se pide entrar', async () 
     await dashboard(
       w,
       async pg => {
+        await pg.waitForSelector('#content[aria-busy=false]');
         await w.db.prepare('delete from sessions').run();
-        await pg.evaluate(() => {
-          loadAll();
-        });
+        await pg.click('#nav button[data-view=settings]'); // pide sus dispositivos: el servidor ya no la reconoce
         await pg.waitForSelector('#access');
         assert.match(await pg.innerText('#access'), /Entra en Argoz/);
       },
@@ -651,6 +677,10 @@ test('pasar el ratón por una ayuda muestra su explicación', async () => {
     await pg.locator('#tipbox.on').waitFor();
     assert.equal(await pg.textContent('#tipbox'), 'Todas se miden por defecto. Desactiva las que no quieras medir.');
     assert.equal(await pg.locator('#tipbox').evaluate(el => getComputedStyle(el).position), 'fixed');
+    // Se puede llevar el puntero hasta ella sin que desaparezca.
+    const at = await pg.locator('#tipbox').boundingBox();
+    await pg.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 8 });
+    assert.equal(await pg.locator('#tipbox.on').count(), 1);
   });
 });
 
@@ -668,7 +698,7 @@ test('en un móvil, el menú pasa a la barra inferior y el detalle se abre y se 
       await pg.click('#det button.back');
       assert.equal(await pg.locator('#det').isVisible(), false);
 
-      await pg.click(`#tabbar button[onclick="go('pages')"]`);
+      await pg.click('#tabbar button[data-view=pages]');
       assert.equal(await pg.textContent('#title'), 'Páginas');
       assert.equal(await pg.locator('#tabbar button.on').getAttribute('aria-current'), 'page');
     },
@@ -676,13 +706,12 @@ test('en un móvil, el menú pasa a la barra inferior y el detalle se abre y se 
   );
 });
 
-test('el dashboard carga sus estilos y su código de archivos propios, en el orden de siempre', async () => {
+test('el dashboard carga sus estilos y su código de archivos propios; la demo, el acceso y el equipo, solo si hacen falta', async () => {
   const html = await readFile(new URL('../public/dashboard.html', import.meta.url), 'utf8');
-  assert.ok(!html.includes('<style'), 'sin estilos dentro del HTML');
-  assert.deepEqual(html.match(/<script[^>]*>/g), ['<script src="/dashboard.js">'], 'un solo script, clásico y al final');
+  assert.doesNotMatch(html, /<style|\sstyle=|\son\w+=/, 'sin estilos ni código dentro del HTML');
+  assert.deepEqual(html.match(/<script[^>]*>/g), ['<script type="module" src="/dashboard.js">'], 'un solo script, que espera al marcado');
   const head = html.slice(0, html.indexOf('</head>'));
   assert.ok(head.includes('<link rel="stylesheet" href="/dashboard.css">'), 'los estilos se cargan en la cabecera');
-  assert.ok(html.indexOf('id="toast"') < html.indexOf('<script src="/dashboard.js">'), 'el código se carga después del marcado');
 
   await demo(async (pg, { requests }) => {
     const origin = new URL(pg.url()).origin;
@@ -693,15 +722,46 @@ test('el dashboard carga sus estilos y su código de archivos propios, en el ord
     assert.equal(js.status(), 200);
     assert.match(js.headers()['content-type'], /^text\/javascript/);
 
-    // El código del dashboard es quien pide los datos de ejemplo: va antes que dashboard-demo.js.
     const own = requests.filter(path => path.startsWith('/dashboard'));
-    assert.deepEqual(own, ['/dashboard', '/dashboard.css', '/dashboard.js', '/dashboard-demo.js']);
+    assert.deepEqual(own.toSorted(), ['/dashboard', '/dashboard.css', '/dashboard.js']);
+    const later = name => requests.some(path => path.startsWith('/app/' + name));
+    assert.deepEqual(['demo', 'Entry', 'TeamView'].map(later), [true, false, false]);
 
-    // Los estilos se aplican y las funciones siguen siendo globales, como esperan los manejadores en línea.
     assert.equal(await pg.locator('.app').evaluate(el => getComputedStyle(el).display), 'grid');
-    assert.equal(
-      await pg.evaluate(() => typeof window.go + ' ' + typeof window.setSite + ' ' + typeof window.pick),
-      'function function function'
-    );
   });
+});
+
+test('la política de seguridad bloquea cualquier código que no sea del dashboard', async () => {
+  const run = 'window.xss = 1';
+  await demo(
+    async pg => {
+      // En temporizadores: lo que la prueba ejecuta directamente no pasa por la política.
+      await pg.evaluate(code => {
+        window.stopped = [];
+        const add = (tag, props) => document.body.appendChild(Object.assign(document.createElement(tag), props));
+        const attempts = {
+          inline: () => add('script', { textContent: code }),
+          remote: () => add('script', { src: 'https://mala.test/x.js', onerror: () => window.stopped.push('remote') }),
+          image: () => add('div', { innerHTML: `<img src="data:," onerror="${code}">` }),
+          button: () => add('div', { innerHTML: `<button onclick="${code}">x</button>` }).firstChild.click(),
+          eval: () => new Function(code)(),
+          send: () => fetch('https://mala.test/').catch(() => window.stopped.push('send'))
+        };
+        for (const [name, attempt] of Object.entries(attempts))
+          setTimeout(() => {
+            try {
+              attempt();
+            } catch (e) {
+              window.stopped.push(name);
+            }
+          });
+      }, run);
+      await pg.waitForFunction(() => ['remote', 'eval', 'send'].every(x => window.stopped.includes(x)));
+      assert.equal(await pg.evaluate(() => window.xss), undefined);
+      const policy = (await pg.request.get(pg.url())).headers()['content-security-policy'];
+      assert.match(policy, /^default-src 'none'; script-src 'self';/);
+      assert.doesNotMatch(policy, /unsafe|\*/);
+    },
+    { allow: /Content.Security.Policy|Refused to|blocked|violates/i }
+  );
 });

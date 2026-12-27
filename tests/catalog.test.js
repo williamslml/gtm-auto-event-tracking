@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalogFor, enforce, validateCustom, STD_EVENTS } from '../src/catalog.js';
-import { match, flag, anyPath } from '../src/pages.js';
+import { catalogFor, enforce, validateCustom } from '../src/catalog/catalog.ts';
+import { STD_EVENTS } from '../src/catalog/standard.ts';
+import { match, flag, anyPath } from '../src/shared/page-rules.ts';
 
 test('el catálogo quita lo que no pertenece al evento y fija section y sub_section', () => {
   const cat = catalogFor({});

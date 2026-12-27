@@ -23,12 +23,24 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - La IA solo aprende de los sitios del mismo cliente. Un sitio sin cliente aprende solo de sí mismo; antes aprendía de todos.
 - **Incompatible al activar el inicio de sesión:** desde que hay propietario, la API solo acepta su sesión y la cabecera `x-admin-token` responde `401`. Hasta entonces, una instalación anterior funciona como siempre.
 - Las rutas de `/api/` que cambian datos ya no se ejecutan con `GET`: cada ruta solo acepta su método y responde `405` con otro.
-- El código y los estilos del dashboard también se sirven minificados: 24,4 kB en vez de 28,1 kB con brotli. Sus fuentes están en `src/site/`.
-- El script que se sirve (`/argoz.js`) va minificado: pesa 56,4 kB en vez de 81,7 kB (20,9 kB en vez de 31,6 kB con gzip). Su fuente legible está en `src/site/argoz.js` y se genera con `npm run build`; el comportamiento no cambia.
+- El dashboard está hecho con React. Lo que se ve y se hace es lo mismo; si una vista falla, las demás siguen funcionando y se puede reintentar. Acceso, equipo y demo se descargan solo cuando hacen falta.
+- El Worker está escrito en TypeScript con Hono. La API no cambia.
+- El navegador solo ejecuta en el dashboard el código propio de Argoz (CSP estricta): un script inyectado queda bloqueado.
+- El script que se sirve (`/argoz.js`) va minificado: pesa 53,3 kB en vez de 81,7 kB (21,4 kB en vez de 31,6 kB con gzip). Su fuente está en `src/site/argoz/`, en módulos de TypeScript; el comportamiento no cambia.
 - `/capture` rechaza con `400` cualquier cuerpo de más de 1 MB sin leer su contenido; antes, con un permiso inválido respondía `403`.
 - El límite de nombres de evento (`max_event_names`, 150) ahora se aplica: al alcanzarlo, la IA solo reutiliza los que ya existen.
 
 ### Fixed
+- Una instalación creada con la primera versión vuelve a guardar las estadísticas de sus eventos: al actualizarse le faltaba una columna.
+- Al cambiar de sitio en el dashboard, lo del anterior desaparece al momento y lo que se guarda va siempre al sitio que se ve. Antes, durante la carga, una regla de página podía guardarse en otro sitio.
+- Una acción que no se pudo guardar ya no se anuncia como hecha: el aviso dice qué pasó, y pulsar dos veces la envía una sola vez.
+- Guardar un ajuste no borra lo que se escribía en otro campo, y al aprobar se conservan lo elegido y la posición de la lista.
+- Una señal con datos mal formados, o un patrón inválido propuesto por la IA, ya no impide abrir Eventos.
+- "Ver en el sitio" pregunta cuál es la dirección cuando llegan señales de varios dominios: antes abría la que más señales tenía, aunque fuera de otra persona.
+- El CSV exportado sale con texto donde una hoja de cálculo leería una fórmula.
+- Accesibilidad del dashboard: los avisos se anuncian, las ventanas retienen y devuelven el foco, y todo lo que se pulsa se alcanza con el teclado. Las ayudas se leen también con el teclado, los textos y los bordes contrastan más, y las letras que aprueban o descartan solo actúan con el foco en la lista o en el detalle.
+- Los códigos de recuperación y el enlace de una invitación ya no se pierden al pulsar fuera de su ventana, y si no se pueden copiar se avisa.
+- El CSV exportado tampoco lleva fórmulas en las hojas de cálculo que separan con punto y coma.
 - Una regla por página con muchos comodines ya no puede dejar bloqueado el análisis de los sitios.
 - «Ver en el sitio» solo abre el sitio instalado, aunque la ruta recibida apunte a otro.
 - El permiso de captura ya no permite probar claves hasta dar con `ADMIN_TOKEN`, y `/collect` guarda como mucho 1000 elementos por envío (el script nunca envía tantos).

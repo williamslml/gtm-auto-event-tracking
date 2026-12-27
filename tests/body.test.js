@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';
 import vm from 'node:vm';
-import { readBody } from '../src/body.js';
+import { readBody } from '../src/platform/body.ts';
 
 // Recolección de basura a demanda, para saber qué trozos del cuerpo siguen en memoria.
 v8.setFlagsFromString('--expose-gc');

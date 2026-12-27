@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Response } from 'miniflare';
 import { worker, button, route, h36 } from './helpers/worker.js';
-import { ask } from '../src/ai.js';
-import * as chatgpt from '../src/chatgpt.js';
+import { ask } from '../src/ai/ask.ts';
+import * as chatgpt from '../src/ai/chatgpt.ts';
 
 const el = { source: 'element' },
   click = { event: 'button_click', params: { option: el }, confidence: 0.95, reason: 'prueba' };
@@ -654,7 +654,7 @@ describe('límite de nombres de evento', () => {
     }));
 });
 
-// ---- Comportamiento fijado antes de separar src/ai.js en módulos: no debe cambiar al reorganizar el código. ----
+// ---- Comportamiento fijado antes de separar la IA en módulos: no debe cambiar al reorganizar el código. ----
 const params = async (w, fp, site) => JSON.parse((await recipe(w, fp, site)).params);
 const changes = w => w.all('select fp,event,action,detail from changes order by rowid');
 const single = (w, body = {}, site) => w.api('config', { method: 'PUT', body: { double_check: false, ...body }, site });
@@ -1241,6 +1241,35 @@ test('si un proyecto cambia de cliente durante la pasada, sus ejemplos dejan de 
 });
 
 describe('variantes, incompletos y modo de prueba', () => {
+  test('una receta escrita en forma corta es la misma que en forma normal', () =>
+    run(
+      {
+        ai: i => ({
+          ...click,
+          params: { link_text: i.element.text === 'Uno' ? { source: 'element', attr: 'title' } : { element: { attr: 'title' } } }
+        })
+      },
+      async w => {
+        await single(w);
+        for (const [fp, text] of [
+          ['a', 'Uno'],
+          ['b', 'Dos']
+        ]) {
+          await add(w, fp, button(text));
+          await classify(w);
+        }
+        assert.equal((await w.el('a')).recipe_id, (await w.el('b')).recipe_id);
+      }
+    ));
+  test('un elemento guardado con datos dañados no impide clasificar los demás', () =>
+    run({ ai: () => click }, async w => {
+      await add(w, 'a', { tag: 'route', path: '/a', title: 'A', heading: 'Pilates', types: [], text: '' });
+      await add(w, 'b', button('Comprar'));
+      await w.db.prepare("insert into elements(site,fp,kind,ctx,status,count) values('demo','roto','button','{roto','rejected',1)").run();
+      await classify(w);
+      assert.equal(await status(w, 'b'), 'proposed');
+      assert.equal(await w.one("select v from ai_state where k='error'"), null);
+    }));
   test('la misma receta es una ubicación más; la misma salida leída de otra forma se activa sola', () =>
     run(
       {

@@ -374,6 +374,25 @@ describe('ecommerce', P, () => {
       assert.deepEqual(await names(s), ['ABC', 'DEF']);
     })
   );
+  // Prototype.js 1.7 lo cambia así: entries() devuelve los elementos, no pares.
+  test(
+    'un listado se mide en un sitio que cambia los métodos de las listas',
+    run(
+      {
+        pages: { '/': page(`<ul id="l">${list(3)}</ul>`) },
+        init: () => {
+          Array.prototype.entries = function () {
+            return this.slice();
+          };
+        }
+      },
+      async s => {
+        s.recipes[h36('list|list|page')] = { out: 'view_item_list', ...rows };
+        await s.go('/', { wait: 1600 });
+        assert.deepEqual(await names(s), ['ABC']);
+      }
+    )
+  );
   test(
     'un listado que se pinta tarde también se mide',
     run({ pages: { '/': page('<ul id="l"></ul>') } }, async s => {
@@ -550,13 +569,20 @@ describe('formularios y confirmación', P, () => {
     return s.dl();
   };
 
+  let answer;
+  const answered = new Promise(ok => (answer = ok)); // el servidor responde cuando lo dice la prueba, no a los tantos milisegundos
   test(
     'éxito: se envía al responder 2xx, no antes',
-    go(reply('ok', 200, 700), lead(), async s => {
-      assert.deepEqual(await send(s, 200), []);
-      await ms(s, 900);
-      assert.deepEqual(await s.dl(), LEAD);
-    })
+    go(
+      (q, r) => answered.then(() => r.writeHead(200).end('ok')),
+      lead(),
+      async s => {
+        assert.deepEqual(await send(s, 200), []);
+        answer();
+        await ms(s, 900);
+        assert.deepEqual(await s.dl(), LEAD);
+      }
+    )
   );
   test(
     'respuesta lenta (4 s) con mensaje en la misma página',
@@ -1328,6 +1354,15 @@ describe('consentimiento del gestor del sitio con wait', P, () => {
       },
       () => {
         window.Cookiebot.consent.statistics = true;
+      }
+    ],
+    // Dice que hay respuesta, pero no de qué: no cuenta como aceptar.
+    CookieConsent: [
+      () => {
+        window.CookieConsent = { consent: true };
+      },
+      () => {
+        window.CookieConsent = { consent: { statistics: true } };
       }
     ]
   };

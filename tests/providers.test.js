@@ -2,7 +2,7 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { Response } from 'miniflare';
 import { worker, button } from './helpers/worker.js';
-import { PROVIDERS } from '../src/providers.js';
+import { PROVIDERS } from '../src/ai/providers.ts';
 
 const KEY = 'clave-secreta-123';
 const answer = { event: 'button_click', params: { option: { source: 'element' } }, confidence: 1, reason: 'prueba' };

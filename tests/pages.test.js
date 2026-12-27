@@ -1,7 +1,7 @@
 // Comodines de las reglas por página y de los dominios de prueba.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { match } from '../src/pages.js';
+import { match } from '../src/shared/page-rules.ts';
 
 test('el comodín vale por cualquier texto, también vacío, y el resto es literal', () => {
   for (const [pattern, path, ok] of [
