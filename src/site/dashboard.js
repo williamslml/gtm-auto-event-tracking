@@ -6,6 +6,18 @@ const accessLink = (location.hash.match(/^#activar=(.+)/) || [])[1],
 if (accessLink || inviteLink) history.replaceState(null, '', location.pathname + location.search);
 // Con el dashboard ya abierto en esa pestaña, el navegador solo cambia el # y no recarga.
 addEventListener('hashchange', () => /^#(activar|invitacion)=/.test(location.hash) && location.reload());
+// Instalar como app: Chrome y Edge avisan cuando se puede y guardan aquí su diálogo. Los demás navegadores solo lo permiten desde su menú.
+let installer = null;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installer = e;
+  drawInstall();
+});
+addEventListener('appinstalled', () => {
+  installer = null;
+  toast('Argoz ya tiene su icono');
+  drawInstall(true);
+});
 localStorage.removeItem('argoz_tok'); // la clave que guardaban las versiones anteriores
 let site = new URLSearchParams(location.search).get('site') || localStorage.getItem('argoz_site') || '';
 let catGroup = 'all',
@@ -1340,7 +1352,31 @@ function chatCard() {
       }
     </div></div>`;
 }
+function drawInstall(done) {
+  const box = $('installCard');
+  if (!box) return;
+  const ua = navigator.userAgent;
+  box.innerHTML =
+    done === true
+      ? 'Listo: ábrela desde su icono.'
+      : installer
+        ? '<div class="set-row"><span>Ábrela con un clic, sin escribir la dirección.</span><span class="grow"></span><button class="btn primary" onclick="install()">Instalar</button></div>'
+        : /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+          ? 'Pulsa <b>Compartir</b> y después <b>Añadir a pantalla de inicio</b>.'
+          : /Firefox/.test(ua)
+            ? 'Abre esta página en Chrome o Edge para poder instalarla.'
+            : /Macintosh/.test(ua) && !/Chrome/.test(ua)
+              ? 'En el menú de Safari, elige <b>Archivo</b> y después <b>Añadir al Dock</b>.'
+              : 'Si ya la instalaste, ábrela desde su icono. Si no, busca <b>Instalar</b> en la barra de direcciones o en el menú del navegador.';
+}
+async function install() {
+  const ask = installer;
+  installer = null; // cada diálogo se puede mostrar una sola vez
+  if (ask) await ask.prompt();
+  drawInstall();
+}
 function rSettings() {
+  Promise.resolve().then(() => drawInstall()); // cuando ya esté pintada la tarjeta
   if (ME) loadAccess().then(() => drawDevices()); // la tarjeta Acceso se completa sola
   const snip = `<script src="${location.origin}/argoz.js" data-site="${site}" async><\/script>`;
   $('content').innerHTML = `<div class="page">
@@ -1368,6 +1404,7 @@ function rSettings() {
       <div class="code"><code>${esc(snip)}</code><button class="btn sm" onclick="copySnip()">Copiar</button></div>
       ${inst === 'gtm' ? '<ol class="steps" start="3" style="margin-top:14px"><li>Activador: <b>All Pages</b>. Publica.</li></ol>' : ''}</div></div>
 
+    ${ME && !matchMedia('(display-mode: standalone)').matches ? `<div class="card"><div class="card-h"><h3>Argoz como app${tip('Su propio icono y su ventana, sin escribir la dirección. Se actualiza sola y puedes quitarla cuando quieras.')}</h3></div><div class="card-b" id="installCard"></div></div>` : ''}
     ${ME ? `<div class="card"><div class="card-h"><h3>Acceso${tip('Los dispositivos con los que entras. Ninguna contraseña: cada uno guarda su propia llave.')}</h3></div><div class="card-b" id="accessCard"><span class="muted">Cargando…</span></div></div>` : ''}
     <div class="card"><div class="card-h"><h3>Exportar${tip('Descarga un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar.')}</h3></div><div class="card-b">
       <div class="set-row"><label for="ga4" class="muted">ID de GA4</label><input id="ga4" class="input" placeholder="G-XXXXXXXXXX" value="${esc(localStorage.getItem('argoz_ga4_' + site) || '')}" style="width:200px"><button class="btn primary" onclick="exportGTM()">Descargar archivo</button></div></div></div>

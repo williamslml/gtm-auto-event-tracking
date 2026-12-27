@@ -363,6 +363,43 @@ test(
   }
 );
 
+test('se puede instalar como app: icono, ventana propia y botón en Ajustes', async () => {
+  const w = await worker();
+  try {
+    await dashboard(w, async pg => {
+      const base = new URL(pg.url()).origin;
+      const link = await pg.getAttribute('link[rel=manifest]', 'href');
+      const r = await pg.request.get(base + link),
+        m = await r.json();
+      assert.match(r.headers()['content-type'], /json/);
+      assert.deepEqual([m.start_url, m.scope, m.display], ['/dashboard', '/dashboard', 'standalone']);
+      for (const { src, sizes } of m.icons) {
+        const size = await pg.evaluate(async u => {
+          const i = new Image();
+          i.src = u;
+          await i.decode();
+          return i.naturalWidth + 'x' + i.naturalHeight;
+        }, src);
+        assert.equal(size, sizes, src);
+      }
+      await go(pg, 'settings');
+      await pg.waitForFunction(() => document.getElementById('installCard').textContent.length > 20);
+      // El aviso de Chrome y Edge, simulado: el botón muestra su diálogo una sola vez.
+      await pg.evaluate(() => {
+        window.asked = 0;
+        dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => window.asked++ }));
+      });
+      await pg.click('#installCard button');
+      await pg.waitForSelector('#installCard button', { state: 'detached' });
+      assert.equal(await pg.evaluate(() => window.asked), 1);
+      await pg.evaluate(() => dispatchEvent(new Event('appinstalled')));
+      assert.match(await pg.innerText('#installCard'), /ábrela desde su icono/);
+    });
+  } finally {
+    await w.stop();
+  }
+});
+
 test('si la sesión termina con el dashboard abierto, se pide entrar', async () => {
   const w = await worker();
   try {
