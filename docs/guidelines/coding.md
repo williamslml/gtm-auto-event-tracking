@@ -5,7 +5,17 @@ Las reglas de código de este proyecto. Mandan sobre las preferencias de cualqui
 ## Nombres
 
 - Funciones, variables y tablas en inglés (`classify`, `catalogFor`, `elements`); comentarios y mensajes al usuario en español.
-- JavaScript en módulos ES (`import`/`export`), sin framework ni dependencias en tiempo de ejecución.
+- TypeScript en módulos ES (`import`/`export`), estricto. Los imports relativos llevan la extensión (`./data.ts`). Librerías en ejecución: Hono en el Worker, React en el dashboard y la de llaves de acceso; ninguna en el script ([0011](../adr/0011-typescript-hono-y-react.md)).
+
+## Tipos
+
+- Lo que llega de fuera (red, base, IA, `postMessage`, `localStorage`) es `unknown` hasta que lo comprueba un validador de `src/shared/guards.ts`. Sin `any`, `@ts-ignore` ni `as` para callar un error: el linter los rechaza.
+- `npm run typecheck` comprueba los tipos; la CI falla si falla.
+
+## Módulos del Worker
+
+- Una carpeta por funcionalidad: `routes.ts` (peticiones y respuestas) separado de la lógica y de los datos.
+- Una ruta nueva se declara en `src/app/routes.ts`, con su método, quién puede pedirla y si es de un sitio.
 
 ## Formato
 

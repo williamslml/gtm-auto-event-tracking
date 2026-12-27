@@ -8,7 +8,7 @@
 Una agencia lleva varios clientes, cada uno con varios sitios. Cada persona debe ver solo lo suyo, y lo de un cliente no puede llegar a otro, tampoco a través de la IA.
 
 ## Decisión
-Una sola base por instalación. Un proyecto es un sitio y pertenece a un cliente (`sites.client_id`). Las personas tienen un papel (propietario, editor o lector) y una lista de lo asignado (`access`): un cliente entero o un solo proyecto. Todo se comprueba en una única puerta (`refuse`, en `src/api.js`), en cada petición y otra vez tras recibir el cuerpo. Lo que no está en la tabla de rutas es solo del propietario.
+Una sola base por instalación. Un proyecto es un sitio y pertenece a un cliente (`sites.client_id`). Las personas tienen un papel (propietario, editor o lector) y una lista de lo asignado (`access`): un cliente entero o un solo proyecto. Todo se comprueba en una única puerta (`src/app/door.ts`), en cada petición y otra vez tras recibir el cuerpo. Lo que no está en la tabla de rutas es solo del propietario.
 
 Un sitio sin cliente solo lo ve el propietario. La IA aprende de los sitios del mismo cliente; un sitio sin cliente, solo de sí mismo.
 

@@ -11,6 +11,7 @@ Estándar: agentic-project-standard 0.1.0. Perfil: **Fullstack**. Una carpeta po
 | Ejecutar | `npm run dev` |
 | Construir | `npm run build` |
 | Probar | `npm test` |
+| Comprobar los tipos | `npm run typecheck` |
 | Revisar el código (linter y formato) | `npm run lint` |
 | Dar formato | `npm run format` |
 
@@ -18,13 +19,13 @@ Estándar: agentic-project-standard 0.1.0. Perfil: **Fullstack**. Una carpeta po
 
 Cada archivo tiene un único sitio. Antes de crear uno, comprueba que encaja aquí; si no encaja en ninguno, pregunta. Nunca dejes borradores, notas ni descargas en el repositorio.
 
-- Código nuevo: el Worker (API, IA y base) en `src/`, un archivo por tema (`ai.js`, `catalog.js`, `chatgpt.js`); lo que se sirve tal cual (el marcado del dashboard y el panel de depuración) en `public/`. El script del sitio y el código y los estilos del dashboard se escriben en `src/site/` (`argoz.js`, `dashboard.js`, `access.js`, `team.js`, `dashboard.css`); el archivo del mismo nombre en `public/` es su versión minificada, se genera con `npm run build` (`scripts/build.mjs`), se versiona y no se edita a mano. Lo nuevo sigue ese patrón.
+- Código nuevo: el Worker en `src/`, una carpeta por funcionalidad (`ai/`, `catalog/`, `team/`) con sus rutas, su lógica y sus datos separados; lo común, en `src/platform/` (base, límites, cifrado) y `src/shared/` (tipos y validadores de las tres partes); las rutas se declaran en `src/app/routes.ts`; lo que se sirve tal cual (el marcado del dashboard y el panel de depuración) en `public/`. El script del sitio (`src/site/argoz/`, un módulo por tema) y el dashboard (`src/site/dashboard/`: `components/`, `features/` con una carpeta por vista, `hooks/` y `api/`; estilos en `src/site/dashboard.css`) se sirven minificados desde `public/`: `argoz.js`, `dashboard.js`, `dashboard.css` y `app/` se generan con `npm run build` (`scripts/build.mjs`), se versionan y no se editan a mano.
 - Pruebas: en `tests/` (`<tema>.test.js`), con lo común en `tests/helpers/`. Qué cubre cada una: `docs/guidelines/testing.md`.
 - Documentación: solo en `docs/`. Las carpetas de documentos que se van sumando (`adr/`, `lessons/`, `specs/`, `runbooks/`, `postmortems/`) tienen en su `README.md` el índice y el formato.
 - Reglas del proyecto: `docs/guidelines/` (código, seguridad, pruebas y Git, entre otras). Léelas antes de escribir código; mandan sobre cualquier skill.
 - Términos del negocio: `docs/glossary.md`. Usa siempre esos nombres.
 - Decisiones: `docs/adr/`. Especificaciones y planes: `docs/specs/<funcionalidad>/`. El diseño completo del sistema está en `docs/specs/argoz/spec.md`.
-- Mapa de módulos: `docs/architecture.md`, al día en el mismo cambio que añade, quita o cambia las dependencias de un módulo, con la skill `archify` si el proyecto la tiene. Contrato: `docs/api/openapi.json`, mantenido a mano (no hay framework del que generarlo), en el mismo cambio que modifica la API.
+- Mapa de módulos: `docs/architecture.md`, al día en el mismo cambio que añade, quita o cambia las dependencias de un módulo, con la skill `archify` si el proyecto la tiene. Contrato: `docs/api/openapi.json`, mantenido a mano (no se genera desde el código), en el mismo cambio que modifica la API.
 - En la raíz, solo `README.md`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md` y `LICENSE`, además de la configuración de las herramientas. El roadmap va en `docs/roadmap.md`, y los documentos de la comunidad en `.github/`.
 
 ### Reglas

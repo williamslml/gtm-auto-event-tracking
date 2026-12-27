@@ -8,7 +8,7 @@
 Hasta ahora una sola clave (`ADMIN_TOKEN`), guardada en el navegador, daba acceso a todo. Argoz va a tener varios clientes, proyectos y usuarios, y cada instalación vive en la cuenta de Cloudflare de quien la usa. Ahí no puede depender de un servicio nuestro. Quien la usa no es técnico, y el plan gratis da 10 ms de CPU por petición. La prioridad es la seguridad y la estabilidad, por delante de la sencillez.
 
 ## Decisión
-Se entra con llaves de acceso (WebAuthn): huella, rostro o PIN, siempre obligatorios. Las firmas las comprueba `@simplewebauthn/server`, y en el navegador se usa `@simplewebauthn/browser`. Las sesiones, los códigos de recuperación y el alta del propietario son código propio (`src/auth.js`) con sus datos en D1.
+Se entra con llaves de acceso (WebAuthn): huella, rostro o PIN, siempre obligatorios. Las firmas las comprueba `@simplewebauthn/server`, y en el navegador se usa `@simplewebauthn/browser`. Las sesiones, los códigos de recuperación y el alta del propietario son código propio (`src/access/`) con sus datos en D1.
 
 Es una excepción a [0001](0001-sin-framework-ni-dependencias-en-ejecucion.md): comprobar esas firmas a mano es el punto donde un error sería más grave.
 

@@ -9,7 +9,7 @@ Siempre: la lectura de valores (números, datos personales, identificadores), la
 
 `npm test` lo ejecuta todo en local, con datos ficticios. La primera vez hay que instalar el navegador: `npx playwright install --only-shell chromium`. Para repetir las del navegador en Firefox o en el motor de Safari: `npx playwright install firefox webkit` y `npm test` con la variable `BROWSER` en `firefox` o `webkit`.
 
-En GitHub, la CI (`.github/workflows/ci.yml`) ejecuta `npm test` con Node.js 22 en Chromium, Firefox y WebKit, cada uno en su trabajo, en cada solicitud de cambios y en la rama principal. Otro trabajo ejecuta `npm run lint`.
+En GitHub, la CI (`.github/workflows/ci.yml`) ejecuta `npm test` con Node.js 22 en Chromium, Firefox y WebKit, cada uno en su trabajo, en cada solicitud de cambios y en la rama principal. Otro trabajo ejecuta `npm run typecheck` y `npm run lint`. Las pruebas importan archivos `.ts` sin compilarlos: necesitan Node.js 22.18 o posterior.
 
 Para probar a mano:
 
@@ -37,13 +37,13 @@ Para probar a mano:
 | Avisos por webhook cuando un evento cae; el servicio lo simula la prueba | `tests/alerts.test.js` | Miniflare |
 | Dashboard en modo demo: qué se ve en cada vista y qué hace cada control | `tests/dashboard.test.js` | Playwright |
 | Dashboard contra el Worker cuando algo va mal: fallos al guardar, respuestas tardías, datos dañados, doble pulsación y teclado | `tests/dashboard-safety.test.js` | Miniflare y Playwright |
-| Lo que se sirve (`public/argoz.js`, `dashboard.js`, `access.js`, `team.js`, `dashboard.css` y `webauthn.js`) coincide con lo que genera `npm run build` desde `src/site/` y la librería de llaves | `tests/build.test.js` | `node:test` y esbuild |
+| Lo que se sirve (`public/argoz.js`, `dashboard.js`, `dashboard.css` y `app/`) coincide con lo que genera `npm run build` desde `src/site/`, sin restos de versiones anteriores | `tests/build.test.js` | `node:test` y esbuild |
 
 Lo común está en `tests/helpers/`: `worker.js` arranca el Worker, `browser.js` sirve páginas pequeñas con el script que se sirve (`public/argoz.js`, el minificado), `shop.js` tiene piezas de tienda y `dashboard.js` sirve `public/` y abre el dashboard, contra el Worker o en modo demo.
 
 ## Reglas
 
-- Una ruta nueva de `/api/` se añade en `src/routes.js`: `auth.test.js` las recorre todas y comprueba que ninguna responde sin sesión, y `team.test.js`, que ninguna responde sobre un sitio ajeno.
+- Una ruta nueva se añade en `src/app/routes.ts`: `auth.test.js` las recorre todas y comprueba que ninguna responde sin sesión, y `team.test.js`, que ninguna responde sobre un sitio ajeno.
 - El recorrido del primer inicio en el navegador solo se ejecuta en Chromium, el único que simula un dispositivo con huella.
 - Cada cambio lleva su prueba, y cada error corregido una prueba que lo reproduce.
 - Una prueba por comportamiento, con un nombre que lo describa.

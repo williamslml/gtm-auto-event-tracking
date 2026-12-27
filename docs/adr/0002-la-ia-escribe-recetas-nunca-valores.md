@@ -16,6 +16,6 @@ La IA devuelve una receta: de dónde leer cada dato (`dom`, `item`, `page`, `jso
 
 ## Consecuencias
 - La IA se usa al clasificar, no en cada visita. El evento sale del navegador sin pasar por el Worker.
-- `const` queda para datos que no cambian. El servidor rechaza una receta que fija un texto visto en la página y le pide a la IA que la corrija (`problems` en `src/ai.js`).
+- `const` queda para datos que no cambian. El servidor rechaza una receta que fija un texto visto en la página y le pide a la IA que la corrija (`src/recipes/problems.ts`).
 - Si una fuente no da valor, el parámetro no se envía. Si es un dato obligatorio del evento, el evento no sale y se cuenta como sin resolver. Nunca se rellena con otro valor.
 - Una receta puede dejar de leer un dato cuando el sitio cambia. De eso se ocupa el [ADR 0006](0006-report-propone-y-decide-una-persona.md).
