@@ -8,7 +8,6 @@ Una decisión por archivo, `NNNN-titulo-en-kebab-case.md`, numerado desde `0001`
 
 | Número | Decisión | Estado |
 |---|---|---|
-| [0001](0001-sin-framework-ni-dependencias-en-ejecucion.md) | Sin framework ni dependencias en tiempo de ejecución | Accepted |
 | [0002](0002-la-ia-escribe-recetas-nunca-valores.md) | La IA escribe recetas (de dónde leer cada dato), nunca valores | Accepted |
 | [0003](0003-la-base-se-crea-y-se-actualiza-sola.md) | La base se crea y se actualiza sola al arrancar, solo con cambios que suman | Accepted |
 | [0004](0004-collect-y-report-responden-siempre-204.md) | `/collect` y `/report` responden siempre `204` y fallan en silencio | Accepted |
@@ -18,11 +17,13 @@ Una decisión por archivo, `NNNN-titulo-en-kebab-case.md`, numerado desde `0001`
 | [0008](0008-otros-proveedores-de-ia-con-clave.md) | Otros proveedores de IA con clave propia, junto a ChatGPT | Accepted |
 | [0009](0009-acceso-con-llaves-y-sesiones-propias.md) | Acceso al dashboard con llaves de acceso y sesiones propias | Accepted |
 | [0010](0010-clientes-aislados-en-una-instalacion.md) | Varios clientes en una instalación, aislados por permisos | Accepted |
+| [0011](0011-typescript-hono-y-react.md) | TypeScript en las tres partes, Hono en el Worker y React en el dashboard | Accepted |
 
 ## Reemplazadas
 
 | Número | Decisión | Reemplazo |
 |---|---|---|
+| [0001](0001-sin-framework-ni-dependencias-en-ejecucion.md) | Sin framework ni dependencias en tiempo de ejecución | [0011](0011-typescript-hono-y-react.md) |
 
 ## Formato
 

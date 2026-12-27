@@ -13,15 +13,21 @@
     "access": "node scripts/access.mjs",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "lint": "eslint . && prettier --check .",
+    "typecheck": "wrangler types --include-env=false .wrangler/types/runtime.d.ts && tsc -p . && tsc -p src/site",
     "format": "prettier --write .",
     "deploy:test": "wrangler deploy -c wrangler.test.toml"
   },
   "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "miniflare": "^5.20261217.1",
     "playwright": "^1.66.1",
     "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
     "wrangler": "^4.177.0"
   },
   "description": "Autotagging con IA para GA4 y GTM: observa tu sitio, propone los eventos y los envía al dataLayer.",
@@ -60,6 +66,9 @@
   },
   "dependencies": {
     "@simplewebauthn/browser": "14.2.0",
-    "@simplewebauthn/server": "14.2.1"
+    "@simplewebauthn/server": "14.2.1",
+    "hono": "4.13.28",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }
