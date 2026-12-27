@@ -51,6 +51,7 @@ Navega tu sitio con el script puesto: cada 10 minutos Argoz analiza las acciones
 | Ajustes → Conecta tu IA | En tres pasos, la clave de Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro compatible, además de ChatGPT o en su lugar |
 | Ajustes → Instalación | El script para tu sitio |
 | Equipo | Solo para el propietario: tus clientes, sus proyectos, y a quién invitas y qué puede ver |
+| Ajustes → Argoz como app | Un icono propio en tu ordenador o tu móvil, para abrirlo sin escribir la dirección |
 | Ajustes → Acceso | Tus dispositivos, los códigos de recuperación y el cierre de sesión |
 | Ajustes → Exportar | Un contenedor de GTM con una etiqueta de GA4 por evento activo |
 

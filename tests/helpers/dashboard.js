@@ -9,7 +9,10 @@ const TYPES = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
-  json: 'application/json'
+  json: 'application/json',
+  webmanifest: 'application/manifest+json',
+  svg: 'image/svg+xml',
+  png: 'image/png'
 };
 
 // Reenvía una petición al Worker de la prueba y devuelve su respuesta.
@@ -45,7 +48,7 @@ async function serve(w) {
       return res.writeHead(404).end();
     }
     const name = path === '/dashboard' ? 'dashboard.html' : path.slice(1);
-    if (!/^[\w-]+\.(html|css|js|json)$/.test(name)) return res.writeHead(404).end();
+    if (!/^[\w-]+\.(html|css|js|json|webmanifest|svg|png)$/.test(name)) return res.writeHead(404).end();
     try {
       const content = await readFile(new URL('../../public/' + name, import.meta.url));
       res.setHeader('content-type', TYPES[name.split('.').pop()]);

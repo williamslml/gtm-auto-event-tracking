@@ -145,6 +145,7 @@ flowchart LR
 | `public/argoz-debug.js` | Panel de depuración (`?argoz_debug=1`) |
 | `public/dashboard.html` | Dashboard: el marcado; carga los estilos y el código |
 | `src/site/dashboard.css` | Dashboard: los estilos |
+| `public/argoz.webmanifest` · `public/icon*` | Nombre e iconos con los que el navegador instala el dashboard como app |
 | `src/site/dashboard.js` | Dashboard: el código (vistas, acciones y llamadas a `/api/*`) |
 | `public/dashboard.css` · `public/dashboard.js` | Los mismos, minificados: es lo que se sirve. Los genera `npm run build`; no se editan a mano |
 | `public/dashboard-demo.js` · `public/demo-data.json` | Modo demo del dashboard (`?demo=1`): responde a `/api/*` con datos de ejemplo |

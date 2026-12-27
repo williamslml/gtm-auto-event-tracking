@@ -756,6 +756,7 @@ public/
   argoz-debug.js        # panel de depuración
   dashboard.html        # dashboard: marcado
   dashboard.css         # dashboard: estilos, generados y minificados (fuente: src/site/dashboard.css)
+  argoz.webmanifest     # nombre e iconos para instalar el dashboard como app
   dashboard.js          # dashboard: código, generado y minificado (fuente: src/site/dashboard.js)
   dashboard-demo.js     # datos de ejemplo del dashboard (?demo=1)
   demo-data.json

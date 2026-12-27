@@ -7,6 +7,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 ### Added
 - Otros proveedores de IA además de ChatGPT: Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok o cualquiera compatible con OpenAI, con tu clave (Ajustes → Conecta tu IA).
 - Inicio de sesión: el dashboard se abre con la huella, el rostro o el PIN del dispositivo, sin contraseñas. `npm run access` crea el enlace de un solo uso con el que se queda como propietario, y hay códigos de recuperación. En Ajustes → Acceso se añaden y se quitan dispositivos.
+- El dashboard se instala como app desde el navegador (Ajustes → Argoz como app): su icono y su ventana, sin escribir la dirección.
 - Equipo: clientes, proyectos y personas. Se invita con un enlace y cada quien ve solo los clientes o proyectos que se le asignan, para editar o solo mirar. El historial dice quién hizo cada cambio.
 - Límites para las rutas públicas: por conexión (`LIMIT`) y filas al día (`DAILY_ROWS`), para que una avalancha no deje sin entrar a su dueño.
 - Asistente «Conecta tu IA»: eliges proveedor, abres su página de claves y pegas la clave. Argoz la comprueba, elige el modelo y la prueba con un botón de ejemplo; si algo falla, dice qué hacer.
