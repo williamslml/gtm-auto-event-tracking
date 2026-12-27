@@ -21,8 +21,8 @@ create table if not exists changes(site text, t integer, fp text, event text, ac
 create index if not exists idx_changes on changes(site, t);
 create table if not exists heal_log(id integer primary key autoincrement, site text, old_fp text, new_fp text, score real, at integer);
 create table if not exists ai_state(k text primary key, v text);
--- Los user_id «not null» frenan un cambio cuya autorización se retiró a la vez (LIVE, en src/auth.js).
--- Acceso al dashboard (src/auth.js). De las claves solo se guarda su resumen: nada de aquí permite entrar.
+-- Los user_id «not null» frenan un cambio cuya autorización se retiró a la vez (LIVE, en src/access/live.ts).
+-- Acceso al dashboard (src/access). De las claves solo se guarda su resumen: nada de aquí permite entrar.
 create table if not exists clients(id text primary key, name text, created_at integer);
 create table if not exists users(id text primary key, name text, role text not null, created_at integer, disabled_at integer);
 create table if not exists credentials(id text primary key, user_id text not null, public_key text, counter integer, transports text, name text, created_at integer, used_at integer);

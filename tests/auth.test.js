@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { TOKEN, worker } from './helpers/worker.js';
 import { authenticator, visitor } from './helpers/passkey.js';
+import { MEMBER, PANEL } from './helpers/routes.js';
 
 const link = (minutes = 60) => (Date.now() + minutes * 60e3).toString(36) + '.enlace-de-prueba-largo';
 // Un Worker para cada grupo, con su enlace de un solo uso.
@@ -134,12 +135,10 @@ describe('entrada con llave de acceso', () => {
     assert.equal((await ana.call('config')).body.prefix, 'bien_');
   });
   test('ninguna ruta de la API responde sin sesión', async () => {
-    const { METHODS } = await import('../src/routes.js');
     const eva = visitor(x.w);
     eva.cookie = 'argoz=inventada';
-    for (const [path, methods] of Object.entries(METHODS))
-      for (const method of methods)
-        assert.equal((await eva.call(path, method === 'GET' ? undefined : {}, { method })).status, 401, method + ' ' + path);
+    for (const [method, path] of [...PANEL, ...MEMBER])
+      assert.equal((await eva.call(path, method === 'GET' ? undefined : {}, { method })).status, 401, method + ' ' + path);
     for (const path of ['auth/devices', 'chatgpt/status']) assert.equal((await eva.call(path)).status, 401, path);
     for (const path of ['device/start', 'device/finish', 'device/remove', 'codes', 'logout'])
       assert.equal((await eva.call('auth/' + path, {})).status, 401, path);
