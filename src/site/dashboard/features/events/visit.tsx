@@ -18,8 +18,8 @@ export function visitNote(i: Item, items: readonly Item[]): string {
   const note = NEEDS[pageType(i, items)];
   return (
     (isPage(i)
-      ? 'Abre esta página con el panel de depuración.'
-      : 'Abre la página con el elemento marcado y el panel de depuración. Desde ahí puedes probar el evento y capturarla.') +
+      ? 'Abra esta página con el panel de depuración.'
+      : 'Abra la página con el elemento marcado y el panel de depuración. Desde ahí puede probar el evento y capturarla.') +
     (note ? ' ' + note : '')
   );
 }
@@ -60,8 +60,8 @@ export function useVisit(): (i: Item) => void {
     if (chosen && seen.includes(chosen)) return void openAt(i, chosen, site);
     openDialog(close => (
       <Choice
-        title="¿Cuál es la dirección de tu sitio?"
-        text="Llegan señales de varias. Elige la tuya: si no reconoces alguna, no la abras."
+        title="¿Cuál es la dirección de su sitio?"
+        text="Llegan señales de varias. Elija la suya: si no reconoce alguna, no la abra."
         options={seen}
         onClose={close}
         onPick={origin => {

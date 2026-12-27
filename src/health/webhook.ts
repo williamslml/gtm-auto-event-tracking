@@ -53,7 +53,7 @@ export async function hookStatus(env: Env, id: string): Promise<{ host: string |
     const hook = await loadHook(env, id);
     return { host: hook && new URL(hook.url).hostname, error: (hook && (await loadSent(env, id)).error) || null };
   } catch {
-    return { host: null, error: 'La clave de cifrado cambió: vuelve a guardar la dirección.' };
+    return { host: null, error: 'La clave de cifrado cambió: vuelva a guardar la dirección.' };
   }
 }
 

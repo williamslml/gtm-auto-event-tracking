@@ -48,7 +48,7 @@ export function EventDetail({ group: g, tab, decisions, onBack }: Props) {
           <Callout
             kind="action"
             title="Decisión"
-            text={cleanReason(doubt.review.reason) || 'La IA propuso dos eventos distintos para esta acción. Elige cuál usar.'}
+            text={cleanReason(doubt.review.reason) || 'La IA propuso dos eventos distintos para esta acción. Elija cuál usar.'}
           >
             {canEdit && <Answers item={doubt} group={g} tab={tab} decisions={decisions} />}
           </Callout>
@@ -77,7 +77,7 @@ function Actions({ group: g, tab, decisions }: Omit<Props, 'onBack'>) {
             {some ? 'Aprobar ' + (ready === 1 ? 'ubicación' : `${ready} ubicaciones`) : 'Aprobar'}
           </button>
         ) : (
-          <span tabIndex={0} data-tip="Resuelve las dudas o lo que falta antes de aprobar">
+          <span tabIndex={0} data-tip="Resuelva las dudas o lo que falta antes de aprobar">
             <button className="btn primary" disabled>
               Aprobar
             </button>
@@ -204,7 +204,7 @@ function Summary({ group: g }: { group: Group }) {
           <dt>Conflicto</dt>
           <dd>
             <span>
-              Tu sitio ya envía <EventName>{rep.out}</EventName>
+              Su sitio ya envía <EventName>{rep.out}</EventName>
               {conflict.same ? ' con los mismos parámetros' : ' con otros parámetros'}
             </span>
           </dd>
@@ -236,7 +236,7 @@ function Values({ item, memory }: { item: Item; memory: string[] }) {
       >
         <span className="grow" />
         {memory.length > 0 && <Tip text={`${memory.join(', ')}: se completan con pasos anteriores (por ejemplo, al añadir al carrito).`} />}
-        {ui.data === 'dl' && <Tip text="Valores de ejemplo con datos vistos en tu sitio." />}
+        {ui.data === 'dl' && <Tip text="Valores de ejemplo con datos vistos en su sitio." />}
       </Tabs>
       {ui.data === 'dl' ? (
         <pre className="dlj" tabIndex={0} aria-label="Mensaje del dataLayer">

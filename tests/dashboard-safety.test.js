@@ -418,7 +418,7 @@ test('si la clave de IA no funciona, se sigue viendo al ir a otra vista y volver
         await menu(pg, 'Ajustes');
         await pg.fill('#aiKey', 'sk-ant-secreta-123');
         await pg.click('#aiGo');
-        const problem = pg.locator('#aiMsg', { hasText: 'Tu cuenta no tiene saldo' });
+        const problem = pg.locator('#aiMsg', { hasText: 'Su cuenta no tiene saldo' });
         await problem.waitFor();
         await menu(pg, 'Páginas');
         await menu(pg, 'Ajustes');

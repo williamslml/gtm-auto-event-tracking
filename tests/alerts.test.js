@@ -177,7 +177,7 @@ describe('ajuste del webhook', () => {
     run({}, async w => {
       await save(w);
       await w.db.prepare("update ai_state set v='AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAA' where k='hook:demo'").run();
-      assert.match((await state(w)).error, /vuelve a guardar la dirección/);
+      assert.match((await state(w)).error, /vuelva a guardar la dirección/);
       assert.equal((await save(w)).body.host, 'hooks.example.com');
     }));
 });

@@ -9,7 +9,7 @@ import type { Role } from '../shared/roles.ts';
 
 // Lo asignado: 'c:<cliente>' da todos sus proyectos, también los futuros; 's:<sitio>' da solo ese.
 export async function readScopes(env: Env, list: unknown): Promise<string[]> {
-  if (!Array.isArray(list) || list.length > 100) return deny(400, 'Elige qué puede ver');
+  if (!Array.isArray(list) || list.length > 100) return deny(400, 'Elija qué puede ver');
   const rows = await many(
     env.DB.prepare("select 'c:'||id s from clients union all select 's:'||id from sites where client_id is not null"),
     shape({ s: isText })

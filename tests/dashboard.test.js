@@ -24,13 +24,13 @@ const VIEWS = [
 // Depende de public/demo-data.json y de la hora fija de la prueba: si los datos de ejemplo se regeneran
 // (`npm run demo:snapshot`) o cambia a propósito lo que se ve en una vista, sus huellas se actualizan en ese mismo cambio.
 const SNAPSHOT = {
-  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '42a92a9f3dce'],
-  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', 'c4cb30d75131'],
-  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', 'ee0d829ff48f'],
-  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '03fb53c4f0e1'],
-  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '9c8219c0a145'],
-  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', '1affc1a9edca'],
-  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', 'acfa42aa3110']
+  'blog-test': ['888ffa3fa124', 'f672391348f4', '5a759679e25d', '1b55cd8312f2', '886b4cabd046'],
+  'tienda-test': ['a116229bb142', '5fba6e0c7470', '30c01f123006', '45964987cfad', '5bf030d3eccf'],
+  'landing-test': ['c26a8bcdcc38', 'c846a224529c', '577452faca78', '392c144a70aa', '63a378b4cf6c'],
+  'inmo-test': ['36fc936e61d4', 'e496a89335f6', '96f21da6ad2d', '0cd190a746db', '0be14446d2da'],
+  'tienda2-test': ['7dae73973b2b', '317ed6646c3c', 'f3f5ad67286a', '0718d12706b4', '40225ad57b65'],
+  'saas-test': ['5a9eb5911583', '6eff9c977ba2', '53368085553f', '3d45684ee345', 'e87f18417292'],
+  'reservas-test': ['313ef4987467', '1b344a3e41b3', '6b41f67fd0fd', 'f66c165476c0', 'b81660617a61']
 };
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -122,7 +122,7 @@ test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la direcc
   await demo(
     async pg => {
       await pg.click('#hookCard button:text-is("Guardar")');
-      await pg.locator('#toast.on', { hasText: 'Pega la dirección' }).waitFor();
+      await pg.locator('#toast.on', { hasText: 'Pegue la dirección' }).waitFor();
       await pg.fill('#hook', 'https://hooks.slack.com/services/T0/B0/secreto');
       await pg.click('#hookCard button:text-is("Guardar")');
       await pg.locator('#content', { hasText: 'Avisa en hooks.slack.com' }).waitFor();
@@ -136,7 +136,7 @@ test('en Ajustes se activa el aviso por webhook, se prueba y se quita; la direcc
   );
 });
 
-test('«Conecta tu IA»: se elige el proveedor, se pega la clave, se prueba sola, se cambia el orden y se quita; ChatGPT sigue conectado', async () => {
+test('«Conecte su IA»: se elige el proveedor, se pega la clave, se prueba sola, se cambia el orden y se quita; ChatGPT sigue conectado', async () => {
   await demo(
     async pg => {
       const dialogs = [];
@@ -152,10 +152,10 @@ test('«Conecta tu IA»: se elige el proveedor, se pega la clave, se prueba sola
       assert.equal(await pg.getAttribute('#aiGet', 'href'), 'https://platform.claude.com/keys/api-keys');
       assert.equal(await pg.getAttribute('#aiKey', 'type'), 'password');
       await pg.click('#aiGo');
-      await pg.locator('#aiMsg', { hasText: 'Pega aquí tu clave' }).waitFor();
+      await pg.locator('#aiMsg', { hasText: 'Pegue aquí su clave' }).waitFor();
       await pg.fill('#aiKey', 'clave-secreta-123');
       await pg.press('#aiKey', 'Enter');
-      await pg.locator('#aiMsg', { hasText: 'Listo, tu IA funciona' }).waitFor();
+      await pg.locator('#aiMsg', { hasText: 'Listo, su IA funciona' }).waitFor();
       assert.match(await pg.textContent('#aiMsg'), /Solicitar presupuesto[\s\S]*generate_lead[\s\S]*ChatGPT sigue respondiendo primero/);
       assert.ok(!(await pg.content()).includes('clave-secreta-123'));
       assert.equal(await pg.textContent('#aiName'), 'ChatGPT', 'ChatGPT va primero');
@@ -176,7 +176,7 @@ test('«Conecta tu IA»: se elige el proveedor, se pega la clave, se prueba sola
   );
 });
 
-test('«Conecta tu IA» contra el Worker: dice qué hacer si la clave, el saldo o el modelo fallan, y reconoce de quién es la clave', async () => {
+test('«Conecte su IA» contra el Worker: dice qué hacer si la clave, el saldo o el modelo fallan, y reconoce de quién es la clave', async () => {
   let accepts = false,
     models = ['claude-opus-5-6'],
     status = 402;
@@ -198,19 +198,19 @@ test('«Conecta tu IA» contra el Worker: dice qué hacer si la clave, el saldo 
         await pg.click('.ai-pick:has-text("Mistral")');
         await pg.fill('#aiKey', 'sk-ant-secreta-123');
         await pg.click('#aiGo');
-        await says('no acepta esta clave. Cópiala otra vez, entera');
+        await says('no acepta esta clave. Cópiela otra vez, entera');
         assert.equal(await pg.inputValue('#aiKey'), 'sk-ant-secreta-123', 'se puede corregir sin empezar de nuevo');
         accepts = true;
         await pg.click('#aiGo');
-        await says('Tu cuenta no tiene saldo');
+        await says('Su cuenta no tiene saldo');
         assert.match(await pg.textContent('#aiCard'), /Claude \(Anthropic\)/, 'la clave era de Claude, no de Mistral');
         for (const [code, text] of [
           [401, 'La clave ya no funciona'],
           [403, 'tope de gasto'],
-          [404, 'Elige otro en Opciones avanzadas'],
+          [404, 'Elija otro en Opciones avanzadas'],
           [429, 'llegó a su límite'],
           [500, 'La IA no respondió bien'],
-          [200, 'Listo, tu IA funciona']
+          [200, 'Listo, su IA funciona']
         ]) {
           status = code;
           await pg.click('#aiTry');
@@ -384,7 +384,7 @@ test(
           // Ajustes: sus dispositivos y salir.
           await go(pg, 'settings');
           await pg.waitForSelector('#accessCard .loc');
-          assert.match(await pg.innerText('#accessCard'), /Añade otro dispositivo[\s\S]*Te quedan 10 códigos/);
+          assert.match(await pg.innerText('#accessCard'), /Añada otro dispositivo[\s\S]*Le quedan 10 códigos/);
           await pg.click('#accessCard button:text-is("Salir")');
           // La huella vuelve a abrir.
           await pg.click('#access .btn.primary:has-text("Acceder")');
@@ -465,7 +465,7 @@ test(
           assert.equal(await pg.locator('.main button:has-text("Aprobar"), .main button:has-text("Descartar")').count(), 0);
           await go(pg, 'settings');
           await pg.waitForSelector('#accessCard .loc');
-          assert.doesNotMatch(await pg.innerText('#content'), /ChatGPT|Conecta tu IA/);
+          assert.doesNotMatch(await pg.innerText('#content'), /ChatGPT|Conecte su IA/);
           assert.ok(await pg.isDisabled('#dup'));
           await pg.click('#accessCard button:text-is("Salir")');
           await pg.waitForSelector('#access');
@@ -508,7 +508,7 @@ test('se puede instalar como app: icono, ventana propia y botón en Ajustes', as
       await pg.waitForSelector('#installCard button', { state: 'detached' });
       assert.equal(await pg.evaluate(() => window.asked), 1);
       await pg.evaluate(() => dispatchEvent(new Event('appinstalled')));
-      assert.match(await pg.innerText('#installCard'), /ábrela desde su icono/);
+      assert.match(await pg.innerText('#installCard'), /ábrala desde su icono/);
     });
   } finally {
     await w.stop();
@@ -763,7 +763,7 @@ test('pasar el ratón por una ayuda muestra su explicación', async () => {
     assert.equal(await pg.locator('#tipbox.on').count(), 0);
     await pg.hover('.head .tip');
     await pg.locator('#tipbox.on').waitFor();
-    assert.equal(await pg.textContent('#tipbox'), 'Todas se miden por defecto. Desactiva las que no quieras medir.');
+    assert.equal(await pg.textContent('#tipbox'), 'Todas se miden por defecto. Desactive las que no quiera medir.');
     assert.equal(await pg.locator('#tipbox').evaluate(el => getComputedStyle(el).position), 'fixed');
     // Se puede llevar el puntero hasta ella sin que desaparezca.
     const at = await pg.locator('#tipbox').boundingBox();

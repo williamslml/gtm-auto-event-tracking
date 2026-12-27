@@ -18,14 +18,14 @@ export function HookCard() {
       setUrl('');
     });
   const save = (): void => {
-    if (!url.trim()) return toast('Pega la dirección del webhook', true);
-    change(() => api.saveHook(url.trim()), 'Avisos activados. Envía una prueba.');
+    if (!url.trim()) return toast('Pegue la dirección del webhook', true);
+    change(() => api.saveHook(url.trim()), 'Avisos activados. Envíe una prueba.');
   };
   return (
     <Card
       id="hookCard"
       title="Avisos"
-      tip="Un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en tu sitio. Se revisa cada 10 minutos y avisa una vez por caída."
+      tip="Un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en su sitio. Se revisa cada 10 minutos y avisa una vez por caída."
     >
       {hook.error && <Callout kind="problem" title="No se pudo avisar" text={hook.error} />}
       {hook.host ? (
@@ -39,7 +39,7 @@ export function HookCard() {
               <button className="btn ghost danger" onClick={() => change(() => api.saveHook(''), 'Avisos desactivados')}>
                 Quitar
               </button>
-              <button className="btn" onClick={() => change(api.testHook, 'Mensaje enviado: revisa el canal')}>
+              <button className="btn" onClick={() => change(api.testHook, 'Mensaje enviado: revise el canal')}>
                 Enviar prueba
               </button>
             </>

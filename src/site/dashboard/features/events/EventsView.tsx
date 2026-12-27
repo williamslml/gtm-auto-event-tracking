@@ -94,7 +94,7 @@ function EventsBoard() {
         <div className="list-tools">
           <Tabs kind="ltabs" list={tabs} value={tab} onPick={filter => setUi(() => ({ filter, detail: false }))}>
             <span className="grow" />
-            <Tip text="Atajos: ↑ ↓ para moverte, A para aprobar, D para descartar." />
+            <Tip text="Atajos: ↑ ↓ para moverse, A para aprobar, D para descartar." />
           </Tabs>
           <Warning groups={groups} tab={tab} />
         </div>
@@ -122,8 +122,8 @@ function EventsBoard() {
         {group ? (
           <EventDetail key={group.key} group={group} tab={tab} decisions={decisions} onBack={() => setUi(() => ({ detail: false }))} />
         ) : (
-          <Empty tall title="Selecciona un evento">
-            Verás qué mide y qué datos envía.
+          <Empty tall title="Seleccione un evento">
+            Verá qué mide y qué datos envía.
           </Empty>
         )}
       </div>
@@ -141,7 +141,7 @@ function NoEvents({ tab }: { tab: Filter }) {
     case 'review':
       return <Empty title="Sin pendientes">Los nuevos aparecerán aquí.</Empty>;
     case 'active':
-      return <Empty title="Sin eventos activos">Aprueba eventos pendientes.</Empty>;
+      return <Empty title="Sin eventos activos">Apruebe eventos pendientes.</Empty>;
     case 'discarded':
       return <Empty title="Sin descartados" />;
   }

@@ -302,7 +302,7 @@ Todo opera sobre el **nombre interno**, así que renombrar la salida no afecta l
 - Al implementar: confirmar el contrato exacto y las limitaciones del preview en developers.openai.com. El flujo está pensado para apps de código abierto.
 
 **B. Otro proveedor, con clave puesta en el dashboard**
-- Ajustes → Conecta tu IA, un asistente de tres pasos (elegir, conseguir la clave, pegarla): Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/ai/providers.ts`.
+- Ajustes → Conecte su IA, un asistente de tres pasos (elegir, conseguir la clave, pegarla): Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro servicio compatible con chat completions (dirección `https` con un dominio público). La tabla está en `src/ai/providers.ts`.
 - Al guardar la clave se comprueba pidiendo la lista de modelos. Si la cuenta ofrece el modelo recomendado de la tabla, se elige solo; si no, lo elige la persona. Se puede cambiar en Opciones avanzadas.
 - Las claves de Claude (`sk-ant-`) y OpenRouter (`sk-or-v1-`) se reconocen por su comienzo y van a su proveedor aunque se haya elegido otro. Con un servicio propio se respeta la dirección escrita.
 - Después se clasifica un botón de ejemplo: es una petición real, que se cobra en la cuenta de la persona, y se avisa antes. Si falla, el dashboard dice qué hacer (clave, saldo o modelo).

@@ -66,7 +66,7 @@ async function accessDoor(rows: AccessRoute[], o: Open): Promise<Response> {
     if (row.who === 'visitor') return row.run({ ...o, body: body(), me });
     if (!me) return deny(401, 'unauthorized');
     if (row.who === 'owner' && me.role !== 'owner') deny(403, 'Solo puede hacerlo el propietario');
-    if (row.fresh && Date.now() - me.auth_at > FRESH) deny(403, 'Confirma que eres tú', { again: true });
+    if (row.fresh && Date.now() - me.auth_at > FRESH) deny(403, 'Confirme su identidad', { again: true });
     return row.run({ ...o, body: body(), me });
   };
   if (req.method === 'GET') {
@@ -77,7 +77,7 @@ async function accessDoor(rows: AccessRoute[], o: Open): Promise<Response> {
   if (req.method !== 'POST') deny(405, 'método no permitido');
   if (!sameOrigin(req, url)) deny(403, 'origen no permitido');
   const visitor = row.who === 'visitor';
-  if (visitor && !(await allowed(env, req, 'auth', 100))) deny(429, 'Demasiados intentos. Espera un minuto.');
+  if (visitor && !(await allowed(env, req, 'auth', 100))) deny(429, 'Demasiados intentos. Espere un minuto.');
   // Primero el cuerpo y después la sesión: quien envía el cuerpo despacio no conserva un acceso que ya se le quitó.
   const body = readJson(await readBody(req, 50000, 50000).catch(() => null));
   return run(row, visitor ? null : await identify(req, env, url), body);

@@ -48,7 +48,7 @@ Navega tu sitio con el script puesto: cada 10 minutos Argoz analiza las acciones
 |---|---|
 | Eventos → Pendientes | Los eventos propuestos, para revisarlos y aprobarlos |
 | Ajustes → ChatGPT | La conexión con tu cuenta, que hace el análisis |
-| Ajustes → Conecta tu IA | En tres pasos, la clave de Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro compatible, además de ChatGPT o en su lugar |
+| Ajustes → Conecte su IA | En tres pasos, la clave de Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, Grok u otro compatible, además de ChatGPT o en su lugar |
 | Ajustes → Instalación | El script para tu sitio |
 | Equipo | Solo para el propietario: tus clientes, sus proyectos, y a quién invitas y qué puede ver |
 | Ajustes → Argoz como app | Un icono propio en tu ordenador o tu móvil, para abrirlo sin escribir la dirección |

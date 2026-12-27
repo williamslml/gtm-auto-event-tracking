@@ -21,7 +21,7 @@ const DUPLICATES: { id: Duplicates; label: string; what: string }[] = [
   {
     id: 'replace',
     label: 'Enviar el de Argoz',
-    what: 'Argoz siempre envía el suyo. Desactiva el del sitio para no contarlo dos veces.'
+    what: 'Argoz siempre envía el suyo. Desactive el del sitio para no contarlo dos veces.'
   }
 ];
 export function DuplicatesCard({ config, save }: ConfigState) {
@@ -70,7 +70,7 @@ export function FramesCard({ config, save }: ConfigState) {
   return (
     <Card
       title="Iframes"
-      tip="Dominios de iframes en los que confías. Argoz puede leer datos de sus mensajes (siempre con aprobación manual) y, si el iframe también tiene el script, recibir sus eventos. En ese caso añade además el dominio de la página principal."
+      tip="Dominios de iframes en los que confía. Argoz puede leer datos de sus mensajes (siempre con aprobación manual) y, si el iframe también tiene el script, recibir sus eventos. En ese caso añada además el dominio de la página principal."
     >
       <label htmlFor="frames" className="lbl">
         Dominios permitidos, uno por línea

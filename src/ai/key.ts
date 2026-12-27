@@ -28,9 +28,9 @@ export async function saveKey(env: Env, { provider: chosen, key, url }: Json): P
   const provider = (chosen !== 'custom' && isText(key) && ownerOf(key)) || chosen,
     p = providerOf(provider);
   if (!p || !isText(provider)) throw new Error('Proveedor desconocido');
-  if (!isText(key) || !/^[\x21-\x7e]{8,500}$/.test(key)) throw new Error('Pega la clave completa, sin espacios');
+  if (!isText(key) || !/^[\x21-\x7e]{8,500}$/.test(key)) throw new Error('Pegue la clave completa, sin espacios');
   const at = p.url || customUrl(url);
-  if (!at) throw new Error('Usa una dirección https con un dominio público, por ejemplo https://ia.ejemplo.com/v1');
+  if (!at) throw new Error('Use una dirección https con un dominio público, por ejemplo https://ia.ejemplo.com/v1');
   const access = { provider, key, url: at },
     models = await listModels(access),
     model = models.find(m => m.id === p.model)?.id;
@@ -39,8 +39,8 @@ export async function saveKey(env: Env, { provider: chosen, key, url }: Json): P
   return models;
 }
 export async function setModel(env: Env, model: unknown): Promise<void> {
-  if (!isText(model) || !/^[\x21-\x7e]{1,200}$/.test(model)) throw new Error('Escribe el nombre del modelo');
-  if (!(await load(env))) throw new Error('Guarda antes la clave');
+  if (!isText(model) || !/^[\x21-\x7e]{1,200}$/.test(model)) throw new Error('Escriba el nombre del modelo');
+  if (!(await load(env))) throw new Error('Guarde antes la clave');
   await putState(env, 'ai:model', model).run();
 }
 export async function setFirst(env: Env, first: unknown): Promise<void> {
@@ -58,7 +58,7 @@ export async function models(env: Env): Promise<Model[]> {
 const SAMPLE = 'Solicitar presupuesto';
 export async function testKey(env: Env, cat: Catalog): Promise<{ text: string; event: string }> {
   const own = await load(env);
-  if (!own?.model) throw new Error('Guarda antes la clave y el modelo');
+  if (!own?.model) throw new Error('Guarde antes la clave y el modelo');
   const { event } = await askProvider(own.access, own.model, systemPrompt(cat), { element: { tag: 'button', text: SAMPLE, path: '/' } });
   if (!isText(event)) throw new Error('El modelo no devolvió un evento');
   return { text: SAMPLE, event };

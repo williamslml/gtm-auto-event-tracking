@@ -108,11 +108,11 @@ export async function saveWebhook(p: Panel): Promise<Response> {
   const { env, url, site, me, body } = p;
   if (body.url === '') await removeHook(env, site.id);
   else if (validHook(body.url)) await saveHook(env, site.id, { url: body.url, base: url.origin }, me?.id ?? null);
-  else deny(400, 'Usa una dirección https de Slack, Discord u otro servicio');
+  else deny(400, 'Use una dirección https de Slack, Discord u otro servicio');
   return readWebhook(p);
 }
 export async function tryWebhook(p: Panel): Promise<Response> {
   const sent = await testHook(p.env, p.site.id).catch((e: unknown) => deny(502, 'No se pudo enviar: ' + messageOf(e)));
-  if (!sent) deny(400, 'Guarda antes la dirección');
+  if (!sent) deny(400, 'Guarde antes la dirección');
   return readWebhook(p);
 }

@@ -26,7 +26,7 @@ export function ExportCard() {
   return (
     <Card
       title="Exportar"
-      tip="Descarga un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar."
+      tip="Descargue un archivo con una etiqueta GA4 por cada evento activo. En GTM: Administrar → Importar contenedor → Combinar."
     >
       <div className="set-row">
         <label htmlFor="ga4" className="muted">

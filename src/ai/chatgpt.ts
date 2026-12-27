@@ -113,10 +113,10 @@ export async function finish(env: Env, pasted: unknown): Promise<Status> {
     refused = q.get('error');
   if (refused) throw new Error('ChatGPT respondió: ' + detail(refused, q.get('error_description')));
   const saved = await getState(env, 'cg:pending');
-  if (!saved) throw new Error('No hay una conexión en curso: pulsa "Conectar con ChatGPT" de nuevo');
+  if (!saved) throw new Error('No hay una conexión en curso: pulse "Conectar con ChatGPT" de nuevo');
   const p = await open(env, saved);
-  if (!isPending(p) || Date.now() - p.at > 15 * 60e3) throw new Error('La conexión caducó (15 min): vuelve a empezar');
-  if (q.get('state') !== p.state) throw new Error('El parámetro state no coincide: vuelve a empezar');
+  if (!isPending(p) || Date.now() - p.at > 15 * 60e3) throw new Error('La conexión caducó (15 min): vuelva a empezar');
+  if (q.get('state') !== p.state) throw new Error('El parámetro state no coincide: vuelva a empezar');
   const code = q.get('code'),
     client = q.get('client_id') || (await getState(env, 'cg:client'));
   if (!code || !client) throw new Error('Falta el código o el client_id en la dirección pegada');
@@ -134,7 +134,7 @@ export async function finish(env: Env, pasted: unknown): Promise<Status> {
   await saveTok(env, t);
   await delState(env, 'cg:error').run();
   if (!t.plan) await setError(env, 'Conectado, pero no se concedió el permiso de uso del plan (chatgpt.tokens.use.direct)');
-  else await pickModel(env, t).catch((e: unknown) => setError(env, 'No pude listar modelos: ' + messageOf(e)));
+  else await pickModel(env, t).catch((e: unknown) => setError(env, 'No se pudieron listar los modelos: ' + messageOf(e)));
   return status(env);
 }
 
@@ -179,7 +179,7 @@ async function refresh(env: Env, t: Tokens): Promise<Tokens> {
       const code = String(j.error || j.code || r.status);
       if (DEAD.includes(code)) {
         await delState(env, 'cg:tokens').run();
-        await setError(env, 'Sesión de ChatGPT caducada o revocada (' + code + '): vuelve a conectar');
+        await setError(env, 'Sesión de ChatGPT caducada o revocada (' + code + '): vuelva a conectar');
       }
       throw new Error('Renovación rechazada: ' + code); // errores temporales: se conservan las credenciales
     }
@@ -291,7 +291,7 @@ const pause = (env: Env, ms: number): Promise<unknown> => putState(env, 'cg:paus
 export async function askChatGPT(env: Env, system: string, user: unknown): Promise<Json> {
   const t = await fresh(env);
   if (!t) throw new Error('ChatGPT no conectado');
-  if (!t.plan) throw new Error('Falta el permiso de uso del plan: vuelve a conectar y acéptalo');
+  if (!t.plan) throw new Error('Falta el permiso de uso del plan: vuelva a conectar y acéptelo');
   const model = await getState(env, 'cg:model');
   if (!model) throw new Error('No hay modelo elegido');
   const body = JSON.stringify({

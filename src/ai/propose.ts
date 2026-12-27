@@ -174,7 +174,7 @@ export async function propose(run: Run, el: Element, { known, relation }: Around
   if (run.ai) found = await askTwice(run, run.ai, el, input, known);
   else if (env.AI_MOCK) found = { answer: mock(el.ctx, el.out), alternative: null };
   else {
-    await setError(db, 'Sin proveedor de IA: conecta ChatGPT o guarda una clave en Ajustes');
+    await setError(db, 'Sin proveedor de IA: conecte ChatGPT o guarde una clave en Ajustes');
     return null;
   }
   await db.prepare("delete from ai_state where k='error'").run();

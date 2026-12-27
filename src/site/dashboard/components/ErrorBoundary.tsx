@@ -12,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return (
       <Failure
         title="No se pudo mostrar esta parte"
-        text="Vuelve a intentarlo. Si sigue igual, prueba con otra sección del menú."
+        text="Vuelva a intentarlo. Si sigue igual, pruebe con otra sección del menú."
         onRetry={() => location.reload()}
       />
     );

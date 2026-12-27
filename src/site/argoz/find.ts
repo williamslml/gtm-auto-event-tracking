@@ -79,7 +79,7 @@ export function installFind(): void {
   }
   function explainMissing(): string {
     if (path && [location.pathname, routeOf(location.pathname)].map(trimSlash).indexOf(trimSlash(path)) < 0) {
-      return 'Argoz: el sitio te llevó a otra página. Puede que necesite iniciar sesión o un paso previo.';
+      return 'Argoz: el sitio le llevó a otra página. Puede que necesite iniciar sesión o un paso previo.';
     }
     const messages: Record<string, string | undefined> = {
       confirmacion: 'Argoz: esta página solo existe tras completar la acción (por ejemplo, un pago).',
@@ -150,7 +150,7 @@ export function installFind(): void {
             const img = canvas.toDataURL('image/jpeg', 0.8);
             if (
               !confirm(
-                'Argoz guardará una imagen recortada alrededor del elemento marcado. Revisa que no muestre datos personales. ¿Guardar?'
+                'Argoz guardará una imagen recortada alrededor del elemento marcado. Revise que no muestre datos personales. ¿Guardar?'
               )
             ) {
               label.textContent = 'Captura cancelada.';
@@ -159,7 +159,7 @@ export function installFind(): void {
             return post('/capture', JSON.stringify({ site: siteId, fp: wantedFp, t: captureToken, img }), false).then(response => {
               label.textContent = response.ok
                 ? 'Argoz: captura guardada.'
-                : 'Argoz: no se pudo guardar (permiso vencido: vuelve a abrir desde el dashboard).';
+                : 'Argoz: no se pudo guardar (permiso vencido: vuelva a abrir desde el dashboard).';
               button.remove();
             });
           });

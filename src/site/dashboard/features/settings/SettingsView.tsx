@@ -22,7 +22,7 @@ export function SettingsView() {
       <InstallCard {...settings} />
       {signedIn && <AppCard />}
       {signedIn && (
-        <Card title="Acceso" tip="Los dispositivos con los que entras. Ninguna contraseña: cada uno guarda su propia llave.">
+        <Card title="Acceso" tip="Los dispositivos con los que entra. Ninguna contraseña: cada uno guarda su propia llave.">
           <div id="accessCard">
             <ErrorBoundary>
               <Suspense fallback={<Muted>Cargando…</Muted>}>
