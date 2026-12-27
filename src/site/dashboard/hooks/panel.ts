@@ -32,6 +32,10 @@ export interface Ui {
   visit: number; // cambia al cambiar de sitio: lo que llega tarde del anterior no toca lo elegido en este
 }
 
+// Lo que queda de la primera vez, después de entrar.
+export const GUIDE_STEPS = ['ai', 'install'] as const;
+export type GuideStep = (typeof GUIDE_STEPS)[number];
+
 export interface Panel {
   client: Client;
   signedIn: boolean; // sin sesión (demo, o en local sin clave) no hay acceso que administrar
@@ -43,6 +47,7 @@ export interface Panel {
   reloadSites: () => Promise<void>;
   view: View;
   go: (view: View) => void;
+  guide: (step: GuideStep | null) => void; // abre los primeros pasos en uno de ellos; null los cierra
   ai: Ai;
   aiApi: AiApi;
   reloadAi: () => Promise<void>;

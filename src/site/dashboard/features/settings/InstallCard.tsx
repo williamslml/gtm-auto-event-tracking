@@ -5,6 +5,8 @@ import { usePanel } from '../../hooks/panel.ts';
 import { useSite } from '../../hooks/site.ts';
 import type { ConfigState } from './useConfig.ts';
 
+export const scriptLine = (site: string): string => `<script src="${location.origin}/argoz.js" data-site="${site}" async></script>`;
+
 export function InstallCard(settings: ConfigState) {
   const { ui, setUi } = usePanel(),
     { id, health } = useSite(),
@@ -55,7 +57,7 @@ export function InstallCard(settings: ConfigState) {
           </li>
         </ol>
       )}
-      <CopyLine text={`<script src="${location.origin}/argoz.js" data-site="${id}" async></script>`} copied="Script copiado" />
+      <CopyLine text={scriptLine(id)} copied="Script copiado" />
       {ui.install === 'gtm' && (
         <ol className="steps after" start={3}>
           <li>

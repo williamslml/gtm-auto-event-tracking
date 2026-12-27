@@ -252,6 +252,53 @@ test('sin clave, con una equivocada o sin conexión, el dashboard dice qué pasa
   }
 });
 
+test('antes de entrar solo se ven el logo y el paso, sin menús, y caben en un móvil', async () => {
+  const w = await worker({ bindings: { ADMIN_TOKEN: 'clave-de-prueba' } });
+  try {
+    for (const viewport of [
+      { width: 1440, height: 820 },
+      { width: 360, height: 640 }
+    ])
+      await open(
+        w,
+        '/dashboard',
+        async pg => {
+          assert.equal(await pg.locator('.side, .bar, nav').count(), 0);
+          const logo = await pg.locator('.logo .brand').boundingBox(),
+            title = await pg.getByRole('heading', { level: 1 }).boundingBox();
+          assert.ok(logo.x <= 32 && logo.y <= 32, 'el logo va en la esquina');
+          assert.ok(title.y - (logo.y + logo.height) >= 48, 'y no toca el título');
+          assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no se sale por los lados');
+          await pg.locator('#access .btn.primary').scrollIntoViewIfNeeded();
+          assert.ok(await pg.locator('#access .btn.primary').isVisible());
+        },
+        { ready: '#access', viewport }
+      );
+  } finally {
+    await w.stop();
+  }
+});
+
+test('primeros pasos: se pueden dejar para después y retomar desde Inicio', async () => {
+  const w = await worker();
+  try {
+    await dashboard(w, async pg => {
+      const title = text => pg.getByRole('heading', { level: 1, name: text }).waitFor();
+      await pg.click('.step .btn:text-is("Conectar")');
+      await title('Conexión con proveedor de IA');
+      await pg.click('.w-skip');
+      await title('Instalación en su sitio web');
+      await pg.click('.w-card .btn.primary');
+      await pg.click('.step .btn:text-is("Instalar")');
+      await title('Instalación en su sitio web');
+      await pg.click('.w-card .btn.primary');
+      await pg.waitForSelector('.step');
+    });
+  } finally {
+    await w.stop();
+  }
+});
+
 // Un dispositivo con huella, simulado por el navegador. Solo Chromium lo permite; las reglas del servidor se prueban en auth.test.js.
 async function fingerprint(ctx, pg) {
   const cdp = await ctx.newCDPSession(pg);
@@ -272,58 +319,100 @@ async function fingerprint(ctx, pg) {
 }
 const CHROMIUM = (process.env.BROWSER || 'chromium') === 'chromium';
 
-test('primer inicio: el enlace deja a su dueño dentro, y después se entra con la huella o con un código', { skip: !CHROMIUM }, async () => {
-  const key = (Date.now() + 3600e3).toString(36) + '.enlace-de-prueba',
-    w = await worker({ bindings: { SETUP_KEY: key } });
-  let hand;
-  const init = async (ctx, pg) => (hand = await fingerprint(ctx, pg));
-  const inside = pg => pg.waitForSelector('#nav button', { state: 'attached' });
-  try {
-    await open(
-      w,
-      '/dashboard#activar=' + key,
-      async pg => {
-        assert.ok(!pg.url().includes('activar'), 'el enlace no queda en la dirección');
-        await pg.fill('#accessName', 'Ana');
-        await pg.click('#access .btn.primary');
-        const codes = (await pg.locator('#accessCodes').innerText()).split('\n');
-        assert.equal(codes.length, 10);
-        assert.ok(await pg.isDisabled('#accessGo'), 'no se entra sin confirmar que se guardaron');
-        await pg.check('.access-ok input');
-        await pg.click('#accessGo');
-        await inside(pg);
-        assert.equal(await pg.evaluate(() => document.cookie + localStorage.getItem('argoz_tok')), 'null', 'la página no ve la sesión');
-        // Ajustes: sus dispositivos y salir.
-        await go(pg, 'settings');
-        await pg.waitForSelector('#accessCard .loc');
-        assert.match(await pg.innerText('#accessCard'), /Añade otro dispositivo[\s\S]*Te quedan 10 códigos/);
-        await pg.click('#accessCard button:text-is("Salir")');
-        // La huella vuelve a abrir.
-        await pg.click('#access .btn.primary:text-is("Entrar")');
-        await inside(pg);
-        // Se pierde el dispositivo: la huella ya no sirve y un código registra otro.
-        await go(pg, 'settings');
-        await pg.click('#accessCard button:text-is("Salir")');
-        await pg.waitForSelector('#access');
-        await hand.lose();
-        await pg.click('#access .btn.ghost');
-        await pg.fill('#accessCode', 'AAAA-AAAA-AAAA-AAAA');
-        await pg.click('#access .btn.primary');
-        await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('no es correcto'));
-        await pg.fill('#accessCode', codes[3]);
-        await pg.click('#access .btn.primary');
-        await inside(pg);
-        // Abrir el enlace otra vez ya no da nada.
-        await pg.evaluate(k => (location.hash = '#activar=' + k), key);
-        await pg.click('#access .btn.primary');
-        await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('ya no sirve'));
-      },
-      { ready: '#access', init, allow: /401/, host: 'localhost' }
-    );
-  } finally {
-    await w.stop();
+test(
+  'primer inicio: el enlace lleva a su dueño por los cuatro pasos, y después se entra con la huella o con un código',
+  { skip: !CHROMIUM },
+  async () => {
+    const key = (Date.now() + 3600e3).toString(36) + '.enlace-de-prueba',
+      w = await worker({
+        bindings: { SETUP_KEY: key },
+        net: (url, body) =>
+          body
+            ? !credit
+              ? new Response('', { status: 402 })
+              : Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"event":"generate_lead"}' }] })
+            : Response.json({ data: [{ id: 'claude-opus-5-6' }] })
+      });
+    let hand,
+      credit = false;
+    const init = async (ctx, pg) => (hand = await fingerprint(ctx, pg));
+    const inside = pg => pg.waitForSelector('#nav button', { state: 'attached' });
+    try {
+      await open(
+        w,
+        '/dashboard#activar=' + key,
+        async pg => {
+          const step = (n, title) =>
+            pg
+              .locator('#access', { hasText: `Paso ${n} de 4` })
+              .getByRole('heading', { level: 1, name: title })
+              .waitFor();
+          assert.ok(!pg.url().includes('activar'), 'el enlace no queda en la dirección');
+          await step(1, 'Bienvenido a Argoz');
+          await pg.fill('#accessName', 'Ana');
+          await pg.click('#access .btn.primary');
+          await step(2, 'Códigos de recuperación');
+          const codes = await pg.locator('#accessCodes span').allTextContents();
+          assert.equal(codes.length, 10);
+          await pg.click('#accessGo');
+          // La IA se conecta ahí mismo; si algo falta o falla, lo dice y se puede corregir.
+          await step(3, 'Conexión con proveedor de IA');
+          assert.equal(await pg.locator('nav').count(), 0, 'sin menús hasta terminar');
+          await pg.selectOption('#ai-provider', 'anthropic');
+          await pg.click('.w-card .btn.primary');
+          await pg.locator('#accessMsg', { hasText: 'ingrese su clave' }).waitFor();
+          await pg.fill('#aiKey', 'sk-ant-secreta-123');
+          await pg.click('.w-card .btn.primary');
+          await pg.locator('#accessMsg', { hasText: 'no tiene saldo' }).waitFor();
+          assert.equal(await pg.inputValue('#aiKey'), 'sk-ant-secreta-123', 'lo escrito no se pierde');
+          credit = true;
+          await pg.click('.w-card .btn.primary');
+          // Conectada, avanza sola. Al volver a abrir, sigue en el mismo paso.
+          await step(4, 'Instalación en su sitio web');
+          await pg.reload();
+          await step(4, 'Instalación en su sitio web');
+          assert.match(await pg.textContent('.w-copy code'), /<script src="http.*\/argoz\.js" data-site="demo" async><\/script>/);
+          // La señal llega con la página abierta: lo dice sola.
+          await w.collect({ items: [{ fp: 'e1', ctx: button('Comprar') }] }, { origin: 'https://tienda.example' });
+          await pg.locator('.w-status', { hasText: 'Señal recibida de tienda.example' }).waitFor();
+          await pg.click('.w-card .btn.primary');
+          await inside(pg);
+          await pg.reload();
+          await inside(pg);
+          assert.equal(await pg.locator('.welcome').count(), 0, 'terminado, no vuelve a salir');
+          assert.equal(await pg.evaluate(() => document.cookie + localStorage.getItem('argoz_tok')), 'null', 'la página no ve la sesión');
+          // Ajustes: sus dispositivos y salir.
+          await go(pg, 'settings');
+          await pg.waitForSelector('#accessCard .loc');
+          assert.match(await pg.innerText('#accessCard'), /Añade otro dispositivo[\s\S]*Te quedan 10 códigos/);
+          await pg.click('#accessCard button:text-is("Salir")');
+          // La huella vuelve a abrir.
+          await pg.click('#access .btn.primary:has-text("Acceder")');
+          await inside(pg);
+          // Se pierde el dispositivo: la huella ya no sirve y un código registra otro.
+          await go(pg, 'settings');
+          await pg.click('#accessCard button:text-is("Salir")');
+          await pg.waitForSelector('#access');
+          await hand.lose();
+          await pg.click('.w-skip');
+          await pg.fill('#accessCode', 'AAAA-AAAA-AAAA-AAAA');
+          await pg.click('#access .btn.primary');
+          await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('no es correcto'));
+          await pg.fill('#accessCode', codes[3]);
+          await pg.click('#access .btn.primary');
+          await inside(pg);
+          // Abrir el enlace otra vez ya no da nada.
+          await pg.evaluate(k => (location.hash = '#activar=' + k), key);
+          await pg.click('#access .btn.primary');
+          await pg.waitForFunction(() => document.getElementById('accessMsg').textContent.includes('ya no sirve'));
+        },
+        { ready: '#access', init, allow: /401|402|502/, host: 'localhost' }
+      );
+    } finally {
+      await w.stop();
+    }
   }
-});
+);
 
 test(
   'equipo: se crea un cliente, se le asigna un proyecto y se invita a alguien, que entra y solo puede mirar lo suyo',
@@ -367,7 +456,6 @@ test(
         async pg => {
           assert.ok(!pg.url().includes('invitacion'), 'el enlace no queda en la dirección');
           await pg.click('#access .btn.primary');
-          await pg.check('.access-ok input');
           await pg.click('#accessGo');
           await pg.waitForSelector('#nav button', { state: 'attached' });
           await pg.waitForFunction(() => document.getElementById('crumbSite').textContent === 'Tienda Lima');
@@ -437,7 +525,7 @@ test('si la sesión termina con el dashboard abierto, se pide entrar', async () 
         await w.db.prepare('delete from sessions').run();
         await pg.click('#nav button[data-view=settings]'); // pide sus dispositivos: el servidor ya no la reconoce
         await pg.waitForSelector('#access');
-        assert.match(await pg.innerText('#access'), /Entra en Argoz/);
+        assert.match(await pg.innerText('#access'), /Acceso a Argoz/);
       },
       { allow: /401/ }
     );

@@ -11,6 +11,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - Equipo: clientes, proyectos y personas. Se invita con un enlace y cada quien ve solo los clientes o proyectos que se le asignan, para editar o solo mirar. El historial dice quién hizo cada cambio.
 - Límites para las rutas públicas: por conexión (`LIMIT`) y filas al día (`DAILY_ROWS`), para que una avalancha no deje sin entrar a su dueño.
 - Asistente «Conecta tu IA»: eliges proveedor, abres su página de claves y pegas la clave. Argoz la comprueba, elige el modelo y la prueba con un botón de ejemplo; si algo falla, dice qué hacer.
+- Primeros pasos: la primera vez, el dashboard guía en cuatro pasos (perfil, códigos de recuperación, proveedor de IA e instalación en el sitio) y avisa cuando llega la primera señal. Se puede dejar para después y seguir donde se quedó.
 - Avisos por webhook: un mensaje en Slack, Discord u otro servicio cuando un evento activo deja de aparecer en el sitio (Ajustes → Avisos).
 - "Ver en el sitio" abre también el panel de depuración, minimizado, para probar el evento en el mismo paso.
 - Pruebas automáticas con `npm test`: lógica, Worker con base local, script en un navegador real y recorrido completo.
@@ -24,6 +25,7 @@ Todos los cambios relevantes del proyecto. Formato [Keep a Changelog](https://ke
 - **Incompatible al activar el inicio de sesión:** desde que hay propietario, la API solo acepta su sesión y la cabecera `x-admin-token` responde `401`. Hasta entonces, una instalación anterior funciona como siempre.
 - Las rutas de `/api/` que cambian datos ya no se ejecutan con `GET`: cada ruta solo acepta su método y responde `405` con otro.
 - El dashboard está hecho con React. Lo que se ve y se hace es lo mismo; si una vista falla, las demás siguen funcionando y se puede reintentar. Acceso, equipo y demo se descargan solo cuando hacen falta.
+- Las pantallas de activar, entrar y recuperar el acceso tienen diseño propio: una tarjeta con un solo paso y el logo en la esquina, sin la barra lateral vacía. Tratan de usted.
 - El Worker está escrito en TypeScript con Hono. La API no cambia.
 - El navegador solo ejecuta en el dashboard el código propio de Argoz (CSP estricta): un script inyectado queda bloqueado.
 - El script que se sirve (`/argoz.js`) va minificado: pesa 53,3 kB en vez de 81,7 kB (21,4 kB en vez de 31,6 kB con gzip). Su fuente está en `src/site/argoz/`, en módulos de TypeScript; el comportamiento no cambia.

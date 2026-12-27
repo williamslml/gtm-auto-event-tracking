@@ -15,16 +15,23 @@ import { countTabs, groupItems } from './features/events/groups.ts';
 import { KnowledgeView } from './features/knowledge/KnowledgeView.tsx';
 import { PagesView } from './features/pages/PagesView.tsx';
 import { SettingsView } from './features/settings/SettingsView.tsx';
-import { PanelContext, VIEWS, type Panel, type Ui, type View } from './hooks/panel.ts';
+import { GUIDE_STEPS, PanelContext, VIEWS, type GuideStep, type Panel, type Ui, type View } from './hooks/panel.ts';
 import { SiteContext, useSiteData } from './hooks/site.ts';
 
 // Solo para el propietario, y solo cuando la abre.
 const TeamView = lazy(() => import('./features/team/TeamView.tsx'));
+// Solo la primera vez.
+const Guide = lazy(() => import('./features/guide/Guide.tsx'));
 
 const viewOf = (hash: string, views: readonly { id: View }[]): View => views.find(v => '#' + v.id === hash)?.id ?? 'events';
 const savedSite = (sites: SiteRef[]): string => {
   const wanted = new URLSearchParams(location.search).get('site') || localStorage.getItem('argoz_site');
   return sites.find(s => s.id === wanted)?.id ?? sites[0]?.id ?? 'demo';
+};
+// Los primeros pasos siguen donde se dejaron, y no vuelven a salir solos cuando se terminan o se dejan para después.
+const savedGuide = (): GuideStep | 'done' | null => {
+  const saved = localStorage.getItem('argoz_guide');
+  return saved === 'done' ? saved : (GUIDE_STEPS.find(s => s === saved) ?? null);
 };
 const FIRST_UI = (): Ui => ({
   filter: 'review',
@@ -55,6 +62,7 @@ export function PanelView({ client, role, first, demo }: Props) {
     [ui, change] = useState(FIRST_UI),
     [ai, setAi] = useState<Ai | null>(owner ? null : HIDDEN_AI),
     [busy, setBusy] = useState(false),
+    [guided, setGuided] = useState(savedGuide),
     [dialog, setDialog] = useState<{ id: number; node: ReactNode } | null>(null);
   const working = useRef(false),
     dialogs = useRef(0),
@@ -73,6 +81,10 @@ export function PanelView({ client, role, first, demo }: Props) {
   const go = useCallback((next: View) => {
     show(next);
     document.getElementById('content')?.scrollTo(0, 0);
+  }, []);
+  const guide = useCallback((step: GuideStep | null) => {
+    setGuided(step || 'done');
+    localStorage.setItem('argoz_guide', step || 'done');
   }, []);
   // La dirección dice siempre qué se está viendo. Al abrir sin sitio en ella no se le añade.
   const [opened] = useState(site);
@@ -124,6 +136,7 @@ export function PanelView({ client, role, first, demo }: Props) {
       reloadSites,
       view,
       go,
+      guide,
       ai: ai || NO_AI,
       aiApi: ais,
       reloadAi,
@@ -133,12 +146,17 @@ export function PanelView({ client, role, first, demo }: Props) {
       busy,
       openDialog
     }),
-    [client, role, owner, sites, site, setSite, reloadSites, view, go, ai, ais, reloadAi, ui, setUi, run, busy, openDialog]
+    [client, role, owner, sites, site, setSite, reloadSites, view, go, guide, ai, ais, reloadAi, ui, setUi, run, busy, openDialog]
   );
 
   const ready = state.status === 'ready' && !!ai,
     items = ready ? state.site.items : null,
     pending = useMemo(() => (items ? countTabs(groupItems(items)).review : 0), [items]);
+  // Salen solos en una instalación recién activada: con su propietario dentro, un sitio como mucho y nada recibido. Se decide una vez:
+  // guardar una clave que luego no funciona no salta el paso.
+  const fresh = ready && role === 'owner' && sites.length <= 1 && !state.site.items.length && !state.site.health.last;
+  if (!guided && fresh) setGuided(ai.chat.connected || ai.key.active ? 'install' : 'ai');
+  const step = ready && guided !== 'done' ? guided : null;
   const name = sites.find(s => s.id === site)?.name ?? site;
   const picker = (id: string, className?: string) => (
     <select id={id} className={className} aria-label="Sitio" value={site} onChange={e => setSite(e.target.value)}>
@@ -148,81 +166,87 @@ export function PanelView({ client, role, first, demo }: Props) {
   return (
     <PanelContext value={panel}>
       <SiteContext value={ready ? state.site : null}>
-        <Frame
-          busy={!ready && state.status !== 'failed'}
-          working={busy}
-          picker={
-            <div className="picker">
-              {picker('siteSel')}
-              <Icon name="pick" />
-            </div>
-          }
-          nav={views.map(({ id, label }) => (
-            <button
-              key={id}
-              data-view={id}
-              className={view === id ? 'on' : ''}
-              aria-current={view === id ? 'page' : 'false'}
-              onClick={() => go(id)}
-            >
-              <Icon name={id} />
-              <span className="lb">{label}</span>
-              {id === 'events' && pending > 0 && <span className="count">{pending}</span>}
-            </button>
-          ))}
-          foot={
-            <>
-              {owner && <AiButton ai={ai} onClick={() => go('settings')} />}
-              {demo && (
-                <div id="demoTag" className="demo">
-                  <Dot tone="amber" />
-                  Demo · sin guardar<a href="?">Salir</a>
-                </div>
-              )}
-            </>
-          }
-          crumb={
-            <div className="crumb">
-              <span className="site" id="crumbSite">
-                {name}
-              </span>
-              {picker('crumbSel', 'crumb-sel')}
-              <span className="sep">/</span>
-              <h1 id="title">{views.find(v => v.id === view)?.label}</h1>
-            </div>
-          }
-          actions={ready && (view === 'docs' ? <DocsActions /> : view === 'events' && pending > 0 ? <EventsActions /> : null)}
-          tabs={views.map(({ id, label }) => (
-            <button
-              key={id}
-              data-view={id}
-              className={view === id ? 'on' : ''}
-              aria-current={view === id ? 'page' : 'false'}
-              onClick={() => go(id)}
-            >
-              <span className="ti">
+        {step ? (
+          <Suspense fallback={<Loading />}>
+            <Guide step={step} />
+          </Suspense>
+        ) : (
+          <Frame
+            busy={!ready && state.status !== 'failed'}
+            working={busy}
+            picker={
+              <div className="picker">
+                {picker('siteSel')}
+                <Icon name="pick" />
+              </div>
+            }
+            nav={views.map(({ id, label }) => (
+              <button
+                key={id}
+                data-view={id}
+                className={view === id ? 'on' : ''}
+                aria-current={view === id ? 'page' : 'false'}
+                onClick={() => go(id)}
+              >
                 <Icon name={id} />
-                {id === 'events' && pending > 0 && <i />}
-              </span>
-              {label}
-            </button>
-          ))}
-        >
-          {/* Otro sitio u otra vista empieza de cero, también después de un fallo. */}
-          <ErrorBoundary key={site + ' ' + view}>
-            <Suspense fallback={<Loading />}>
-              {view === 'team' ? (
-                <TeamView />
-              ) : state.status === 'failed' ? (
-                <Failure title="No se pudo conectar con Argoz" text="Vuelve a intentarlo en un momento." onRetry={state.retry} />
-              ) : ready ? (
-                <SiteView view={view} />
-              ) : (
-                <Loading />
-              )}
-            </Suspense>
-          </ErrorBoundary>
-        </Frame>
+                <span className="lb">{label}</span>
+                {id === 'events' && pending > 0 && <span className="count">{pending}</span>}
+              </button>
+            ))}
+            foot={
+              <>
+                {owner && <AiButton ai={ai} onClick={() => go('settings')} />}
+                {demo && (
+                  <div id="demoTag" className="demo">
+                    <Dot tone="amber" />
+                    Demo · sin guardar<a href="?">Salir</a>
+                  </div>
+                )}
+              </>
+            }
+            crumb={
+              <div className="crumb">
+                <span className="site" id="crumbSite">
+                  {name}
+                </span>
+                {picker('crumbSel', 'crumb-sel')}
+                <span className="sep">/</span>
+                <h1 id="title">{views.find(v => v.id === view)?.label}</h1>
+              </div>
+            }
+            actions={ready && (view === 'docs' ? <DocsActions /> : view === 'events' && pending > 0 ? <EventsActions /> : null)}
+            tabs={views.map(({ id, label }) => (
+              <button
+                key={id}
+                data-view={id}
+                className={view === id ? 'on' : ''}
+                aria-current={view === id ? 'page' : 'false'}
+                onClick={() => go(id)}
+              >
+                <span className="ti">
+                  <Icon name={id} />
+                  {id === 'events' && pending > 0 && <i />}
+                </span>
+                {label}
+              </button>
+            ))}
+          >
+            {/* Otro sitio u otra vista empieza de cero, también después de un fallo. */}
+            <ErrorBoundary key={site + ' ' + view}>
+              <Suspense fallback={<Loading />}>
+                {view === 'team' ? (
+                  <TeamView />
+                ) : state.status === 'failed' ? (
+                  <Failure title="No se pudo conectar con Argoz" text="Vuelve a intentarlo en un momento." onRetry={state.retry} />
+                ) : ready ? (
+                  <SiteView view={view} />
+                ) : (
+                  <Loading />
+                )}
+              </Suspense>
+            </ErrorBoundary>
+          </Frame>
+        )}
         {dialog && <Fragment key={dialog.id}>{dialog.node}</Fragment>}
       </SiteContext>
     </PanelContext>

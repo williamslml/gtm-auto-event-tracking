@@ -41,6 +41,7 @@ No hay librería externa. Son clases de CSS de `src/site/dashboard.css` y compon
 | Toast | `toast()` (`.toast`) | Decir que una acción se hizo o que falló |
 | Estado vacío | `.empty` | Una lista sin elementos, o "Cargando…" |
 | Código | `.code` | Texto para copiar; `.mono` y `.evn` para huellas y nombres de eventos |
+| Pantalla de entrada | `Welcome` (`.welcome`), con `Screen`, `StepForm`, `Field`, `CopyBox`, `Go` y `Skip` | Lo que se ve antes de tener el panel: cargar, activar, entrar, recuperar el acceso, un fallo al abrir y los primeros pasos (`features/guide/`). El logo en la esquina superior izquierda y una tarjeta con un solo paso y un botón principal, sobre fondo de puntos, sin menús. Usa Inter y JetBrains Mono y trata de usted; el resto del dashboard tutea |
 | Lista y detalle | `.split`, con `.list` y `.detail` | La pantalla de Eventos |
 
 ## Interacción
