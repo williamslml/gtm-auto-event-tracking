@@ -180,8 +180,8 @@
       })[0][2],
       list = PE.filter(fn);
     if (!list.length) {
-      PL.appendChild(pel('div', 'empty', PE.length ? 'Nada en este filtro.' : 'Sin eventos todavía. Navega e interactúa con el sitio.'));
-      PD.appendChild(pel('div', 'empty', 'Aquí verás los parámetros de cada evento.'));
+      PL.appendChild(pel('div', 'empty', PE.length ? 'Nada en este filtro.' : 'Sin eventos todavía. Navegue e interactúe con el sitio.'));
+      PD.appendChild(pel('div', 'empty', 'Aquí verá los parámetros de cada evento.'));
       return;
     }
     if (list.indexOf(PSEL) < 0) PSEL = list[0];

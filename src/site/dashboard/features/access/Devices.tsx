@@ -28,7 +28,7 @@ export default function Devices() {
   if (saved === 'failed')
     return (
       <div className="set-row" role="alert">
-        <Muted>No se pudieron cargar tus dispositivos.</Muted>
+        <Muted>No se pudieron cargar sus dispositivos.</Muted>
         <button
           className="btn sm"
           onClick={() => {
@@ -67,7 +67,7 @@ export default function Devices() {
           })
         }
       >
-        <p>Dejará de poder entrar y se cerrarán tus otras sesiones.</p>
+        <p>Dejará de poder entrar y se cerrarán sus otras sesiones.</p>
       </Confirm>
     ));
   const renew = (): void =>
@@ -86,8 +86,8 @@ export default function Devices() {
       {devices.length < 2 && (
         <Callout
           kind="info"
-          title="Añade otro dispositivo"
-          text="Si pierdes el único que tienes, solo podrás entrar con un código de recuperación."
+          title="Añada otro dispositivo"
+          text="Si pierde el único que tiene, solo podrá entrar con un código de recuperación."
         />
       )}
       <div className="locs">
@@ -105,7 +105,7 @@ export default function Devices() {
           </div>
         ))}
       </div>
-      <p className="muted">{`Te quedan ${codes} códigos de recuperación.`}</p>
+      <p className="muted">{`Le quedan ${codes} códigos de recuperación.`}</p>
       <div className="set-row">
         <button className="btn" onClick={add}>
           Añadir dispositivo

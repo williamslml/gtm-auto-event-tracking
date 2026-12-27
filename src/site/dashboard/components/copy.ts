@@ -6,6 +6,6 @@ export async function copy(text: string, copied: string): Promise<void> {
     await navigator.clipboard.writeText(text);
     toast(copied);
   } catch {
-    toast('No se pudo copiar. Selecciona el texto y cópialo a mano', true);
+    toast('No se pudo copiar. Seleccione el texto y cópielo a mano', true);
   }
 }

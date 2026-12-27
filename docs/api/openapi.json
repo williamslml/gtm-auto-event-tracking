@@ -3627,7 +3627,7 @@
             }
           },
           "403": {
-            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirme su identidad\", \"again\": true }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3707,7 +3707,7 @@
             }
           },
           "403": {
-            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirme su identidad\", \"again\": true }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3794,7 +3794,7 @@
             }
           },
           "403": {
-            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirme su identidad\", \"again\": true }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3882,7 +3882,7 @@
             }
           },
           "403": {
-            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirma que eres tú\", \"again\": true }`.",
+            "description": "La petición no viene del dashboard, o hay que confirmar con la llave: `{ \"error\": \"Confirme su identidad\", \"again\": true }`.",
             "content": {
               "application/json": {
                 "schema": {

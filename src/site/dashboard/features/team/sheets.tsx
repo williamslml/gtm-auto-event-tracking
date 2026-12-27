@@ -82,9 +82,9 @@ export function useTeamSheets(team: Team, api: TeamApi, reload: () => void) {
   // El enlace solo se ve aquí: la base guarda su resumen.
   const showLink = (name: string, { link, hours }: InviteLink): void =>
     openDialog(close => (
-      <Sheet title={'Envía este enlace a ' + name} once onClose={close}>
+      <Sheet title={'Envíe este enlace a ' + name} once onClose={close}>
         <p>
-          {`Por WhatsApp o correo. Vale ${hours} horas y una sola vez, y no se volverá a mostrar. Quien lo abra primero entra: envíalo solo a esa persona.`}
+          {`Por WhatsApp o correo. Vale ${hours} horas y una sola vez, y no se volverá a mostrar. Quien lo abra primero entra: envíelo solo a esa persona.`}
         </p>
         <CopyLine id="inviteLink" text={link} copied="Enlace copiado" />
       </Sheet>
@@ -157,7 +157,7 @@ export function useTeamSheets(team: Team, api: TeamApi, reload: () => void) {
       )),
     // Invitar a alguien o cambiar lo que puede ver.
     person: (p?: Person): void => {
-      if (!team.clients.length) return toast('Crea antes un cliente', true);
+      if (!team.clients.length) return toast('Cree antes un cliente', true);
       openDialog(close => (
         <Sheet
           title={p ? 'Permisos de ' + p.name : 'Invitar a una persona'}
@@ -218,7 +218,7 @@ export function useTeamSheets(team: Team, api: TeamApi, reload: () => void) {
         >
           <p>
             <b>{p.name}</b> dejará de entrar ahora mismo. Lo que hizo sigue en el historial. Si configuró avisos en Slack u otro servicio,
-            dejarán de enviarse: revísalos en Ajustes.
+            dejarán de enviarse: revíselos en Ajustes.
           </p>
         </Sheet>
       ))

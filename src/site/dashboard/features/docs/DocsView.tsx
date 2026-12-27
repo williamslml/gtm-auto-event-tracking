@@ -45,7 +45,7 @@ export function DocsView() {
         <PlanCard key={g.key} group={g} site={site} />
       ))}
       {!groups.length && (
-        <Empty title="Aún no hay eventos activos">Aprueba eventos en Eventos y aparecerán aquí documentados.</Empty>
+        <Empty title="Aún no hay eventos activos">Apruebe eventos en Eventos y aparecerán aquí documentados.</Empty>
       )}
       <Card title="Historial" tip="Qué se añadió o cambió en el plan y cuándo.">
         <div id="chg">

@@ -102,7 +102,7 @@ async function repairOne(env: Env, site: Site, ai: AI, now: number, row: Broken)
     event: row.event,
     params,
     conversion: cat.events[row.event]?.conversion === true,
-    reason: 'La receta activa dejó de leer: ' + missing.join(', ') + '. Elige si usas la nueva.'
+    reason: 'La receta activa dejó de leer: ' + missing.join(', ') + '. Elija si usa la nueva.'
   });
   await db
     .prepare('update recipes set review=? where id=?')

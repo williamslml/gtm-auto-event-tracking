@@ -43,14 +43,14 @@ const sealFlow = async (env: Env, kind: string, ch: string, extra: Json = {}): P
   seal(await flowKey(env), { kind, ch, exp: Date.now() + FLOW, ...extra });
 export async function flowOf(env: Env, kind: string, text: unknown): Promise<Flow> {
   const f = isText(text) ? await open(await flowKey(env), text).catch(() => null) : null;
-  return isFlow(f) && f.kind === kind && f.exp > Date.now() ? f : deny(400, 'Se agotó el tiempo. Vuelve a intentarlo.');
+  return isFlow(f) && f.kind === kind && f.exp > Date.now() ? f : deny(400, 'Se agotó el tiempo. Vuelva a intentarlo.');
 }
-export const flowUser = (flow: Flow): User => (isUser(flow.user) ? flow.user : deny(400, 'Se agotó el tiempo. Vuelve a intentarlo.'));
+export const flowUser = (flow: Flow): User => (isUser(flow.user) ? flow.user : deny(400, 'Se agotó el tiempo. Vuelva a intentarlo.'));
 
 // Las llaves quedan ligadas a la dirección donde se activó Argoz. En local se admite cualquier puerto.
 export async function place(env: Env, url: URL): Promise<string> {
   const origin = isLocal(url) ? url.origin : (await getState(env, 'auth:origin')) || url.origin;
-  if (origin !== url.origin) deny(409, `Entra desde ${origin}/dashboard`);
+  if (origin !== url.origin) deny(409, `Entre desde ${origin}/dashboard`);
   return origin;
 }
 
@@ -100,7 +100,7 @@ export async function registered(
         requireUserVerification: true
       }).catch(() => null)
     : null;
-  if (!v?.verified) return deny(400, 'No se pudo comprobar tu dispositivo. Vuelve a intentarlo.');
+  if (!v?.verified) return deny(400, 'No se pudo comprobar su dispositivo. Vuelva a intentarlo.');
   const c = v.registrationInfo.credential,
     now = Date.now();
   return env.DB.prepare(

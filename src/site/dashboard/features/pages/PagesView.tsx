@@ -45,7 +45,7 @@ export function PagesView() {
   };
   return (
     <div className="page">
-      <PageHead title="Páginas" tip="Todas se miden por defecto. Desactiva las que no quieras medir." />
+      <PageHead title="Páginas" tip="Todas se miden por defecto. Desactive las que no quiera medir." />
       <div className="card">
         <table>
           <thead>

@@ -22,7 +22,7 @@ export async function once(env: Env, statements: D1PreparedStatement[], message:
   try {
     await env.DB.batch(statements);
   } catch (e) {
-    if (/NOT NULL/i.test(messageOf(e))) deny(401, 'Tu acceso cambió mientras tanto. Vuelve a entrar.');
+    if (/NOT NULL/i.test(messageOf(e))) deny(401, 'Su acceso cambió mientras tanto. Vuelva a entrar.');
     if (/UNIQUE|constraint/i.test(messageOf(e))) deny(409, message);
     throw e;
   }

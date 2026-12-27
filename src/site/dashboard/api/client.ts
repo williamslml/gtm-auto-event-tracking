@@ -1,8 +1,8 @@
 // El único cliente de la API. Cada llamada dice cómo se lee su respuesta: lo que no se entiende es un error, nunca un dato.
 import { isObj, isText } from '../../../shared/guards.ts';
 
-const UNREACHABLE = 'No se pudo conectar con Argoz. Revisa tu conexión y vuelve a intentarlo.';
-const FAILED = 'Argoz no pudo completar la acción. Vuelve a intentarlo en un momento.';
+const UNREACHABLE = 'No se pudo conectar con Argoz. Revise su conexión y vuelva a intentarlo.';
+const FAILED = 'Argoz no pudo completar la acción. Vuelva a intentarlo en un momento.';
 
 // Un fallo con un mensaje para la persona. again: hay que confirmar con la llave y repetir.
 export class ApiError extends Error {

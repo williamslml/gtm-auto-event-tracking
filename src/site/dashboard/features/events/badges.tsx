@@ -8,10 +8,10 @@ import { HEALTH } from './labels.ts';
 export function ConflictBadge({ conflict: { name, same }, policy, inside }: { conflict: Conflict; policy: Duplicates; inside?: boolean }) {
   const why =
     policy === 'replace'
-      ? `El sitio también envía “${name}” y Argoz lo envía igualmente. Desactiva el del sitio para no contarlo dos veces.`
+      ? `El sitio también envía “${name}” y Argoz lo envía igualmente. Desactive el del sitio para no contarlo dos veces.`
       : same
         ? `El sitio ya envía “${name}” con los mismos parámetros. Argoz no lo duplica en la página, pero conviene descartarlo aquí.`
-        : `El sitio envía “${name}” con otros parámetros. Revisa si es el mismo evento antes de aprobarlo.`;
+        : `El sitio envía “${name}” con otros parámetros. Revise si es el mismo evento antes de aprobarlo.`;
   return (
     <Badge tone={same ? 'red' : 'amber'} tip={why} inside={inside}>
       {same ? 'Duplicado' : 'Similar'}
@@ -24,8 +24,8 @@ const DoubtBadge = ({ active, inside }: { active: boolean; inside?: boolean }) =
     inside={inside}
     tip={
       active
-        ? 'La receta activa dejó de leer un dato: elige si usas la nueva'
-        : 'La IA propuso dos eventos distintos para esta acción: elige cuál usar'
+        ? 'La receta activa dejó de leer un dato: elija si usa la nueva'
+        : 'La IA propuso dos eventos distintos para esta acción: elija cuál usar'
     }
   >
     Por decidir

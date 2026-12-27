@@ -237,7 +237,7 @@ export function PanelView({ client, role, first, demo }: Props) {
                 {view === 'team' ? (
                   <TeamView />
                 ) : state.status === 'failed' ? (
-                  <Failure title="No se pudo conectar con Argoz" text="Vuelve a intentarlo en un momento." onRetry={state.retry} />
+                  <Failure title="No se pudo conectar con Argoz" text="Vuelva a intentarlo en un momento." onRetry={state.retry} />
                 ) : ready ? (
                   <SiteView view={view} />
                 ) : (

@@ -34,7 +34,7 @@ export default function TeamView() {
       {loaded === 'failed' && (
         <Failure
           title="No se pudo cargar el equipo"
-          text="Vuelve a intentarlo en un momento."
+          text="Vuelva a intentarlo en un momento."
           onRetry={() => {
             setLoaded(null);
             reload();
@@ -61,7 +61,7 @@ function TeamCards({ team, log, api, reload }: Loaded & { api: ReturnType<typeof
     <>
       <Card
         title="Clientes y proyectos"
-        tip="Un proyecto es un sitio, con su propio dashboard. Quien invites solo verá los clientes o proyectos que elijas, y la IA nunca usa lo de un cliente para otro."
+        tip="Un proyecto es un sitio, con su propio dashboard. Quien invite solo verá los clientes o proyectos que elija, y la IA nunca usa lo de un cliente para otro."
         actions={
           <>
             <button className="btn" onClick={() => sheets.project()}>
@@ -77,7 +77,7 @@ function TeamCards({ team, log, api, reload }: Loaded & { api: ReturnType<typeof
           <>
             <div className="team-c">
               <h4>Sin asignar</h4>
-              <Tip text="Solo los ves tú, hasta que les pongas un cliente. Aquí aparecen los sitios nuevos que empiezan a enviar datos." />
+              <Tip text="Solo los ve usted, hasta que les ponga un cliente. Aquí aparecen los sitios nuevos que empiezan a enviar datos." />
             </div>
             <Projects list={loose} sheets={sheets} />
           </>
@@ -85,7 +85,7 @@ function TeamCards({ team, log, api, reload }: Loaded & { api: ReturnType<typeof
         {team.clients.map(c => (
           <ClientGroup key={c.id} client={c} projects={team.sites.filter(s => s.client === c.id)} sheets={sheets} />
         ))}
-        {!team.clients.length && !loose.length && <p className="muted">Crea tu primer cliente para empezar.</p>}
+        {!team.clients.length && !loose.length && <p className="muted">Cree su primer cliente para empezar.</p>}
       </Card>
       <Card
         title="Personas"

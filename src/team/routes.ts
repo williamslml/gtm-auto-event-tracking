@@ -14,7 +14,7 @@ import { getSite } from '../sites/data.ts';
 import { detach, dropHooksOf, readScopes } from './scope.ts';
 
 const INVITE = 72 * HOUR;
-const AGAIN = 'Vuelve a intentarlo.';
+const AGAIN = 'Vuelva a intentarlo.';
 const all = async (env: Env, sql: string, ...b: unknown[]): Promise<Json[]> =>
   (
     await env.DB.prepare(sql)
@@ -24,9 +24,9 @@ const all = async (env: Env, sql: string, ...b: unknown[]): Promise<Json[]> =>
 
 function readName(x: unknown): string {
   const n = String(x || '').trim();
-  return n && n.length <= 60 ? n : deny(400, 'Escribe un nombre de hasta 60 caracteres');
+  return n && n.length <= 60 ? n : deny(400, 'Escriba un nombre de hasta 60 caracteres');
 }
-const readRole = (x: unknown): Role => (x === 'editor' || x === 'viewer' ? x : deny(400, 'Elige si puede editar o solo mirar'));
+const readRole = (x: unknown): Role => (x === 'editor' || x === 'viewer' ? x : deny(400, 'Elija si puede editar o solo mirar'));
 const clientOf = async (env: Env, id: unknown) =>
   (await one(env.DB.prepare('select id,name from clients where id=?').bind(String(id)), shape({ id: isText, name: isText }))) ||
   deny(404, 'Ese cliente ya no existe');
@@ -102,7 +102,7 @@ export async function removeClient({ env, me, body }: Member): Promise<Response>
 }
 // Crea el proyecto si no existe, y dice de qué cliente es y cómo se llama.
 export async function saveSite({ env, me, body }: Member): Promise<Response> {
-  const bad = 'Usa letras, números, guiones o guiones bajos, sin espacios';
+  const bad = 'Use letras, números, guiones o guiones bajos, sin espacios';
   if (!isText(body.site) || !SITE.test(body.site)) return deny(400, bad);
   const c = body.client ? await clientOf(env, body.client) : null,
     name = readName(body.name || body.site),
@@ -149,7 +149,7 @@ async function sendLink({ env, url, me }: Member, to: Guest, action: string): Pr
 export async function invite(m: Member): Promise<Response> {
   const { env, body } = m,
     to = { user: random(16), name: readName(body.name), role: readRole(body.role), scopes: await readScopes(env, body.scopes) };
-  if (!to.scopes.length) deny(400, 'Elige al menos un cliente o proyecto');
+  if (!to.scopes.length) deny(400, 'Elija al menos un cliente o proyecto');
   return sendLink(m, to, 'invitación creada');
 }
 export async function removeInvite({ env, me, body }: Member): Promise<Response> {

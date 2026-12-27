@@ -10,12 +10,12 @@ export function Onboarding() {
     <div className="page narrow">
       <PageHead title="Inicio" />
       <div className="card">
-        <Step n={1} done={connected} title="Conecta una IA" text="Con tu cuenta de ChatGPT o la clave de otro proveedor.">
+        <Step n={1} done={connected} title="Conecte una IA" text="Con su cuenta de ChatGPT o la clave de otro proveedor.">
           <button className="btn primary" onClick={() => guide('ai')}>
             Conectar
           </button>
         </Step>
-        <Step n={2} title="Pon Argoz en tu sitio" text="Una línea de código. Los eventos aparecerán aquí en minutos.">
+        <Step n={2} title="Instale Argoz en su sitio" text="Una línea de código. Los eventos aparecerán aquí en minutos.">
           <button className="btn" onClick={() => (owner ? guide('install') : go('settings'))}>
             Instalar
           </button>

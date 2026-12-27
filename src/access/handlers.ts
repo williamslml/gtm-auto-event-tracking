@@ -23,11 +23,11 @@ import {
 import { codeHash, newCodes } from './recovery.ts';
 import { hash, hasOwner, newSession, noCookie, sessionToken } from './session.ts';
 
-const BAD_LINK = 'Este enlace ya no sirve. Pide uno nuevo a quien instaló Argoz.';
-const BAD_INVITE = 'Esta invitación ya no sirve. Pide otra a quien te invitó.';
+const BAD_LINK = 'Este enlace ya no sirve. Pida uno nuevo a quien instaló Argoz.';
+const BAD_INVITE = 'Esta invitación ya no sirve. Pida otra a quien le invitó.';
 const BAD_CODE = 'Ese código no es correcto o ya se usó.';
-const BAD_DEVICE = 'No se reconoce este dispositivo. Usa otro o un código de recuperación.';
-const AGAIN = 'Vuelve a intentarlo.';
+const BAD_DEVICE = 'No se reconoce este dispositivo. Use otro o un código de recuperación.';
+const AGAIN = 'Vuelva a intentarlo.';
 const forget = (env: Env, table: 'credentials' | 'sessions', user: string): D1PreparedStatement =>
   env.DB.prepare(`delete from ${table} where user_id=?`).bind(user);
 
@@ -47,7 +47,7 @@ export async function claimStart({ env, url, body }: Visitor): Promise<Response>
   const by = (await authority(env, body.key)) || deny(401, BAD_LINK);
   const owner = await one(env.DB.prepare("select id,name from users where role='owner' order by created_at limit 1"), isUser);
   const name = String(body.name || '').trim();
-  if (!owner && (!name || name.length > 60)) deny(400, 'Escribe tu nombre');
+  if (!owner && (!name || name.length > 60)) deny(400, 'Escriba su nombre');
   return registration(env, url, 'claim', owner || { id: random(16), name }, { by, replace: !!owner });
 }
 export async function claimFinish(v: Visitor): Promise<Response> {
@@ -229,7 +229,7 @@ export async function deviceRemove({ env, body, me }: Member): Promise<Response>
     ).bind(String(body.id || ''), me.id, me.id, me.h),
     shape({ name: isText })
   );
-  if (!removed) return deny(400, 'No se puede quitar tu único dispositivo. Añade otro antes.');
+  if (!removed) return deny(400, 'No se puede quitar su único dispositivo. Añada otro antes.');
   await env.DB.batch([
     env.DB.prepare('delete from sessions where user_id=? and h<>?').bind(me.id, me.h),
     log(env, me, 'dispositivo quitado', removed.name)

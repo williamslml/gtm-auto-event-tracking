@@ -134,7 +134,7 @@ export async function listModels({ provider, url, key }: KeyAccess): Promise<Mod
   } catch {
     throw new Error('No se pudo conectar con ' + p.name);
   }
-  if ([400, 401, 403].includes(r.status)) throw new Error(p.name + ' no acepta esta clave. Cópiala otra vez, entera.');
+  if ([400, 401, 403].includes(r.status)) throw new Error(p.name + ' no acepta esta clave. Cópiela otra vez, entera.');
   if (r.status === 404 && provider === 'custom') return []; // no todos los servicios propios listan sus modelos
   if (!r.ok) throw new Error(`${p.name} respondió ${r.status}`);
   const j = readJson(await r.text().catch(() => ''));

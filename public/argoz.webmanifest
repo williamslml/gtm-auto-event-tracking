@@ -2,7 +2,7 @@
   "id": "/dashboard",
   "name": "Argoz",
   "short_name": "Argoz",
-  "description": "Revisa y aprueba los eventos de tus sitios",
+  "description": "Revise y apruebe los eventos de sus sitios",
   "lang": "es",
   "start_url": "/dashboard",
   "scope": "/dashboard",

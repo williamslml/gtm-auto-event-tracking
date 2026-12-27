@@ -32,7 +32,7 @@ function ChatCard({ onSignIn }: { onSignIn: () => void }) {
     });
   };
   return (
-    <Card title="ChatGPT" tip="Argoz analiza tu sitio con tu cuenta de ChatGPT.">
+    <Card title="ChatGPT" tip="Argoz analiza su sitio con su cuenta de ChatGPT.">
       <div className="cg-row">
         <Dot tone={chat.connected && chat.plan ? 'green' : ''} />
         <span>
@@ -67,7 +67,7 @@ function ChatCard({ onSignIn }: { onSignIn: () => void }) {
         <Callout
           kind="info"
           title="Pausado"
-          text={`Se alcanzó el límite de uso. Vuelve a las ${new Date(chat.paused).toLocaleTimeString()}.`}
+          text={`Se alcanzó el límite de uso. Se reanuda a las ${new Date(chat.paused).toLocaleTimeString()}.`}
         />
       )}
       {chat.error && <Callout kind="problem" title="Error" text={chat.error} />}
@@ -94,9 +94,9 @@ function Finish({ onClose }: { onClose: () => void }) {
       }}
     >
       <ol className="steps">
-        <li>Inicia sesión en la pestaña de ChatGPT.</li>
-        <li>Verás una página que no carga. Es normal.</li>
-        <li>Pega aquí su dirección:</li>
+        <li>Inicie sesión en la pestaña de ChatGPT.</li>
+        <li>Verá una página que no carga. Es normal.</li>
+        <li>Pegue aquí su dirección:</li>
       </ol>
       <div className="set-row tight">
         <input

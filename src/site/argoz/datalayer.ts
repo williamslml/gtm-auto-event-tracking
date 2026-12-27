@@ -121,7 +121,7 @@ export function scanDataLayer(): void {
             'sitio',
             JSON.parse(JSON.stringify(copy)),
             0,
-            duplicated ? 'Argoz también lo envió hace un momento: llegó duplicado. Descártalo en el dashboard.' : ''
+            duplicated ? 'Argoz también lo envió hace un momento: llegó duplicado. Descártelo en el dashboard.' : ''
           );
         } catch (er) {}
       }

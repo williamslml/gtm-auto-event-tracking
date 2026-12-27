@@ -33,8 +33,8 @@ export function KeyCard({ onSignIn }: { onSignIn: () => void }) {
   return (
     <Card
       id="aiCard"
-      title="Conecta tu IA"
-      tip="Usa otra IA además de ChatGPT o en su lugar. El uso se cobra en tu cuenta de ese proveedor, y los textos de tu sitio que hacen falta para clasificar se envían allí, ya sin datos personales."
+      title="Conecte su IA"
+      tip="Use otra IA además de ChatGPT o en su lugar. El uso se cobra en su cuenta de ese proveedor, y los textos de su sitio que hacen falta para clasificar se envían allí, ya sin datos personales."
     >
       <div ref={card}>
         {ai.key.provider ? (
@@ -84,14 +84,14 @@ function Providers({ onPick, onSignIn }: { onPick: (id: string) => void; onSignI
         </div>
       )}
       {key.lost && (
-        <Callout kind="problem" title="Conecta tu IA otra vez" text="La clave de cifrado cambió y la que había ya no se puede leer." />
+        <Callout kind="problem" title="Conecte su IA otra vez" text="La clave de cifrado cambió y la que había ya no se puede leer." />
       )}
-      <p className="ai-step">Paso 1 de 3 · Elige tu IA</p>
+      <p className="ai-step">Paso 1 de 3 · Elija su IA</p>
       <div className="ai-picks">
         {!chat.connected && (
           <button className="ai-pick main" onClick={onSignIn}>
             <b>Usar mi cuenta de ChatGPT</b>
-            <span>Sin clave: solo inicias sesión</span>
+            <span>Sin clave: solo inicia sesión</span>
           </button>
         )}
         {key.providers.map(p => (
@@ -124,7 +124,7 @@ function KeyForm({ id, onBack, onSaved }: KeyFormProps) {
     if (checking) return;
     if (!secret.trim()) {
       field.current?.focus();
-      return setProblem('Pega aquí tu clave.');
+      return setProblem('Pegue aquí su clave.');
     }
     setChecking(true);
     setProblem('');
@@ -148,11 +148,11 @@ function KeyForm({ id, onBack, onSaved }: KeyFormProps) {
       </div>
       {help?.url ? (
         <>
-          <p className="ai-step">Paso 2 de 3 · Consigue tu clave</p>
+          <p className="ai-step">Paso 2 de 3 · Obtenga su clave</p>
           <ol className="steps">
-            <li>Abre la página de claves e inicia sesión.</li>
+            <li>Abra la página de claves e inicie sesión.</li>
             <li>{help.how}</li>
-            <li>Copia la clave entera. Suele mostrarse una sola vez.</li>
+            <li>Copie la clave entera. Suele mostrarse una sola vez.</li>
           </ol>
           <div className="set-row ai-get">
             <a id="aiGet" className="btn" href={help.url} target="_blank" rel="noopener noreferrer">
@@ -163,7 +163,7 @@ function KeyForm({ id, onBack, onSaved }: KeyFormProps) {
         </>
       ) : (
         <>
-          <p className="ai-step">Paso 2 de 3 · Escribe su dirección</p>
+          <p className="ai-step">Paso 2 de 3 · Escriba su dirección</p>
           <label htmlFor="aiUrl" className="lbl">
             Dirección de la API
           </label>
@@ -178,7 +178,7 @@ function KeyForm({ id, onBack, onSaved }: KeyFormProps) {
           />
         </>
       )}
-      <p className="ai-step">Paso 3 de 3 · Pégala aquí</p>
+      <p className="ai-step">Paso 3 de 3 · Péguela aquí</p>
       <form
         className="set-row"
         noValidate
@@ -203,7 +203,7 @@ function KeyForm({ id, onBack, onSaved }: KeyFormProps) {
         </button>
       </form>
       <p id="aiCost" className="muted">
-        Para comprobar que funciona, Argoz clasifica un botón de ejemplo. Esa prueba cuesta muy poco, pero se cobra en tu cuenta.
+        Para comprobar que funciona, Argoz clasifica un botón de ejemplo. Esa prueba cuesta muy poco, pero se cobra en su cuenta.
       </p>
       <div id="aiMsg" role="alert">
         {problem && <Callout kind="problem" title="No se pudo conectar" text={problem} />}
@@ -266,7 +266,7 @@ function Connected({ trial, models, setModels, prove, forget, seen }: ConnectedP
           <button
             id="aiTry"
             className="btn"
-            data-tip="Hace una petición real, que se cobra en tu cuenta"
+            data-tip="Hace una petición real, que se cobra en su cuenta"
             aria-disabled={testing}
             onClick={() => void test()}
           >
@@ -314,7 +314,7 @@ function Connected({ trial, models, setModels, prove, forget, seen }: ConnectedP
             className="input grow"
             list="aiModels"
             autoComplete="off"
-            placeholder="Elige o escribe un modelo"
+            placeholder="Elija o escriba un modelo"
             value={typed ?? key.model}
             onFocus={list}
             onChange={e => setTyped(e.target.value)}
@@ -341,14 +341,14 @@ function Connected({ trial, models, setModels, prove, forget, seen }: ConnectedP
 function Result({ trial }: { trial: Trial | null }) {
   const { key } = usePanel().ai,
     proof = trial?.proof;
-  if (!key.model) return <Callout kind="action" title="Falta elegir un modelo" text="Elige uno de la lista y pulsa Guardar." />;
+  if (!key.model) return <Callout kind="action" title="Falta elegir un modelo" text="Elija uno de la lista y pulse Guardar." />;
   if (!proof) return null;
-  if ('error' in proof) return <Callout kind="problem" title="Tu IA todavía no funciona" text={whyItFailed(proof.error)} />;
-  const after = key.active === 'chatgpt' ? ' ChatGPT sigue respondiendo primero; puedes cambiarlo abajo.' : '';
+  if ('error' in proof) return <Callout kind="problem" title="Su IA todavía no funciona" text={whyItFailed(proof.error)} />;
+  const after = key.active === 'chatgpt' ? ' ChatGPT sigue respondiendo primero; puede cambiarlo abajo.' : '';
   return (
     <Callout
       kind="info"
-      title="Listo, tu IA funciona"
+      title="Listo, su IA funciona"
       text={`Ha clasificado un botón de ejemplo: «${proof.text}» → ${proof.event}.${after}`}
     />
   );
