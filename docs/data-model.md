@@ -13,6 +13,13 @@ erDiagram
   elements ||--o{ steps : "site, fp"
   sites ||--o{ changes : "site"
   sites ||--o{ heal_log : "site"
+  clients ||--o{ sites : "client_id"
+  users ||--o{ credentials : "user_id"
+  users ||--o{ sessions : "user_id"
+  users ||--o{ recovery : "user_id"
+  users ||--o{ access : "user_id"
+  users ||--o{ invites : "user_id"
+  users ||--o{ audit : "user_id"
 ```
 
 | Entidad | Contenido | Tabla |
@@ -25,6 +32,15 @@ erDiagram
 | Cambio | Historial del plan de medición | `changes` |
 | Reparación | Huella anterior, nueva y similitud | `heal_log` |
 | Estado interno | Clave y valor: sesión de ChatGPT, inventarios de páginas, bloqueo de clasificación por sitio, avisos de recetas que ya no resuelven (`report:`), clave, modelo y orden del proveedor de IA (`ai:`), dirección del webhook de avisos (`hook:`) y lo que ya se avisó (`hookstate:`) | `ai_state` |
+| Cliente | Agrupa proyectos | `clients` |
+| Persona | Nombre, papel y si está desactivada | `users` |
+| Llave | Llave pública de cada dispositivo | `credentials` |
+| Sesión | Resumen de la sesión abierta y cuándo caduca | `sessions` |
+| Código de recuperación | Su resumen | `recovery` |
+| Acceso | Clientes o sitios asignados a una persona | `access` |
+| Invitación | Resumen del enlace, papel, lo que asigna y cuándo caduca | `invites` |
+| Uso único | Enlaces, retos y códigos ya usados | `used` |
+| Registro de acceso | Lo que cada persona hace con su acceso, durante un año | `audit` |
 
 ## Reglas
 

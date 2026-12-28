@@ -265,7 +265,7 @@ describe('cambios mientras se clasifica', () => {
     return run(
       {
         ai: async () => {
-          await w.api('rename', { method: 'POST', body: { event: 'share', out: 'compartir' } });
+          await w.api('config', { method: 'PUT', body: { names: { share: 'compartir' } } });
           return {
             event: 'generate_lead',
             confidence: 1,

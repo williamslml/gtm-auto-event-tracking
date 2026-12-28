@@ -40,7 +40,7 @@ export const setError = (db: D1Database, m: string): Promise<unknown> =>
 
 // Eventos que el sitio ya tiene, con los nombres de sus parámetros y si alguno está activo.
 const isKnown = shape({ event: isText, params: orNull(isText), ok: orNull(isNumber) });
-export type Known = KnownEvent & { approved: boolean };
+type Known = KnownEvent & { approved: boolean };
 async function knownEvents(db: D1Database, siteId: string): Promise<Known[]> {
   const rows = await many(
     db
@@ -100,7 +100,7 @@ export interface Alternative extends Json {
   event: string;
   params?: unknown;
 }
-export interface Proposal {
+interface Proposal {
   answer: Answer;
   alternative: Alternative | null;
 }

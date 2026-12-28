@@ -1,0 +1,2 @@
+// Argoz · generado desde src/site/dashboard/ con npm run build: no editar
+import{c as n,d as a,g as c}from"./chunk-A5X6STN6.js";var p=o=>n(o)&&a(o.source);function i(o){let r=c(o),e={};for(let[t,s]of Object.entries(r))p(s)&&t!=="__proto__"&&(e[t]=s);return e}var m=/^(view_cart|begin_checkout|add_shipping_info|add_payment_info|purchase)$/,u=(o,r)=>m.test(o)&&r!=="transaction_id",_=o=>i(o.of),x=o=>Array.isArray(o.of)?o.of.map(i):[];export{p as a,i as b,u as c,_ as d,x as e};

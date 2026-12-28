@@ -29,7 +29,7 @@ Cómo se construye la interfaz de este proyecto.
 ## Rendimiento
 
 <!-- Presupuesto de tamaño, carga diferida de rutas e imágenes. -->
-- Peso del script servido (`public/argoz.js`), medido el 2026-12-27: 53 394 bytes sin comprimir y 21 390 con gzip.
+- Peso del script servido (`public/argoz.js`), medido el 2026-12-27: 53 398 bytes sin comprimir y 21 360 con gzip.
 - Presupuesto de tamaño: `public/argoz.js` pesa como mucho 25 kB con gzip, porque lo descarga cada visitante. `tests/build.test.js` falla si se pasa.
 
 ## Compatibilidad

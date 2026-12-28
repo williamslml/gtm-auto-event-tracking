@@ -291,13 +291,13 @@ describe('un acceso retirado con la petición a medias', () => {
       extra = authenticator();
     await thief.login(device);
     const start = (await thief.call('auth/device/start', {})).body;
-    const pending = ['auth/device/finish', 'auth/codes', 'rename'].map(path => slow(thief.cookie, path));
+    const pending = ['auth/device/finish', 'auth/codes', 'status'].map(path => slow(thief.cookie, path));
     await new Promise(r => setTimeout(r, 300)); // que lleguen al Worker antes del cierre
     assert.equal((await ana.call('auth/logout', { all: true })).status, 200);
-    const [finish, fresh, rename] = pending;
+    const [finish, fresh, status] = pending;
     assert.equal(await finish({ flow: start.flow, response: extra.create(start.options) }), 401);
     assert.equal(await fresh({}), 401);
-    assert.equal(await rename({ event: 'a', out: 'b' }), 401);
+    assert.equal(await status({ fp: 'a', status: 'approved' }), 401);
     assert.equal((await visitor(x.w).login(extra)).status, 401);
     await ana.login(device);
     assert.equal((await ana.call('auth/devices')).body.codes, 10);
@@ -337,10 +337,10 @@ test('en local y sin clave, otra página abierta en el navegador no puede usar l
   const w = await worker({ bindings: { ADMIN_TOKEN: '' } });
   try {
     const send = (headers, method = 'POST') =>
-      w.fetch('/api/' + (method === 'GET' ? 'config' : 'rename'), {
+      w.fetch('/api/' + (method === 'GET' ? 'config' : 'status'), {
         method,
         headers,
-        body: method === 'GET' ? undefined : '{"event":"a","out":"b"}'
+        body: method === 'GET' ? undefined : '{"fp":"a","status":"approved"}'
       });
     for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'https://mala.test' }])
       for (const method of ['GET', 'POST']) assert.equal((await send(headers, method)).status, 403, JSON.stringify(headers) + method);

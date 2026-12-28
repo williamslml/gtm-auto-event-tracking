@@ -83,7 +83,7 @@ export const Field = ({ id, label, icon, extra, children }: FieldProps) => (
     </div>
   </div>
 );
-export const Problem = ({ text }: { text: string }) => (
+const Problem = ({ text }: { text: string }) => (
   <p id="accessMsg" className="w-problem" role="alert">
     {text && (
       <>

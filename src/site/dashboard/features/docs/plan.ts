@@ -6,7 +6,7 @@ import { groupItems, type Group } from '../events/groups.ts';
 import { descriptionOf, originOf, pathOf } from '../events/labels.ts';
 import { isEcommerce, known, paramsIn, simulate } from '../events/simulate.ts';
 
-export interface PlanRow {
+interface PlanRow {
   name: string;
   kind: 'fijo' | 'lista cerrada' | 'dinámico';
   values: string[];

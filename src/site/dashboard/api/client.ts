@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 // null: la respuesta no tiene la forma esperada.
 export type Read<T> = (x: unknown) => T | null;
 interface Options {

@@ -93,7 +93,7 @@ describe('aislamiento entre clientes', () => {
       assert.equal((await ask(v, 'GET', 'nueva', 'norte-a')).status, 403);
     }
     for (const [method, p] of TEAM) assert.equal((await visitor(x.w).call(p, method === 'GET' ? undefined : {})).status, 401, p);
-    assert.ok(TEAM.length >= 11 && ROUTES.length >= 27, 'la tabla está completa');
+    assert.ok(TEAM.length >= 11 && ROUTES.length >= 24, 'la tabla está completa');
   });
   test('la cuenta y los errores de la IA no se enseñan a los clientes', async () => {
     await x.w.db.prepare("insert or replace into ai_state(k,v) values('error','fallo en sur')").run();

@@ -8,10 +8,6 @@ import type { Source } from '../shared/params.ts';
 const BADSEL = /nth-(of-type|child)|(\s*>\s*\S+){3,}|__[a-z0-9]{4,}\b|\bcss-[a-z0-9]+|\bsc-[a-z]/i;
 export const fragile = (v: Source): boolean => v.source === 'dom' && BADSEL.test(String(v.selector || ''));
 
-// Pasos posteriores del embudo: la memoria completa value/items/currency (nunca transaction_id).
-const LATER = /^(view_cart|begin_checkout|add_shipping_info|add_payment_info|purchase)$/;
-export const fromMemory = (event: string, field: string): boolean => LATER.test(event) && field !== 'transaction_id';
-
 // Qué se espera de un parámetro según su nombre.
 export const nameLike = (k: string): boolean => /(^|_)(name|title|brand|category|variant)$/.test(k);
 export const nameOK = (t: string): boolean => {

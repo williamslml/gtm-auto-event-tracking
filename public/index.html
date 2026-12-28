@@ -9,7 +9,7 @@
 <p><a href="tel:+34600111222">Llámanos</a> · <a href="/catalogo.pdf">Descargar catálogo</a></p>
 <form id="contacto"><input name="email" type="email" placeholder="Tu email"><br><textarea name="message" placeholder="Mensaje"></textarea><br><button type="submit">Enviar</button></form>
 <h3>dataLayer (lo que recibiría GTM)</h3><div id="dl"></div>
-<p><small>Flujo de prueba: interactúa → abre <b>?argoz_debug=1</b> (envía cada 4 s) → Dashboard: Clasificar → Aprobar → recarga y repite.</small></p>
+<p><small>Flujo de prueba: interactúa → abre <b>?argoz_debug=1</b> (envía cada 4 s) → Dashboard: espera la clasificación (cada 10 min) → Aprobar → recarga y repite.</small></p>
 <script>
 b1.onclick=function(){var d=document.createElement('div');d.className='modal';d.setAttribute('role','dialog');d.textContent='Producto añadido al carrito';document.getElementById('dl').before(d)};
 contacto.onsubmit=function(e){e.preventDefault();fetch('/api/ping',{method:'POST'});var d=document.createElement('p');d.textContent='¡Gracias! Te escribiremos pronto.';contacto.after(d)};

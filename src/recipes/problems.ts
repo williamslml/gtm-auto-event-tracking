@@ -2,9 +2,9 @@
 import type { Catalog } from '../catalog/catalog.ts';
 import { ITEM_FIELDS, STD_EVENTS } from '../catalog/standard.ts';
 import { itemTexts, viewTexts, type Context, type Outcome } from '../shared/context.ts';
-import { itemsOf, rowOf, type Params, type Source } from '../shared/params.ts';
+import { fromMemory, itemsOf, rowOf, type Params, type Source } from '../shared/params.ts';
 import { normParams } from './params.ts';
-import { fragile, fromMemory, hardcoded, nameLike, nameOK, seenTexts } from './read-signs.ts';
+import { fragile, hardcoded, nameLike, nameOK, seenTexts } from './read-signs.ts';
 
 const required = (event: string): string[] => (Object.hasOwn(STD_EVENTS, event) && STD_EVENTS[event]?.req) || []; // obligatorios GA4
 

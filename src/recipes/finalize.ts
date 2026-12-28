@@ -3,10 +3,10 @@ import { enforce, type Catalog } from '../catalog/catalog.ts';
 import { ITEM_FIELDS, STD_EVENTS, type EventDef } from '../catalog/standard.ts';
 import { itemTexts, rowTexts, viewTexts, type Context, type Outcome, type Styled } from '../shared/context.ts';
 import { isText } from '../shared/guards.ts';
-import { itemsOf, rowOf, type Params, type Source } from '../shared/params.ts';
+import { fromMemory, itemsOf, rowOf, type Params, type Source } from '../shared/params.ts';
 import { normParams } from './params.ts';
 import { itemObjs } from './problems.ts';
-import { fragile, fromMemory, hardcoded, nameLike, nameOK, seenTexts } from './read-signs.ts';
+import { fragile, hardcoded, nameLike, nameOK, seenTexts } from './read-signs.ts';
 
 // Eventos con items[] (esquema GA4): si la IA deja campos de item sueltos o parte un item en varios, se reordena.
 const hasItems = (event: string): boolean => Object.hasOwn(STD_EVENTS, event) && !!STD_EVENTS[event]?.params.includes('items');

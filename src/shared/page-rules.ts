@@ -7,7 +7,7 @@ export interface PageRule {
   watch?: unknown;
   ignore?: unknown;
 }
-export type RuleFlag = 'priority' | 'watch' | 'ignore';
+type RuleFlag = 'priority' | 'watch' | 'ignore';
 export const isPageRule = (x: unknown): x is PageRule => isObj(x) && isText(x.pattern);
 
 // Sin expresiones regulares: con varios comodines y una ruta larga podían tardar minutos.

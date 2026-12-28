@@ -46,9 +46,4 @@ const posted = (run: Run): Run => {
 };
 export const chatgptStart = posted(async ({ env }) => J({ url: await chatgpt.start(env) }));
 export const chatgptFinish = posted(async ({ env, body }) => J(await chatgpt.finish(env, body.url)));
-export const chatgptModel = posted(async ({ env, body }) => {
-  await chatgpt.setModel(env, body.model);
-  return J(await chatgpt.status(env));
-});
-export const chatgptModels = posted(async ({ env }) => J(await chatgpt.refreshModels(env)));
 export const chatgptDisconnect = posted(async ({ env }) => J(await chatgpt.disconnect(env)));

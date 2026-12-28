@@ -240,9 +240,9 @@ describe('sitios', () => {
     assert.equal(r.body.prefix, 'p_', 'vale la configuración de quien llegó primero');
   });
   test('cambiar un sitio nuevo no contamina a otros', async () => {
-    await x.w.api('rename', { method: 'POST', body: { event: 'add_to_cart', out: 'agregar' }, site: 'uno' });
+    await x.w.api('config', { method: 'PUT', body: { names: { add_to_cart: 'agregar' } }, site: 'uno' });
     await x.w.db.prepare("insert into sites(id,name,config) values('sinnombres','x','{}')").run();
-    await x.w.api('rename', { method: 'POST', body: { event: 'login', out: 'entrar' }, site: 'sinnombres' });
+    await x.w.api('config', { method: 'PUT', body: { names: { login: 'entrar' } }, site: 'sinnombres' });
     assert.deepEqual((await x.w.api('config', { site: 'dos' })).body.names, {});
   });
 });
@@ -255,7 +255,7 @@ describe('/recipes y salud', () => {
     await w.approved('r2', button('B'), { event: 'tab_click' }, { status: 'proposed' });
     await w.approved('r3', button('C'), { event: 'login', sensitive: 1 }, { status: 'proposed' });
     await w.approved('r4', button('D'), { event: 'share' }, { status: 'rejected' });
-    await w.api('rename', { method: 'POST', body: { event: 'button_click', out: 'clic' } });
+    await w.api('config', { method: 'PUT', body: { names: { button_click: 'clic' } } });
     const r = await w.recipes();
     assert.deepEqual(Object.keys(r.recipes), ['r1']);
     assert.equal(r.recipes.r1.out, 'clic');
@@ -366,25 +366,6 @@ describe('/api', () => {
         const r = await x.w.api(p, { method: p === 'catalog' || p === 'config' || p === 'pages' ? 'PUT' : 'POST', body });
         assert.ok(r.status < 500, p + ' ' + body + ' → ' + r.status);
       }
-  });
-  test('dos eventos no pueden terminar con el mismo nombre de salida', async () => {
-    await x.w.approved('n1', button('1'), { event: 'login' });
-    await x.w.approved('n2', button('2'), { event: 'share' });
-    await x.w.api('config', { method: 'PUT', body: { prefix: '' } });
-    assert.equal((await x.w.api('rename', { method: 'POST', body: { event: 'login', out: 'share' } })).status, 409);
-    assert.equal((await x.w.api('rename', { method: 'POST', body: { event: 'login', out: '1x' } })).status, 400);
-  });
-  test('aprobar en bloque deja fuera lo sensible y lo dudoso', async () => {
-    const { w } = x;
-    await w.approved('b1', button('1'), { event: 'share' }, { status: 'proposed', site: 'blq' });
-    await w.approved('b2', button('2'), { event: 'share', sensitive: 1 }, { status: 'proposed', site: 'blq' });
-    const rid = await w.approved('b3', button('3'), { event: 'share' }, { status: 'proposed', site: 'blq' });
-    await w.db.prepare("update recipes set review='{}' where id=?").bind(rid).run();
-    await w.api('approve_all', { method: 'POST', body: {}, site: 'blq' });
-    assert.deepEqual(
-      (await w.all("select fp,status from elements where site='blq' order by fp")).map(r => r.status),
-      ['approved', 'proposed', 'proposed']
-    );
   });
 });
 
@@ -650,42 +631,22 @@ describe('métodos de la API', () => {
   test('una ruta que cambia datos no se ejecuta con GET', async () => {
     await x.w.collect({ site: 'met', items: [{ fp: 'm1', ctx: button('Ver') }] });
     await x.w.db.prepare("update elements set status='proposed' where site='met'").run();
-    for (const path of ['status', 'approve_all', 'review', 'rename', 'classify']) {
+    for (const path of ['status', 'review', 'classify']) {
       const r = await call(path, 'GET');
       assert.equal(r.status, 405, path);
       assert.equal(r.headers.get('allow'), 'POST');
       assert.deepEqual(await r.json(), { error: 'método no permitido' });
     }
-    assert.equal((await x.w.el('m1', 'met')).status, 'proposed', 'approve_all con GET no aprobó nada');
+    assert.equal((await x.w.el('m1', 'met')).status, 'proposed', 'status con GET no cambió nada');
   });
   test('una ruta de lectura no acepta POST ni PUT, y una de ajustes no acepta POST', async () => {
-    for (const path of ['sites', 'elements', 'changes', 'flows', 'alerts', 'health_events', 'activity', 'health', 'captures'])
+    for (const path of ['sites', 'elements', 'changes', 'health_events', 'health', 'captures'])
       for (const method of ['POST', 'PUT']) assert.equal((await call(path, method)).status, 405, method + ' ' + path);
     for (const path of ['catalog', 'config', 'pages']) assert.equal((await call(path, 'POST')).status, 405, path);
   });
-  test('una huella que se llama como algo de JavaScript no rompe la actividad', async () => {
-    await x.w.collect({ site: 'met', fires: { constructor: 1 } });
-    const r = await x.w.api('activity', { site: 'met' });
-    assert.equal(r.status, 200);
-    assert.equal(r.body.by.constructor.fires.at(-1), 1);
-  });
   test('cada ruta sigue respondiendo con su método', async () => {
-    for (const path of [
-      'sites',
-      'elements',
-      'changes',
-      'flows',
-      'alerts',
-      'health_events',
-      'activity',
-      'health',
-      'captures',
-      'catalog',
-      'config',
-      'pages'
-    ])
+    for (const path of ['sites', 'elements', 'changes', 'health_events', 'health', 'captures', 'catalog', 'config', 'pages'])
       assert.equal((await call(path, 'GET')).status, 200, path);
-    assert.equal((await call('approve_all', 'POST')).status, 200);
     assert.equal((await call('config', 'PUT')).status, 200);
     assert.equal((await call('no_existe', 'GET')).status, 404);
   });
@@ -732,7 +693,7 @@ describe('filas dañadas en la base', () => {
       ...['seen', 'origins', 'dl'].map(k => w.db.prepare('insert or replace into ai_state(k,v) values(?,?)').bind(k + ':roto', bad))
     ]);
     await w.api('config', { method: 'PUT', site: 'roto', body: { pages: [{ pattern: '/*', watch: true }] } });
-    for (const p of ['alerts', 'health_events', 'health']) assert.equal((await w.api(p, { site: 'roto' })).status, 200, p);
+    for (const p of ['health_events', 'health']) assert.equal((await w.api(p, { site: 'roto' })).status, 200, p);
     const h = (await w.api('health', { site: 'roto' })).body;
     assert.deepEqual(h.origins, []);
     assert.deepEqual(h.site_events, []);

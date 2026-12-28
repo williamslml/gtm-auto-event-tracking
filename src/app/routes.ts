@@ -93,14 +93,9 @@ export const ROUTES: Route[] = [
   panel('GET', '/api/sites', 'viewer', sites.listSites, false),
   panel('GET', '/api/elements', 'viewer', events.listElements),
   panel('GET', '/api/changes', 'viewer', events.listChanges),
-  panel('GET', '/api/flows', 'viewer', events.listFlows),
   panel('POST', '/api/status', 'editor', events.setStatus),
-  panel('POST', '/api/approve_all', 'editor', events.approveAll),
   panel('POST', '/api/review', 'editor', events.resolveReview),
-  panel('POST', '/api/rename', 'editor', events.rename),
-  panel('GET', '/api/alerts', 'viewer', health.listAlerts),
   panel('GET', '/api/health_events', 'viewer', health.eventHealth),
-  panel('GET', '/api/activity', 'viewer', health.activity),
   panel('GET', '/api/health', 'viewer', health.siteStatus),
   panel('GET', '/api/webhook', 'viewer', health.readWebhook),
   panel('PUT', '/api/webhook', 'editor', health.saveWebhook),
@@ -124,8 +119,6 @@ export const ROUTES: Route[] = [
   panel('ANY', '/api/chatgpt/status', 'owner', ai.chatgptStatus),
   panel('ANY', '/api/chatgpt/start', 'owner', ai.chatgptStart),
   panel('ANY', '/api/chatgpt/finish', 'owner', ai.chatgptFinish),
-  panel('ANY', '/api/chatgpt/model', 'owner', ai.chatgptModel),
-  panel('ANY', '/api/chatgpt/models', 'owner', ai.chatgptModels),
   panel('ANY', '/api/chatgpt/disconnect', 'owner', ai.chatgptDisconnect)
 ];
 

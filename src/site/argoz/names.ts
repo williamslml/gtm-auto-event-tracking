@@ -24,5 +24,4 @@ export const requiredParams: Record<string, string[] | undefined> = {
   view_item_list: ['items'],
   select_item: ['items']
 };
-export const laterSteps = /^(view_cart|begin_checkout|add_shipping_info|add_payment_info|purchase)$/,
-  trackingKeys = /^(argoz_|utm_|gclid|fbclid|gbraid|wbraid|msclkid|_gl)/;
+export const trackingKeys = /^(argoz_|utm_|gclid|fbclid|gbraid|wbraid|msclkid|_gl)/;

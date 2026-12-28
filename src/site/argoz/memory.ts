@@ -3,7 +3,8 @@ import { type Json, arr, isNumber, isObj, isText, readJson } from '../../shared/
 import { hasConsent } from './consent.ts';
 import { hash } from './hash.ts';
 import { log, siteId } from './install.ts';
-import { laterSteps, requiredParams } from './names.ts';
+import { LATER_STEPS } from '../../shared/params.ts';
+import { requiredParams } from './names.ts';
 
 // Guarda los últimos valores de cada parámetro de ecommerce y el carrito acumulado con los add_to_cart.
 // Si a un paso posterior (begin_checkout, view_cart, purchase…) le falta un dato obligatorio en su página, se completa desde aquí.
@@ -110,13 +111,13 @@ export function latestParam(funnelMemory: Memory, param: string, accepts: (event
 }
 export function fillFromMemory(event: string, data: Json): string[] {
   const required = requiredParams[event];
-  if (!laterSteps.test(event) || !required) {
+  if (!LATER_STEPS.test(event) || !required) {
     return [];
   }
   const memory = loadMemory(),
     used: string[] = [],
     // Lo más reciente de otro paso posterior (carrito/checkout) que tenga ese dato. Nunca un view_item/add_to_cart (son de un solo producto).
-    fromLaterStep = (param: string): unknown => latestParam(memory, param, other => other !== event && laterSteps.test(other));
+    fromLaterStep = (param: string): unknown => latestParam(memory, param, other => other !== event && LATER_STEPS.test(other));
   required.forEach(key => {
     const current = data[key];
     if (!isEmpty(current)) {

@@ -1,13 +1,13 @@
 // Elementos y eventos de un sitio: lo que se ve en el dashboard y lo que una persona decide sobre ellos.
 import type { Panel } from '../app/door.ts';
-import { many, one } from '../platform/db.ts';
+import { one } from '../platform/db.ts';
 import { deny, J } from '../platform/http.ts';
 import { ownRecipe } from '../recipes/data.ts';
 import { SENS } from '../recipes/params.ts';
 import { isFp } from '../shared/formats.ts';
 import { isNumber, isObj, isText, orNull, readJson, shape } from '../shared/guards.ts';
 import { outName } from '../sites/config.ts';
-import { bust, logDecision, saveKeys } from '../sites/data.ts';
+import { bust, logDecision } from '../sites/data.ts';
 
 // ---- Lectura ----
 export async function listElements({ db, site }: Panel): Promise<Response> {
@@ -46,20 +46,6 @@ export async function listChanges({ db, site, boss }: Panel): Promise<Response> 
     .all();
   return J(results);
 }
-export async function listFlows({ db, site }: Panel): Promise<Response> {
-  const { results } = await db
-    .prepare(
-      `select coalesce(r1.event,json_extract(e1.ctx,'$.text'),json_extract(e1.ctx,'$.path')) a, coalesce(r2.event,json_extract(e2.ctx,'$.text'),json_extract(e2.ctx,'$.path')) b, count(*) n
-      from steps s1 join steps s2 on s1.site=s2.site and s1.sid=s2.sid and s2.i=s1.i+1
-      left join elements e1 on e1.site=s1.site and e1.fp=s1.fp left join recipes r1 on r1.id=e1.recipe_id
-      left join elements e2 on e2.site=s2.site and e2.fp=s2.fp left join recipes r2 on r2.id=e2.recipe_id
-      where s1.site=? group by 1,2 order by n desc limit 30`
-    )
-    .bind(site.id)
-    .all();
-  return J(results);
-}
-
 // ---- Decisiones ----
 // Se anota en el historial y las recetas del script se vuelven a preparar.
 async function decided({ env, db, site, me }: Panel, fp: string, action: string, detail?: string): Promise<Response> {
@@ -88,21 +74,6 @@ export async function setStatus(p: Panel): Promise<Response> {
       .run();
   return decided(p, fp, action);
 }
-// Aprobación masiva: no incluye recetas sensibles ni las que la IA no resolvió igual en dos pasadas (review). No enseña a otros sitios.
-export async function approveAll(p: Panel): Promise<Response> {
-  const { db, site } = p,
-    ids = 'select id from recipes where site=? and sensitive=0 and review is null';
-  await db.batch([
-    db
-      .prepare(
-        `update recipes set approved_how=coalesce(approved_how,'bulk')
-              where id in (select recipe_id from elements where site=? and status='proposed') and id in (${ids})`
-      )
-      .bind(site.id, site.id),
-    db.prepare(`update elements set status='approved' where site=? and status='proposed' and recipe_id in (${ids})`).bind(site.id, site.id)
-  ]);
-  return decided(p, '-', 'aprobado en bloque');
-}
 // Elegir la alternativa de la doble pasada, o quedarse con la actual.
 export async function resolveReview(p: Panel): Promise<Response> {
   const { db, site, body } = p,
@@ -125,22 +96,4 @@ export async function resolveReview(p: Panel): Promise<Response> {
       .run();
   } else await db.prepare('update recipes set review=null where id=?').bind(el.recipe_id).run();
   return decided(p, fp, 'duda resuelta', body.use === 'alternative' ? 'alternativa' : 'actual');
-}
-// Nombre de salida; el nombre interno no cambia.
-export async function rename({ env, db, site, body }: Panel): Promise<Response> {
-  const { event } = body,
-    out = String(body.out || '').trim();
-  if (!isText(event) || !event) return deny(400, 'evento inválido');
-  if (out.length > 40 || (out && !/^[A-Za-z][\w]*$/.test(out)))
-    deny(400, 'GA4: el nombre debe tener hasta 40 caracteres, empezar con una letra y usar solo letras, números y _');
-  const { [event]: _old, ...names } = site.config.names;
-  if (out) {
-    const used = await many(db.prepare('select distinct event from recipes where site=?').bind(site.id), shape({ event: isText }));
-    if (used.some(r => r.event !== event && outName(site.config, r.event) === out))
-      deny(409, 'colisión: ya existe un evento con ese nombre de salida');
-    names[event] = out;
-  }
-  await saveKeys(db, site.id, { names });
-  await bust(env, site.id);
-  return J({ ok: 1 });
 }

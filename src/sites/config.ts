@@ -4,7 +4,6 @@ import { ORIGIN } from '../shared/formats.ts';
 import { isObj, isText, obj, optText, texts, arr, type Json } from '../shared/guards.ts';
 import { isPageRule, type PageRule } from '../shared/page-rules.ts';
 
-export type Duplicates = 'skip' | 'adopt' | 'replace';
 export interface SiteConfig extends Json {
   template: Json;
   clear_after: string[];

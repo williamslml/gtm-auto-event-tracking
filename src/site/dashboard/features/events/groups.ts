@@ -1,5 +1,6 @@
 // Un evento es su nombre y su conjunto de parámetros. Cada elemento donde ocurre es una ubicación de ese evento: en GA4 se distinguen
 // por los valores (section, content_type…), no por eventos distintos.
+import { fromMemory } from '../../../../shared/params.ts';
 import type { Catalog, EventState, Health, Item, States } from '../../api/site.ts';
 import type { Filter } from '../../hooks/panel.ts';
 
@@ -36,7 +37,7 @@ export function groupItems(items: readonly Item[]): Group[] {
 export const hasDoubt = (i: Item): boolean =>
   !!i.review && !(i.review.event === i.event && JSON.stringify(i.review.params) === JSON.stringify(i.params));
 
-export const inTab = (g: Group, tab: Filter): boolean =>
+const inTab = (g: Group, tab: Filter): boolean =>
   tab === 'review'
     ? g.proposed.length + g.analyzing.length > 0 || g.on.some(hasDoubt)
     : tab === 'active'
@@ -52,10 +53,9 @@ export const listTab = (groups: readonly Group[], tab: Filter): Group[] =>
   groups.filter(g => inTab(g, tab)).sort((a, b) => Number(onlyAnalyzing(a)) - Number(onlyAnalyzing(b)) || b.all.length - a.all.length);
 
 // Obligatorios de GA4 que faltan. Los de pasos anteriores del embudo se completan en el navegador con la memoria.
-const LATER = /^(view_cart|begin_checkout|add_shipping_info|add_payment_info|purchase)$/;
 export function gapsOf(i: Item, catalog: Catalog): { memory: string[]; missing: string[] } {
   const gaps = (catalog.events.get(i.event)?.req || []).filter(p => !i.params[p]),
-    memory = LATER.test(i.event) ? gaps.filter(p => p !== 'transaction_id') : [];
+    memory = gaps.filter(p => fromMemory(i.event, p));
   return { memory, missing: gaps.filter(p => !memory.includes(p)) };
 }
 export const isIncomplete = (i: Item, catalog: Catalog): boolean => !!i.event && gapsOf(i, catalog).missing.length > 0;

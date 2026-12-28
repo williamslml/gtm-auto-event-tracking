@@ -148,7 +148,7 @@ export async function dashboard(w, f, options = {}) {
 
 // El dashboard en modo demo (src/site/dashboard/api/demo.ts y public/demo-data.json): sin Worker, sin base y sin IA.
 // La hora queda fija para que las fechas y los "hace 2 min" no cambien entre ejecuciones.
-export const DEMO_TIME = new Date('2026-12-20T12:00:00Z');
+const DEMO_TIME = new Date('2026-12-20T12:00:00Z');
 // `rest` es lo que sigue en la dirección ('&site=tienda-test', '#settings'); `viewport`, el tamaño de la ventana.
 export function demo(f, { rest = '', viewport, allow } = {}) {
   // Con los datos ya en pantalla: sin esperarlos, lo primero que mira la prueba puede no estar todavía.

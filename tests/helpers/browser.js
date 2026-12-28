@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { h36 } from './worker.js';
 
 const file = f => readFile(new URL('../../public/' + f, import.meta.url), 'utf8');
-export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
-export const CONFIG = {
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const CONFIG = {
   template: {
     standard: { event: 'atm_event', event_name: '{{event}}', event_data: '{{params}}' },
     custom: { event: 'atm_event', event_name: '{{event}}', event_data: '{{params}}' },
