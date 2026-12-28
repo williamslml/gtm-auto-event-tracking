@@ -20,7 +20,7 @@ export interface Person {
   last: number;
   scopes: string[]; // 'c:<cliente>' o 's:<sitio>'
 }
-export interface Invite {
+interface Invite {
   id: string;
   name: string;
   role: Role;
@@ -75,7 +75,7 @@ const readLog: Read<LogEntry[]> = x =>
     : null;
 const readLink: Read<InviteLink> = x => (isObj(x) && isText(x.link) && isNumber(x.hours) ? { link: x.link, hours: x.hours } : null);
 
-export type PersonChange = { name: string; role: string; scopes: string[] };
+type PersonChange = { name: string; role: string; scopes: string[] };
 export type TeamApi = ReturnType<typeof teamApi>;
 export function teamApi(client: Client) {
   const post = <T>(path: string, body: unknown, read: Read<T>): Promise<T> =>

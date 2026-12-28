@@ -15,7 +15,7 @@ export interface Site extends SiteData {
 export const [SiteContext, useSite] = required<Site>('el sitio');
 
 type Loaded = { id: string; turn: number } & ({ data: SiteData } | { failed: true });
-export type SiteState = { status: 'loading' } | { status: 'failed'; retry: () => void } | { status: 'ready'; site: Site };
+type SiteState = { status: 'loading' } | { status: 'failed'; retry: () => void } | { status: 'ready'; site: Site };
 
 export function useSiteData(client: Client, id: string): SiteState {
   const [loaded, setLoaded] = useState<Loaded | null>(null),

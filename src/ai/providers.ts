@@ -3,7 +3,7 @@ import { publicUrl } from '../platform/http.ts';
 import { arr, isObj, isText, obj, readJson, type Json } from '../shared/guards.ts';
 import { AI_MS, BadAnswer, modelJson } from './answer.ts';
 
-export interface Provider {
+interface Provider {
   name: string;
   url?: string;
   format?: 'anthropic';

@@ -8,7 +8,7 @@ export interface Styled {
   fw?: number;
   self?: boolean;
 }
-export interface Neighbor {
+interface Neighbor {
   text: string;
   sel: string;
 }
@@ -101,7 +101,7 @@ export const neighbors = (c: Context): Neighbor[] =>
   arr(c.neighbors).flatMap(n => (isObj(n) ? [{ text: optText(n.text) || '', sel: optText(n.sel) || '' }] : []));
 
 // Qué pasó después de una acción: peticiones (net), textos nuevos (added), dirección que quedó (url) o página a la que llevó (landed).
-export interface NetCall extends Json {
+interface NetCall extends Json {
   m: string;
   p: string;
 }

@@ -2,7 +2,7 @@
 import { getState } from './db.ts';
 import type { Env } from './env.ts';
 
-export type Keys = Pick<Env, 'TOKEN_KEY' | 'ADMIN_TOKEN'>;
+type Keys = Pick<Env, 'TOKEN_KEY' | 'ADMIN_TOKEN'>;
 export const b64u = (buf: ArrayBuffer | Uint8Array): string =>
   btoa(String.fromCharCode(...new Uint8Array(buf)))
     .replace(/\+/g, '-')

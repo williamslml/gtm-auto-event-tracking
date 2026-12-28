@@ -107,32 +107,7 @@ D1 actúa como cola de trabajo (estado `pending`), así que no se necesita Queue
 
 ### wrangler.toml
 
-No lleva ids: al desplegar, Cloudflare crea la base D1 y el KV en la cuenta de quien instala.
-
-```toml
-name = "argoz"
-main = "src/index.js"
-compatibility_date = "2026-12-01"
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
-run_worker_first = ["/", "/index.html"]   # "/" lleva al dashboard; la demo solo se sirve en local
-
-[[d1_databases]]
-binding = "DB"
-database_name = "argoz"
-
-[[kv_namespaces]]
-binding = "CACHE"
-
-[vars]
-MODEL_FAMILY = "luna"   # solo modelos de ChatGPT cuyo nombre contenga "luna"
-
-[triggers]
-crons = ["*/10 * * * *", "0 3 * * *"]
-# cada 10 min: clasificar y reparar · 03:00: purga
-```
+No lleva ids: al desplegar, Cloudflare crea la base D1 y el KV en la cuenta de quien instala. Lo que declara, con su motivo en cada línea, está en [wrangler.toml](../../../wrangler.toml): los archivos estáticos, la base D1, el KV, los ajustes, las tareas programadas y el freno de `/collect`.
 
 ---
 
@@ -173,7 +148,7 @@ Tras cada acción, durante ~900 ms, se registra en bruto:
 - **Red:** método, ruta y código de estado de las peticiones `fetch`/XHR. Nunca contenido ni cabeceras.
 - **Navegación:** si cambió la ruta.
 
-**Entre páginas:** antes de navegar se guarda la acción pendiente en `sessionStorage`; la página siguiente envía una **continuación** (ruta, título, primer encabezado). La ventana es configurable (`continuation_minutes`, 30 por defecto) para cubrir pasos largos como un pago.
+**Entre páginas:** antes de navegar se guarda la acción pendiente en `sessionStorage`; la página siguiente envía una **continuación** (ruta, título, primer encabezado). La ventana es de 30 minutos, para cubrir pasos largos como un pago.
 
 **Confirmación de conversiones (implementado, agnóstico al stack):** la IA solo marca si un evento es una conversión (`conversion: true`) y, si es una acción, el texto de éxito que vio (`success_text`). La mecánica la fija el servidor en `recipes.confirm`:
 - **Acción** (envío AJAX, clic): se espera a que la petición de escritura observada responda 2xx **y**, si hay texto de éxito, a que ese texto aparezca en pantalla. Muchos backends (WordPress `admin-ajax`, CF7, GraphQL) responden 200 aunque fallen, y el script nunca lee cuerpos. Las peticiones se ven por el interceptor de `fetch`/XHR y, si la app lo esquiva, por `PerformanceObserver`. Los identificadores de la ruta se comparan como `:id`. Un doble clic o un reenvío mientras se espera cuenta una sola conversión, salvo en el carrito, donde cada clic suma. El mensaje se detecta si es un nodo nuevo, un texto cambiado o un nodo que pasa a verse.
@@ -185,7 +160,7 @@ Tras cada acción, durante ~900 ms, se registra en bruto:
 ### 5.4 Funnels
 
 - Cada acción lleva un ID de sesión anónimo y aleatorio (sin cookies de terceros ni datos personales).
-- El backend guarda el orden de las acciones de cada sesión (tabla `steps`) y `/api/flows` devuelve las 30 transiciones más frecuentes.
+- El backend guarda el orden de las acciones de cada sesión (tabla `steps`).
 - Pendiente: que la IA detecte los caminos que terminan en conversión, nombre las etapas y proponga el funnel.
 - Pendiente: que el dashboard muestre la tasa de paso y de abandono por etapa. Los eventos con nombres correctos también permiten armar embudos en GA4.
 
@@ -258,7 +233,7 @@ Con `?argoz_debug` imprime cada captura y cada push en consola.
   - Nunca escribir valores: solo recetas con las fuentes permitidas.
 - **Validación del servidor:** formato de nombre, fuentes permitidas, parámetros del catálogo, obligatorios del evento si es de ecommerce, y que la receta no fije un valor visto en la página. Si falla, un reintento con el error. Si aún falta un obligatorio, el elemento queda descartado y se puede restaurar.
 - **Doble pasada:** cada elemento se pregunta dos veces a la vez. Si las respuestas no coinciden, la propuesta queda con una duda que resuelve una persona. Se apaga con `double_check`.
-- **Lotes:** hasta 10 huellas por pasada; el resto espera a la siguiente. Una sola pasada a la vez por sitio, aunque coincidan el cron y el botón Clasificar. Una respuesta inservible deja solo esa huella pendiente; un fallo del proveedor (o más de 90 segundos sin respuesta) detiene la pasada.
+- **Lotes:** hasta 10 huellas por pasada; el resto espera a la siguiente. Una sola pasada a la vez por sitio, aunque coincidan el cron y `/api/classify`. Una respuesta inservible deja solo esa huella pendiente; un fallo del proveedor (o más de 90 segundos sin respuesta) detiene la pasada.
 
 ### 6.3 Auto-reparación
 
@@ -597,28 +572,22 @@ Las rutas reales del Worker (`src/app/routes.ts`). El contrato completo, con par
 | `/api/sites` | GET | Sitios, con su número de elementos |
 | `/api/elements` | GET | Elementos del sitio con su receta |
 | `/api/status` | POST | Aprobar, descartar o restaurar un elemento |
-| `/api/approve_all` | POST | Aprobar en bloque las propuestas sin duda ni datos sensibles |
 | `/api/review` | POST | Resolver una duda: quedarse con la receta actual o con la alternativa |
-| `/api/rename` | POST | Cambiar el nombre de salida de un evento |
 | `/api/config` | GET, PUT | Configuración del sitio: plantilla de salida, reglas de nombres y ajustes |
 | `/api/catalog` | GET, PUT | Catálogo de eventos y parámetros: el estándar y el propio del sitio |
 | `/api/pages` | GET, PUT | Reglas por página y rutas vistas |
 | `/api/classify` | POST | Forzar una pasada de clasificación |
 | `/api/changes` | GET | Historial del plan: los últimos 50 cambios |
-| `/api/flows` | GET | Las 30 transiciones más frecuentes entre acciones |
-| `/api/alerts` | GET | Avisos de caída y de datos sin resolver en las páginas vigiladas |
 | `/api/health` | GET | Estado de la instalación, de la IA y de los elementos |
 | `/api/health_events` | GET | Salud de cada evento activo |
 | `/api/ai` | GET, PUT, POST | IA con clave: ver cuál responde, guardar la clave, elegir modelo y orden, o quitarla; `POST` la prueba con un botón de ejemplo |
 | `/api/ai_models` | GET | Modelos de texto que ofrece esa clave |
 | `/api/webhook` | GET, PUT, POST | Webhook de avisos: ver el servicio, guardarlo o quitarlo, y enviar una prueba |
-| `/api/activity` | GET | Envíos por día de los últimos 7 días |
 | `/api/captoken` | GET | Permiso firmado para guardar una captura |
 | `/api/captures` | GET | Huellas que tienen captura |
 | `/api/capture` | GET | Imagen de una captura |
 | `/api/chatgpt/status` | GET | Estado de la conexión con ChatGPT |
 | `/api/chatgpt/start`, `/api/chatgpt/finish` | POST | Empezar y completar la conexión |
-| `/api/chatgpt/model`, `/api/chatgpt/models` | POST | Elegir el modelo y volver a pedir la lista |
 | `/api/chatgpt/disconnect` | POST | Desconectar |
 
 Cada cambio de receta, nombre o configuración borra la clave de KV del sitio (`r:<sitio>`); la siguiente petición a `/recipes` la vuelve a escribir.
@@ -753,6 +722,8 @@ public/
   _headers              # cabeceras de seguridad y política de contenido
   index.html            # tienda de ejemplo; solo en local
 scripts/
+  build.mjs             # genera lo que se sirve desde src/site/
+  access.mjs            # enlace para activar o recuperar una instalación
   doctor.mjs            # comprueba una instalación
   demo-snapshot.mjs     # genera los datos de ejemplo
 tests/                  # pruebas (<tema>.test.js) y helpers/

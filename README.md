@@ -78,7 +78,7 @@ Argoz no lee lo que se escribe en los formularios y, de los eventos que tu sitio
 |---|---|
 | `src/` | Worker: API, IA, recetas y base |
 | `public/` | Script del sitio, panel de depuración y dashboard |
-| `scripts/` | Comprobación de una instalación y datos de la demo |
+| `scripts/` | Construcción, activación y comprobación de una instalación, y datos de la demo |
 | `docs/` | Arquitectura, guías, runbooks y especificación |
 | `schema.sql` | Tablas de la base, que se crean solas |
 

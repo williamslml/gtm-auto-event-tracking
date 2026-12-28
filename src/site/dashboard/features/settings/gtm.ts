@@ -15,7 +15,7 @@ interface Parameter {
 const P = (type: string, key: string, value: string | number | boolean): Parameter => ({ type, key, value: String(value) });
 const equals = (a: string, b: string) => ({ type: 'EQUALS', parameter: [P('TEMPLATE', 'arg0', a), P('TEMPLATE', 'arg1', b)] });
 
-export interface Container {
+interface Container {
   tags: number;
   json: string;
 }

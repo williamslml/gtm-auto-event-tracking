@@ -1,6 +1,7 @@
 // Modo demo (?demo=1): responde a las llamadas de la API con datos de ejemplo (public/demo-data.json), en memoria. Sirve para trabajar la
 // interfaz sin servidor ni sesión: nada se guarda. Los datos se generan con `npm run demo:snapshot` a partir de los sitios de prueba.
 import { arr, isObj, isText, obj, optText, readJson, texts, type Json } from '../../../shared/guards.ts';
+import { fromMemory } from '../../../shared/params.ts';
 
 interface DemoSite {
   elements: Json[];
@@ -29,14 +30,13 @@ const MODELS = [{ id: 'modelo-de-ejemplo', name: 'Modelo de ejemplo' }];
 const NO_AI: Json = { provider: null, model: null, first: 'chatgpt' };
 
 // Para ver la pestaña Activos, la mitad de los eventos completos y sin duda se muestran ya aprobados.
-const LATER = /^(view_cart|begin_checkout|add_shipping_info|add_payment_info|purchase)$/;
 function approveHalf(elements: Json[], catalog: unknown): void {
   const events = obj(obj(obj(catalog).effective).events);
   let n = 0;
   for (const e of elements) {
     const event = optText(e.event) || '',
       params = obj(e.params),
-      complete = texts(obj(events[event]).req).every(p => params[p] || (LATER.test(event) && p !== 'transaction_id'));
+      complete = texts(obj(events[event]).req).every(p => params[p] || fromMemory(event, p));
     if (event && e.status === 'proposed' && !e.review && !e.sensitive && complete && n++ % 2 === 1) e.status = 'approved';
   }
 }

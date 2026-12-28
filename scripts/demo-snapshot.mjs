@@ -47,10 +47,8 @@ const out = {
 };
 for (const s of sites) {
   const q = '?site=' + encodeURIComponent(s.id);
-  const [elements, config, catalog, pages, flows, alerts] = await Promise.all(
-    ['elements', 'config', 'catalog', 'pages', 'flows', 'alerts'].map(p => get('/api/' + p + q))
-  );
-  out.sites[s.id] = clean({ elements, config: { ...config, catalog: undefined }, catalog, pages, flows, alerts });
+  const [elements, config, catalog, pages] = await Promise.all(['elements', 'config', 'catalog', 'pages'].map(p => get('/api/' + p + q)));
+  out.sites[s.id] = clean({ elements, config: { ...config, catalog: undefined }, catalog, pages });
   out.catalog = out.catalog || out.sites[s.id].catalog;
   console.log(`${s.id}: ${elements.length} elementos`);
 }

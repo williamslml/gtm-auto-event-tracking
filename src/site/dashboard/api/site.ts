@@ -6,7 +6,7 @@ import { isPageRule, type PageRule } from '../../../shared/page-rules.ts';
 import { toParams, type Params } from '../../../shared/params.ts';
 import { done, type Client, type Read } from './client.ts';
 
-export interface Review {
+interface Review {
   event: string;
   params: Params;
   reason: string;

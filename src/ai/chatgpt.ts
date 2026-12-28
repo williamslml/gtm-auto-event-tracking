@@ -233,20 +233,7 @@ async function pickModel(env: Env, t: Tokens): Promise<void> {
   if (list[0] && !list.some(m => m.slug === cur)) await putState(env, 'cg:model', list[0].slug).run(); // el primero de la lista es el más reciente
 }
 
-export async function setModel(env: Env, slug: unknown): Promise<void> {
-  const model = (await savedModels(env)).find(m => m.slug === slug);
-  if (!model) throw new Error('Modelo no disponible para esta cuenta');
-  await putState(env, 'cg:model', model.slug).run();
-}
-
-// Vuelve a pedir la lista de modelos (aplica MODEL_FAMILY sin reconectar).
-export async function refreshModels(env: Env): Promise<Status> {
-  const t = await fresh(env);
-  if (t) await pickModel(env, t);
-  return status(env);
-}
-
-export interface Status {
+interface Status {
   connected: boolean;
   plan: boolean;
   email: string | null;

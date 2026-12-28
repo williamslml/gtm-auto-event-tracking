@@ -8,7 +8,7 @@ import { usePanel, type Filter } from '../../hooks/panel.ts';
 import { useSite } from '../../hooks/site.ts';
 import { groupItems, groupKey, isReady, listTab, type Group } from './groups.ts';
 
-export type GroupAction = 'approve' | 'reject' | 'off' | 'restore';
+type GroupAction = 'approve' | 'reject' | 'off' | 'restore';
 const RESULT: Record<GroupAction, [Decision, string]> = {
   approve: ['approved', 'Evento aprobado'],
   reject: ['rejected', 'Evento descartado'],

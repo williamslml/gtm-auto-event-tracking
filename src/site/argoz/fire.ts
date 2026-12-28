@@ -8,7 +8,8 @@ import { isObject } from './datalayer.ts';
 import { type El } from './dom.ts';
 import { log, notSent, panel } from './install.ts';
 import { fillFromMemory, isEmpty, itemsOf, sumItems } from './memory.ts';
-import { laterSteps, requiredParams } from './names.ts';
+import { LATER_STEPS } from '../../shared/params.ts';
+import { requiredParams } from './names.ts';
 import { tidy } from './numbers.ts';
 import { adoptSiteEvents, deferredPushes, emit } from './push.ts';
 import { type Recipe, recipeSet } from './recipes.ts';
@@ -69,7 +70,7 @@ export function fire(fp: string, r: Recipe, el: El | null, via: boolean, later: 
   if (Array.isArray(data.items) && data.items.length) {
     data.items = itemsOf(data.items).filter(item => item.item_id != null || item.item_name != null);
   } // GA4: cada item con item_id o item_name
-  if (laterSteps.test(r.event) && deferredPushes.length) {
+  if (LATER_STEPS.test(r.event) && deferredPushes.length) {
     deferredPushes.slice().forEach(deferred => {
       deferred();
     });
@@ -84,7 +85,7 @@ export function fire(fp: string, r: Recipe, el: El | null, via: boolean, later: 
       }
       if (!r.preview) {
         count('unresolved', fp);
-        if (hasConsent() || !laterSteps.test(r.event)) {
+        if (hasConsent() || !LATER_STEPS.test(r.event)) {
           reportMissing(fp, missing, ctx);
         }
       }

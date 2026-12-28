@@ -52,7 +52,7 @@ export interface Named {
   id: string;
   name: string;
 }
-export interface Key {
+interface Key {
   providers: Named[];
   provider: string;
   name: string;
@@ -78,7 +78,7 @@ const readKey: Read<Key> = x =>
         lost: !!x.lost
       }
     : null;
-export type SavedKey = Key & { models: Named[] };
+type SavedKey = Key & { models: Named[] };
 const readSaved: Read<SavedKey> = x => {
   const key = readKey(x);
   return key && isObj(x) ? { ...key, models: readNamed(x.models) } : null;

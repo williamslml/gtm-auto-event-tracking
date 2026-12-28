@@ -6,7 +6,7 @@ import { match } from '../shared/page-rules.ts';
 import type { SiteConfig } from '../sites/config.ts';
 
 export const MAX_BODY = 500000;
-export const MAX_ITEMS = 1000; // el script corta cada envío a 60 KB, donde no caben tantos: solo frena un abuso
+const MAX_ITEMS = 1000; // el script corta cada envío a 60 KB, donde no caben tantos: solo frena un abuso
 const MAX_CTX = 64000;
 const size = (x: unknown): number => JSON.stringify(x).length;
 
@@ -92,7 +92,7 @@ export function readPacket(d: Json): Packet {
 }
 
 // Desde qué dominio llega una señal: uno que el sitio no admite se ignora y uno de pruebas no clasifica ni cuenta.
-export interface From {
+interface From {
   origin: string | null; // null si no tiene el aspecto de un dominio
   refused: boolean;
   test: boolean;

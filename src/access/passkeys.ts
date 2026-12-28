@@ -26,7 +26,7 @@ export interface User {
 export const isUser = shape({ id: isText, name: isText });
 
 // ---- El reto, cifrado con una clave que se entrega a cualquiera que abra la entrada ----
-export interface Flow extends Json {
+interface Flow extends Json {
   kind: string;
   ch: string;
   exp: number;

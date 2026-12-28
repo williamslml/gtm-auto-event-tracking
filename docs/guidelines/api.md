@@ -6,7 +6,7 @@ Las reglas de la API de este proyecto. El contrato está en [openapi.json](../ap
 
 <!-- Formato de los nombres: plural, minúsculas, con guiones (/orders, /order-items). Anidamiento máximo: dos niveles (/orders/{id}/items). -->
 - Las del script del sitio, en la raíz y públicas: `/collect`, `/recipes`, `/report` y `/capture`.
-- Las del dashboard, bajo `/api/`, en minúsculas y con guion bajo (`/api/approve_all`, `/api/health_events`); las de un mismo tema, agrupadas (`/api/chatgpt/start`).
+- Las del dashboard, bajo `/api/`, en minúsculas y con guion bajo (`/api/ai_models`, `/api/health_events`); las de un mismo tema, agrupadas (`/api/chatgpt/start`).
 - Las de acceso, bajo `/api/auth/`. Las que usan la llave van en dos pasos: `start` da el reto y `finish` recibe la respuesta (`/api/auth/login/start`). No llevan `?site=`.
 - Las de clientes, proyectos y personas, bajo `/api/team/`, solo para el propietario. Tampoco llevan `?site=`.
 - El sitio se indica con `?site=<id>`.
@@ -36,14 +36,11 @@ No hay paginación ni parámetros de orden o de filtro. El único parámetro es 
 | Ruta | Devuelve | Orden |
 |---|---|---|
 | `/api/changes` | Los últimos 50 cambios | Del más reciente al más antiguo |
-| `/api/flows` | Las 30 transiciones más frecuentes | De más a menos frecuente |
 | `/api/elements` | Todos los elementos del sitio, salvo los sustituidos por otro (`merged`) | De más a menos visto |
 | `/api/sites` | Los sitios que puede ver quien pregunta | De más a menos elementos |
 | `/api/pages` | Todas las reglas y todas las rutas vistas | De más a menos elementos |
-| `/api/alerts` | Todos los avisos de las páginas vigiladas | Sin orden fijo |
 | `/api/captures` | Las huellas con captura que KV lista en una sola llamada | El de KV |
 | `/api/health_events` | Todos los eventos activos, con los intentos de los últimos 14 días | No es una lista: un objeto con una clave por huella |
-| `/api/activity` | Los últimos 7 días, hoy incluido | No es una lista: un objeto con una clave por huella |
 
 Ejemplo de petición. La cabecera solo vale mientras la instalación no tenga propietario; después se usa la cookie de la sesión:
 

@@ -3,7 +3,7 @@ import { isObj, isText, obj, texts, type Json } from '../shared/guards.ts';
 import { isSource, rowOf, itemsOf, type Params } from '../shared/params.ts';
 import { ITEM_FIELDS, STD_EVENTS, STD_PARAMS, type EventDef, type Kind, type ParamDef } from './standard.ts';
 
-export interface CatalogEvent extends EventDef {
+interface CatalogEvent extends EventDef {
   kind: Kind;
   note?: string;
   std?: boolean;

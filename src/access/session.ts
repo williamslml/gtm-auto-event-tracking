@@ -8,7 +8,7 @@ import { LIVE, type Proof } from './live.ts';
 
 const MIN = 60e3;
 export const HOUR = 60 * MIN;
-export const IDLE = 12 * HOUR;
+const IDLE = 12 * HOUR;
 const MAX = 7 * 24 * HOUR;
 
 export const isLocal = (url: URL): boolean => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
@@ -74,7 +74,7 @@ export function sameOrigin(req: Request, url: URL): boolean {
 export const fromElsewhere = (req: Request, url: URL): boolean =>
   !['same-origin', 'none', null].includes(req.headers.get('sec-fetch-site')) || ![url.origin, null].includes(req.headers.get('origin'));
 
-export interface NewSession {
+interface NewSession {
   save: D1PreparedStatement;
   headers: Record<string, string>;
 }
