@@ -571,7 +571,7 @@ Las rutas reales del Worker (`src/app/routes.ts`). El contrato completo, con par
 | `/api/ping` | GET | Comprueba que el Worker responde |
 | `/api/sites` | GET | Sitios, con su número de elementos |
 | `/api/elements` | GET | Elementos del sitio con su receta |
-| `/api/status` | POST | Aprobar, descartar o restaurar un elemento |
+| `/api/status` | POST | Aprobar, descartar o restaurar un elemento. Con `bulk`, como hace «Aprobar todos», la aprobación no sirve de ejemplo a otros sitios |
 | `/api/review` | POST | Resolver una duda: quedarse con la receta actual o con la alternativa |
 | `/api/config` | GET, PUT | Configuración del sitio: plantilla de salida, reglas de nombres y ajustes |
 | `/api/catalog` | GET, PUT | Catálogo de eventos y parámetros: el estándar y el propio del sitio |

@@ -431,6 +431,10 @@
                       "ignored",
                       "pending"
                     ]
+                  },
+                  "bulk": {
+                    "type": "boolean",
+                    "description": "Aprobación en bloque: la receta no sirve de ejemplo a otros sitios."
                   }
                 },
                 "required": [

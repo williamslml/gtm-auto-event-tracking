@@ -50,6 +50,26 @@ describe('el dashboard contra el Worker', () => {
   after(() => w.stop());
   const reset = () => w.db.prepare("update elements set status='proposed' where recipe_id is not null").run();
 
+  test('«Aprobar todos» no enseña a otros sitios, y no rebaja lo que ya se aprobó una por una', async () => {
+    await reset();
+    await w.db
+      .prepare("update recipes set approved_how=case when id=(select recipe_id from elements where fp='ev0') then 'manual' end")
+      .run();
+    await dashboard(w, async pg => {
+      await press(pg, 'Aprobar todos', '#barActs');
+      await pg.click('.modal button[data-ok]');
+      await toast(pg, 'aprobados').waitFor();
+    });
+    const rows = await w.all(
+      "select e.fp, r.approved_how how from elements e join recipes r on r.id=e.recipe_id where e.site='demo' order by e.fp"
+    );
+    assert.deepEqual(
+      rows.map(r => r.how),
+      ['manual', 'bulk', 'bulk', 'bulk', 'bulk']
+    );
+    await reset();
+  });
+
   test('al cambiar de sitio desaparece lo del anterior, y lo que se guarda va al sitio que se ve', async () => {
     await dashboard(w, async pg => {
       await menu(pg, 'Páginas');

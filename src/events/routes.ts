@@ -66,11 +66,15 @@ export async function setStatus(p: Panel): Promise<Response> {
     fp = body.fp;
   if (!action || !isFp(fp)) return deny(400, 'estado o huella inválidos');
   await db.prepare('update elements set status=? where site=? and fp=?').bind(status, site.id, fp).run();
-  // Aprobar una por una = curaduría humana: esa receta pasa a enseñar a otros sitios. Aprobar también resuelve la duda de la doble pasada.
+  // Aprobar una por una = curaduría humana: esa receta pasa a enseñar a otros sitios. En bloque (bulk) no enseña, y no rebaja la que ya
+  // se aprobó a mano. Aprobar también resuelve la duda de la doble pasada.
   if (status === 'approved')
     await db
-      .prepare("update recipes set approved_how='manual', review=null where id=(select recipe_id from elements where site=? and fp=?)")
-      .bind(site.id, fp)
+      .prepare(
+        `update recipes set approved_how=case when ? then coalesce(approved_how,'bulk') else 'manual' end, review=null
+              where id=(select recipe_id from elements where site=? and fp=?)`
+      )
+      .bind(body.bulk === true ? 1 : 0, site.id, fp)
       .run();
   return decided(p, fp, action);
 }

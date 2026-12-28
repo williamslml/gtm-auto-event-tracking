@@ -246,7 +246,7 @@ export function siteApi(client: Client, site: string) {
     health: (signal: AbortSignal): Promise<Health> => get('health', readHealth, signal),
     pages: (): Promise<Pages> => get('pages', readPages),
     changes: (signal: AbortSignal): Promise<Change[]> => get('changes', readChanges, signal),
-    decide: (fp: string, status: Decision) => send('POST', 'status', { fp, status }, done),
+    decide: (fp: string, status: Decision, bulk?: boolean) => send('POST', 'status', { fp, status, bulk }, done),
     resolve: (fp: string, use: 'current' | 'alternative') => send('POST', 'review', { fp, use }, done),
     saveRules: (rules: PageRule[]) => send('PUT', 'pages', { rules }, done),
     saveConfig: (patch: Partial<Config>) => send('PUT', 'config', patch, done),
