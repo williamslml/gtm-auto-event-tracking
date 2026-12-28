@@ -37,10 +37,11 @@ export function useDecisions() {
       await refresh();
     }, refresh);
   };
-  const decide = (fps: string[], status: Decision, message: string, next: string | null): Promise<void> =>
+  // bulk: aprobado sin revisarlo uno por uno; no sirve de ejemplo a otros sitios.
+  const decide = (fps: string[], status: Decision, message: string, next: string | null, bulk?: boolean): Promise<void> =>
     save(
       async () => {
-        for (const fp of fps) await api.decide(fp, status);
+        for (const fp of fps) await api.decide(fp, status, bulk);
       },
       message,
       next
@@ -100,7 +101,8 @@ export function useDecisions() {
               ready.map(i => i.fp),
               'approved',
               plural(events, 'evento aprobado', 'eventos aprobados'),
-              ui.picked
+              ui.picked,
+              true
             )
           }
         >
